@@ -9,6 +9,7 @@
 | 2026-12-11 | 只做渲染层：`renderCall/renderResult`，不改工具定义、不重注册、不改参数 | 重注册内置工具以挂渲染器；给 schema 加 `displaySummary` 字段 | Pi 提供公开的"显示元数据"API，且不会增加模型输入；否则不翻案 |
 | 2026-12-11 | 不做 intent，折叠标题只从已有参数/结果推导 | 模型在工具调用里写一句 `displaySummary` | 不需要重新注册工具、且字段零 token 成本（目前看不到路径） |
 | 2026-12-11 | 分组用 head-only + 0 行隐藏，不画大边框、不遍历 TUI 组件树 | 遍历 `chat.children` 聚合真实行；整卡边框 | `renderShell:"self"` 的 0 行语义被上游改掉，或分组在真实会话里误判超过 1/10 |
+| 2026-12-12 | 分组默认开启，只合并连续的 read/grep/find/ls，≥2 个才成组；bash/edit 永不进组 | 默认关闭；对所有工具分组；按 turn 强行合并 | 真实使用中"行消失"造成误判/找不到调用，且 `group off` 一个月内被频繁使用 |
 | 2026-12-11 | 按工具策略（line/preview/count/stat/hidden/native），不搞一刀切两行 | 所有工具统一两行 | 默认策略表覆盖 95% 使用场景、无人改配置；连续三个月没有配置 issue |
 | 2026-12-12 | 第三方工具走"通用兜底 + schema 签名 profile"，不按包名写死 | 为 `pi-tiny-better-edit` 写特例 | schema 识别误判率 > 5%，或同类工具出现两种互斥的参数形状 |
 | 2026-12-12 | 不强制全局折叠，只让自己的行默认折叠 | `session_start` 调 `setToolsExpanded(false)`（nicknisi 的做法） | Pi 提供按行/按扩展的折叠 API；否则尊重用户的 Ctrl+O 状态 |
@@ -16,7 +17,7 @@
 
 ## 文档地图
 
-- [设计稿](design.md) — 视觉规格、每工具行为、配置、验收（待确认）
+- [设计稿](design.md) — 视觉规格、每工具行为、配置、验收（核心 4 项已确认）
 - [项目规划](project-plan.zh-CN.md) — 目标、原则、架构、路线图
 - [九个插件的对比与实现剖析](pi-compact-tools-comparison.zh-CN.md) — 源码级对照
 - 兼容性矩阵（待建）— Pi 版本 × 工具 × 包装结果

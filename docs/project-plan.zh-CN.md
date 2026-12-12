@@ -2,13 +2,13 @@
 
 > 版本：M0（2026-12-11）
 > 关联文档：[九个插件的对比与实现剖析](pi-compact-tools-comparison.zh-CN.md)
-> 结论先行：做一个 **1k～2k 行、只读公开 API、按工具策略、分组可选** 的中间方案，填补"nicknisi 太素 / nedleeds 太重 / saifymatteo 许可证不友好"之间的空位。
+> 结论先行：做一个 **1k～2k 行、只读公开 API、按工具策略、探索类默认分组** 的中间方案，填补"nicknisi 太素 / nedleeds 太重 / saifymatteo 许可证不友好"之间的空位。
 
 ---
 
 ## 1. 项目定义
 
-**一句话**：Pi 的工具行渲染扩展——默认两行、按工具策略、按需分组、展开即原生。
+**一句话**：Pi 的工具行渲染扩展——默认两行、按工具策略、探索类默认分组、展开即原生。
 
 **要解决的问题**：
 
@@ -37,7 +37,7 @@
 | 3 | **Public API only** | 只用 `registerToolRenderer`、`registerCommand`、`on(...)` | tidy-ui / nedleeds patch `Container.prototype` |
 | 4 | **渐进披露** | 折叠时一行信息，展开时完整原生 | 一上来就画大卡片 |
 | 5 | **按工具策略** | read / bash / grep / edit 各有最合适的形态 | nicknisi 一刀切两行 |
-| 6 | **默认安静** | 分组默认关闭，按需开启 | zhcsyncer 默认 aggregate |
+| 6 | **默认有序** | 探索类连续调用默认成组，bash/edit 永远独立 | zhcsyncer 默认 aggregate |
 | 7 | **错误永远可见** | 失败至少显示一行，且不被分组吞掉 | 纯 `hidden` 模式 |
 | 8 | **失败可回退** | 自带渲染器抛错时回退纯文本，展开仍可用 | 直接让异常冒泡 |
 | 9 | **可测试** | 渲染逻辑与 TUI 解耦，无头可跑 | 只能靠肉眼在终端里看 |
@@ -119,7 +119,7 @@
 
 ## 4. 能力矩阵与版本
 
-优先级：P0 = v0.1 必须；P1 = v0.3 前；P2 = v0.5 之后再评估。
+优先级：P0 = 第一个对外版本（v0.2）必须；P1 = v0.3 前；P2 = v0.5 之后再评估。
 
 | 能力 | 优先级 | 版本 | 说明 |
 |---|---|---|---|
@@ -131,7 +131,7 @@
 | 自定义工具兜底 | P0 | 0.1 | 无 renderer 时用参数摘要；含 pi-tiny-better-edit 的 read/edit |
 | 按工具策略配置 | P1 | 0.2 | JSON + `/compact-tools` |
 | 配置热重载 | P1 | 0.2 | 命令触发，不重启 |
-| 连续调用分组（head-only） | P1 | 0.3 | 默认关闭 |
+| 连续调用分组（head-only） | P0 | 0.2 | 默认开启；仅 read/grep/find/ls，≥2 个才成组 |
 | read/grep/find/ls 计数摘要 | P1 | 0.3 | `read 3 files` 类 |
 | bash 运行中 tail 预览 | P1 | 0.4 | 最后 N 行 |
 | edit 增删行数 / write 大小 | P1 | 0.4 | 从参数/结果计算 |
@@ -371,9 +371,10 @@ v0.2 只实现 `show / reload / preset`；`set` 放 v0.3。
 1. **无头渲染探针**（已有）：`scripts/probe-render.mjs` 加载扩展、捕获 resolver、用宿主 `ToolExecutionComponent` 真渲染；`scripts/probe-tool.mjs` 针对 `registerTool` 注册的工具，可对比原生与包装后的行。
 2. **快照测试**：`tests/render.test.mjs` 用 `node:test` 断言每种场景的行数组（running/success/error/multiline/image/custom/expanded/narrow）。
 3. **策略测试**：`resolvePolicy` 的优先级、非法配置回退、子工具键。
-4. **兼容矩阵**：Pi 1.5.x（最低）与 1.9.x（当前）；Node 22.19+。
-5. **隔离**：所有测试在 `.pi-lab`，`PI_CODING_AGENT_DIR` 指向 `.pi-lab/agent`，不读写 `~/.pi`。
-6. **回归门槛**：任何改动必须让 `probe` 的 6 个场景行数不变或快照更新有说明。
+4. **分组测试**：0/1/2/5 个成员的组头行数、失败聚合、用户消息/assistant 文本/bash 切组、恢复会话重建、Ctrl+O 展开全部成员。
+5. **兼容矩阵**：Pi 1.5.x（最低）与 1.9.x（当前）；Node 22.19+。
+6. **隔离**：所有测试在 `.pi-lab`，`PI_CODING_AGENT_DIR` 指向 `.pi-lab/agent`，不读写 `~/.pi`。
+7. **回归门槛**：任何改动必须让 `probe` 的 6 个场景行数不变或快照更新有说明。
 
 ---
 
@@ -383,8 +384,8 @@ v0.2 只实现 `show / reload / preset`；`set` 放 v0.3。
 |---|---|---|
 | **M0（本次）** | git 仓库、README、规划、对比文档、隔离实验室、探针 | `git log` 有一次初始提交；`pi list` 在实验室内为空；探针可跑 |
 | **v0.1 两行** | resolver 包装、Line/Frame、错误/耗时、无 renderer 工具兜底、快照测试 | 6 个场景通过；tiny-edit 的 edit/read 折叠 ≤3 行；展开输出与 base 一致；不改会话/上下文 |
-| **v0.2 可控** | 配置加载、策略优先级、`/compact-tools show/reload/preset` | 改配置后 `reload` 立即生效；非法 JSON 有警告并回退 |
-| **v0.3 分组** | 事件驱动分组、head 卡片、计数摘要、失败聚合 | 连续 5 个 read 占 1 行；展开逐个可见；用户消息切组 |
+| **v0.2 可控 + 分组** | 配置加载、策略优先级、`/compact-tools show/reload/preset/group`、事件驱动分组（默认开启）、历史重建 | 改配置后 `reload` 立即生效；非法 JSON 有警告并回退；连续 5 个 read 占 1 行；展开逐个可见；用户消息切组；恢复会话分组正确 |
+| **v0.3 摘要** | read/grep/find/ls 计数摘要、失败聚合、组头文案打磨 | 组头能看出读了多少文件、搜了多少模式、是否有失败 |
 | **v0.4 预览** | bash tail、edit/write 统计、窄终端、图片计数 | 40 列不溢出；长输出不撑屏 |
 | **v0.5 打磨** | preset 主题、图片计数、窄终端与展开态细节 | 不新增任何工具定义改动；视觉一致性与窄窗可用性 |
 | **v1.0 发布** | package.json、LICENSE、CHANGELOG、CI、npm 发布 | `pi install npm:@scope/pi-compact-tools` 可用 |

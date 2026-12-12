@@ -14,7 +14,7 @@
 | bash / edit | 折叠 **2 行**（标题 + 一行预览） |
 | 错误 | 永远 **2 行**（标题 + 首行错误），任何模式下都不隐藏 |
 | 展开 | 点击 / `Ctrl+O`，恢复原渲染器；无 renderer 时用轻量兜底 |
-| 分组 | v0.3 提供，**默认关闭**，只对 read/grep/find/ls 生效，≥2 个才成组 |
+| 分组 | v0.2 提供，**默认开启**：仅 read/grep/find/ls，连续 ≥2 个才成组；bash/edit 永不分组 |
 | 配置 | `getAgentDir()/extensions/pi-compact-tools/config.json`；`/compact-tools` 查看/重载/preset |
 | 工具定义 | 零改动：不重注册、不加 schema 字段、不改参数 |
 | 主题 | 沿用 Pi 的 `toolPendingBg/toolSuccessBg/toolErrorBg` 与 `toolTitle/toolOutput/muted/error` |
@@ -192,7 +192,11 @@
 - 统计：能识别 `results/items/files` 数量就显示，否则不显示。
 - 无 renderer 的通用兜底同上；**绝不把原始 JSON 参数直接铺在折叠行里**。
 
-### 3.7 分组（v0.3，默认关闭）
+### 3.7 分组（默认开启）
+
+默认只合并"探索类"调用：read / grep / find / ls。bash / edit / write 永远各自成行，不会被吞进组里。
+
+默认开启的实际体验：单独一次 read 仍然是普通的 1 行；连续两次以上探索调用才会合并成一张组卡。比如连续读 3 个文件再搜 2 个模式，5 行变成 1 行；如果中间夹了一句 assistant 文本或一次 bash/edit，组会断开，不会把不相关的动作吞进去。
 
 折叠：
 
@@ -220,11 +224,12 @@
 
 规则：
 
-- 只合并 `grouping.kinds` 里的工具（默认 read/grep/find/ls），≥2 个才成组。
+- 只合并 `grouping.kinds` 里的工具（默认 read/grep/find/ls），连续 ≥2 个才成组；单个调用保持普通行。
 - 组内第一个调用是 head，只有 head 画卡片；其他成员渲染 0 行，整行消失。
-- 边界：用户消息、custom 消息、非空 assistant 文本；toolResult 与 thinking 不切组。
+- 边界：用户消息、custom 消息、非空 assistant 文本；toolResult 与 thinking 不切组。bash/edit/write 不在 kinds 里，天然切组。
 - head 的标题计数随成员完成递增；每次 `tool_execution_end` 只刷新一次 head。
 - 组内失败不被隐藏：标题带 `N failed`，折叠态就显示错误行。
+- 展开由宿主 `ctx.expanded` 驱动：Ctrl+O 把 head 设为展开后，head 负责把全部成员画出来；成员自己仍然是 0 行，避免嵌套组件导致 Ctrl+O 管不到。
 
 ---
 
@@ -294,7 +299,7 @@ args 流式到达 ──► renderCall（pending）
     "find":  { "mode": "count" },
     "ls":    { "mode": "count" }
   },
-  "grouping": { "enabled": false, "kinds": ["read", "grep", "find", "ls"], "min": 2 },
+  "grouping": { "enabled": true, "kinds": ["read", "grep", "find", "ls"], "min": 2 },
   "previewMaxChars": 65536
 }
 ```
@@ -375,7 +380,7 @@ pi.registerToolRenderer(name, next)
 2. 宿主在每行工具前固定加一个空行；不要试图再省，也不要重复加。
 3. `renderCall` 先于 `renderResult`；用 `state.hasResult` 决定展开壳的底部空行。
 4. `lastComponent` 必须解包成内部组件再交给 base renderer（内置 bash 会 `setText` 复用）。
-5. 0 行 = 整行消失，只在 `renderShell:"self"` 成立；分组隐藏依赖这一点。
+5. 0 行 = 整行消失，只在 `renderShell:"self"` 成立；分组隐藏依赖这一点。隐藏时返回一个 `render()` 为 `[]` 的 `Zero` 组件，**不要返回 `undefined`**（宿主会 `addChild(undefined)`）。
 6. base renderer 必须 `try/catch`；失败回退纯文本，不能让整行空白。
 7. 预览只读前 64KB；不要对整段结果 `JSON.parse` 或全文 `split`。
 8. 缓存键：`width + args 引用 + result.content 引用 + isPartial + expanded + outputPad + theme 版本`。
@@ -421,17 +426,23 @@ pi.registerToolRenderer(name, next)
 - [ ] 不改变会话记录与模型上下文（对比 session JSONL 前后一致）。
 - [ ] 探针 6 个场景全部通过；渲染 < 0.5ms。
 
+分组（v0.2，默认开启）：
+
+- [ ] 连续 3 个 read + 2 个 grep：折叠 1 行，展开 5 行。
+- [ ] 单个 read 不成组，仍是普通 1 行。
+- [ ] read → bash → read：不跨 bash 成组，显示 2 个独立 read 行。
+- [ ] 组内 1 个失败：折叠 2 行，首行 `1 failed`，第二行错误可见。
+- [ ] Ctrl+O 后组头展开，全部成员可见；再按一次全部收起。
+- [ ] 恢复历史会话后分组重建，展开状态回到折叠。
+
 ---
 
-## 11. 需要你拍板的 4 件事
+## 11. 已确认的 4 件事
 
-1. **默认密度**：read/grep/find/ls/write 1 行，bash/edit 2 行——认可，还是所有工具统一 2 行？
-   推荐：按工具区分，理由见 §3。
-2. **分组默认**：v0.3 默认关闭（需要 `/compact-tools group on`），还是对 read/grep/find/ls 默认开启？
-   推荐：先默认关闭，避免"行突然消失"的惊讶；用一周后再决定是否默认开。
-3. **视觉**：保留 Pi 的状态背景色块（pending/success/error），还是无背景纯文字？
-   推荐：保留背景，和宿主一致，也更容易扫读。
-4. **包名**：`@moonqianqiu/pi-compact-tools`（npm 上 `pi-compact-tools` 已被占用），仓库名保持 `pi-compact-tools`。认可吗？
+1. **默认密度**：按工具区分——read/grep/find/ls/write 1 行，bash/edit 2 行。已确认。
+2. **分组默认**：默认开启，仅对 read/grep/find/ls，连续 ≥2 个才成组。已确认；如果试用后觉得行消失太激进，用 `/compact-tools group off` 关闭。
+3. **视觉**：保留 Pi 的状态背景色块（pending/success/error）。已确认。
+4. **包名**：`@moonqianqiu/pi-compact-tools`，仓库名保持 `pi-compact-tools`。已确认。
 
 另外两个默认（不反对就按此执行）：
 
