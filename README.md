@@ -4,7 +4,19 @@
 
 默认把工具调用压成 **1 行标题 + 可选 1 行预览**；连续的读取/搜索类调用（`read` / `grep` / `find` / `ls`）会合并成一张组卡。点击或用宿主 `Ctrl+O` 展开后，恢复各工具原本的渲染器（语法高亮、diff、图片都不丢）。
 
-> 当前：v0.5.2 继续加固 live 分组：`turn_end` 不再切组，且组从 1 个成员增长时重绘整组，避免第一个 `read` 留在组外、后面 4 个才成组；v0.5.1 已修复只有 `/reload` 后才成组的问题。显示模式仍为 `compact/preview/diff/native`，`edit` 默认显示最多两行 diff；同时保留 v0.4 的按工具折叠、连续读取/搜索合并、配置/预设/组开关、交互式配置页（中英文），以及历史会话分组重建和图片前后的重新成组。设计稿见 [design.md](docs/design.md)，路线见 [项目规划](docs/project-plan.zh-CN.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
+> 当前：v0.6.0 只承诺最新 Pi（`>=1.10.0`），CI 在 Ubuntu + Windows 上安装 npm `@latest` 后跑全套测试；组头增加唯一目标摘要，`bash` / `powershell` 超长命令改为中间截断。v0.5.2 继续加固 live 分组：`turn_end` 不再切组，且组从 1 个成员增长时重绘整组，避免第一个 `read` 留在组外、后面 4 个才成组；v0.5.1 已修复只有 `/reload` 后才成组的问题。显示模式仍为 `compact/preview/diff/native`，`edit` 默认显示最多两行 diff；同时保留 v0.4 的按工具折叠、连续读取/搜索合并、配置/预设/组开关、交互式配置页（中英文），以及历史会话分组重建和图片前后的重新成组。设计稿见 [design.md](docs/design.md)，路线见 [项目规划](docs/project-plan.zh-CN.md)，版本记录见 [CHANGELOG](CHANGELOG.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
+
+## 效果
+
+连续 5 个探索调用从 5 行变成 1 行组卡；展开后每个成员仍保留原生内容：
+
+![连续读取与搜索的折叠/展开对比](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/group-before-after.svg)
+
+`edit` 的 diff 默认只保留第一个变更块的一行删除和一行新增；不再出现 Pi 原生反色造成的整块红绿背景：
+
+![edit diff 前后对比](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/edit-diff-before-after.svg)
+
+> 两张图是按真实 renderer 输出整理的终端示意，不是伪装成真实会话的截图。
 
 ## 安装
 
@@ -12,7 +24,7 @@
 pi install npm:@moonqianqiu/pi-compact-tools
 ```
 
-需要 Pi `>=1.9.1`。
+需要 Pi `>=1.10.0`。
 
 ## 发布
 
@@ -27,7 +39,9 @@ npm version patch   # 或 minor / major
 git push origin main --follow-tags
 ```
 
-`.github/workflows/publish.yml` 会在 `v*` tag 或手动触发时校验 tag 与 `package.json` 版本、执行 `npm test` 和 `npm publish --access public`；Trusted Publisher 会自动附带 provenance，无需再显式传 `--provenance`。npm 发布成功后会创建对应的 GitHub Release；手动触发时需要填写已存在的 tag。
+`.github/workflows/publish.yml` 会在 `v*` tag 或手动触发时校验 tag 与 `package.json` 版本、安装 npm 上最新的 Pi、执行 `npm test` 和 `npm publish --access public`；Trusted Publisher 会自动附带 provenance，无需再显式传 `--provenance`。npm 发布成功后会创建对应的 GitHub Release；手动触发时需要填写已存在的 tag。
+
+CI 在 Ubuntu 和 Windows 两个 runner 上跑同一套测试，并在测试前安装 npm `@latest` 的 Pi，保证兼容性承诺始终对应当前最新版，而不是锁文件里的旧版本。
 
 ## 折叠形态
 
@@ -52,7 +66,7 @@ git push origin main --follow-tags
 
 宽度不足 50 列时，标题里的统计会自动隐藏，避免挤压目标名；40 列下不溢出。`bash` / `powershell` 成功时折叠三角本身是绿色，统计隐藏也能看出成功。
 
-`bash` / `powershell` 默认不再用最后一行的输出占位置：成功只留标题和状态，失败才多给一行首行错误。想看完整输出，点开这一行即可。
+`bash` / `powershell` 默认不再用最后一行的输出占位置：成功只留标题和状态，失败才多给一行首行错误。想看完整输出，点开这一行即可。超长命令会从中间截断，保留开头的命令名和结尾的路径/参数，不再只剩半截开头。
 
 ```text
 ▸ bash pnpm test · ✓ 1.2s
@@ -65,15 +79,17 @@ git push origin main --follow-tags
 只有**连续**的 `read` / `grep` / `find` / `ls` 会成组，且至少 2 个调用：
 
 ```text
-▸ 5 calls · read 3 · grep 2 · 1.4s
+▸ 5 calls · read 3 · grep 2 · src/a.ts +4 · 1.4s
 ```
+
+宽度 ≥70 列时，组头会在状态后补一个唯一目标摘要：第一个目标 + 其余唯一目标数（如 `src/a.ts +4`）；只有 1 个唯一目标时直接显示该目标。40 列下只保留 `▸ 5 calls`，不抢空间。
 
 - 单个 `read` 仍是普通的一行，不会为了分组而单独成组。
 - `bash` / `edit` / `write`、用户消息、`custom` 消息/条目、cache-warming 通知、非空 assistant 文本都会切断当前组；`turn_end`、`toolResult` 和 thinking 不切组。
 - 有失败时折叠为 2 行，错误不会被吞掉：
 
 ```text
-▸ 5 calls · read 4 · grep 1 · 1 failed · 4 passed
+▸ 5 calls · read 4 · grep 1 · 1 failed · 4 passed · src/a.ts +4
   ✗ grep "foo" · E_REGEX: invalid pattern
 ```
 

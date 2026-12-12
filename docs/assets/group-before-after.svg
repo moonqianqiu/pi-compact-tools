@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="780" viewBox="0 0 1180 780" role="img" aria-labelledby="title desc">
+  <title id="title">pi-compact-tools group card before and after</title>
+  <desc id="desc">Terminal-style illustration of five separate Pi tool rows becoming one compact group card, with an expanded view.</desc>
+  <defs>
+    <style>
+      .mono { font-family: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+      .ui { font-family: Inter, "Segoe UI", "Microsoft YaHei", sans-serif; }
+      .muted { fill: #8b949e; }
+      .text { fill: #c9d1d9; }
+      .bright { fill: #f0f6fc; }
+      .accent { fill: #58a6ff; }
+      .success { fill: #3fb950; }
+      .error { fill: #f85149; }
+      .dim { fill: #6e7681; }
+      .label { fill: #8b949e; font-size: 13px; letter-spacing: 1.5px; }
+      .caption { fill: #6e7681; font-size: 13px; }
+    </style>
+  </defs>
+
+  <rect width="1180" height="780" rx="18" fill="#0b0f14"/>
+  <rect x="18" y="18" width="1144" height="744" rx="13" fill="#0d1117" stroke="#30363d"/>
+
+  <circle cx="44" cy="45" r="6" fill="#ff5f56"/>
+  <circle cx="65" cy="45" r="6" fill="#ffbd2e"/>
+  <circle cx="86" cy="45" r="6" fill="#27c93f"/>
+  <text x="112" y="50" class="ui muted" font-size="14">pi · tool transcript</text>
+  <text x="1100" y="50" class="ui caption" text-anchor="end">terminal illustration</text>
+  <line x1="18" y1="66" x2="1162" y2="66" stroke="#21262d"/>
+
+  <text x="44" y="100" class="ui label">BEFORE · FIVE SEPARATE EXPLORER ROWS</text>
+  <g class="mono" font-size="19">
+    <text x="44" y="136" class="dim">▸</text><text x="68" y="136" class="text">read</text><text x="121" y="136" class="accent">src/a.ts</text><text x="220" y="136" class="muted">· 1-40/120</text>
+    <text x="44" y="166" class="dim">▸</text><text x="68" y="166" class="text">read</text><text x="121" y="166" class="accent">src/b.ts</text><text x="220" y="166" class="muted">· 1-40/42</text>
+    <text x="44" y="196" class="dim">▸</text><text x="68" y="196" class="text">read</text><text x="121" y="196" class="accent">src/c.ts</text><text x="220" y="196" class="muted">· 1-18/18</text>
+    <text x="44" y="226" class="dim">▸</text><text x="68" y="226" class="text">grep</text><text x="121" y="226" class="accent">"refresh"</text><text x="235" y="226" class="muted">· 2 matches · 2 files</text>
+    <text x="44" y="256" class="dim">▸</text><text x="68" y="256" class="text">grep</text><text x="121" y="256" class="accent">"old"</text><text x="190" y="256" class="muted">· 1 match · 1 file</text>
+  </g>
+
+  <text x="44" y="312" class="ui label">AFTER · ONE GROUP CARD, COLLAPSED</text>
+  <rect x="44" y="326" width="1092" height="48" rx="7" fill="#161b22" stroke="#30363d"/>
+  <g class="mono" font-size="20">
+    <text x="62" y="357" class="dim">▸</text>
+    <text x="86" y="357" class="bright" font-weight="700">5 calls</text>
+    <text x="190" y="357" class="muted">·</text>
+    <text x="210" y="357" class="accent" font-weight="700">read 3 · grep 2</text>
+    <text x="410" y="357" class="muted">·</text>
+    <text x="430" y="357" class="muted">src/a.ts +4</text>
+    <text x="570" y="357" class="muted">·</text>
+    <text x="590" y="357" class="muted">1.4s</text>
+  </g>
+
+  <text x="44" y="420" class="ui label">AFTER · EXPANDED WITH CTRL+O / CLICK</text>
+  <rect x="44" y="434" width="1092" height="286" rx="7" fill="#161b22" stroke="#30363d"/>
+  <g class="mono" font-size="18">
+    <text x="62" y="466" class="accent">▾</text>
+    <text x="86" y="466" class="bright" font-weight="700">5 calls</text>
+    <text x="184" y="466" class="muted">·</text>
+    <text x="202" y="466" class="accent" font-weight="700">read 3 · grep 2</text>
+    <text x="394" y="466" class="muted">·</text>
+    <text x="412" y="466" class="muted">src/a.ts +4</text>
+    <text x="548" y="466" class="muted">·</text>
+    <text x="566" y="466" class="muted">1.4s</text>
+
+    <text x="78" y="500" class="success">✓</text><text x="100" y="500" class="text">read</text><text x="151" y="500" class="accent">src/a.ts</text><text x="244" y="500" class="muted">· 1-40/120</text>
+    <text x="112" y="528" class="dim">src/a.ts · lines 1-40 of 120</text>
+    <text x="112" y="556" class="dim">1|import { refresh } from "./token";</text>
+    <text x="112" y="584" class="dim">2|export async function login() {</text>
+
+    <text x="78" y="622" class="success">✓</text><text x="100" y="622" class="text">grep</text><text x="151" y="622" class="accent">"refresh"</text><text x="260" y="622" class="muted">· 2 matches · 2 files</text>
+    <text x="112" y="650" class="dim">src/a.ts:12:refresh()</text>
+    <text x="112" y="678" class="dim">src/b.ts:3:await refresh()</text>
+  </g>
+
+  <text x="44" y="752" class="ui caption">Generated from the headless renderer output; colors are a terminal-theme illustration.</text>
+</svg>

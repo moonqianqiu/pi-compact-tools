@@ -6,7 +6,9 @@ import {
 	createBashToolDefinition,
 	createEditToolDefinition,
 	createGrepToolDefinition,
+	createPowerShellToolDefinition,
 	createReadToolDefinition,
+	createWriteToolDefinition,
 	initTheme,
 } from "@earendil-works/pi-coding-agent";
 import extension from "../dist/index.js";
@@ -455,4 +457,112 @@ test("bash breaks the exploration run", async () => {
 
 	assert.match(plain(before.render(78))[1], /^▸ read src\/before\.ts/);
 	assert.match(plain(after.render(78))[1], /^▸ read src\/after\.ts/);
+});
+
+test("powershell success, failure and preview follow the shell contract", () => {
+	const base = createPowerShellToolDefinition(cwd);
+	const success = plain(render("powershell", { command: "Get-ChildItem" }, {
+		content: [{ type: "text", text: "a\nb" }],
+	}, { base }));
+	assert.equal(success.length, 2);
+	assert.match(success[1], /^▸ powershell Get-ChildItem · ✓/);
+
+	const failure = plain(render("powershell", { command: "Get-ChildItem" }, {
+		content: [{ type: "text", text: "Write-Error: access denied\nCommand exited with code 1" }],
+	}, { base, error: true }));
+	assert.equal(failure.length, 3);
+	assert.match(failure[1], /^✗ powershell Get-ChildItem · exit 1$/);
+	assert.match(failure[2], /^✗ Write-Error: access denied$/);
+
+	const config = createDefaultConfig();
+	config.tools.powershell = { mode: "preview" };
+	setConfig(config);
+	try {
+		const preview = plain(render("powershell", { command: "Get-ChildItem" }, {
+			content: [{ type: "text", text: "first\nlast" }],
+		}, { base }));
+		assert.equal(preview.length, 3);
+		assert.match(preview[2], /^last$/);
+	} finally {
+		setConfig(createDefaultConfig());
+	}
+});
+
+test("write has compact stats and an optional preview", () => {
+	const base = createWriteToolDefinition(cwd);
+	const result = { content: [{ type: "text", text: "Successfully wrote to src/new.ts" }] };
+	const compact = plain(render("write", { path: "src/new.ts", content: "a\nb" }, result, { base }));
+	assert.equal(compact.length, 2);
+	assert.match(compact[1], /^▸ write src\/new\.ts · \+2 lines · 3 B$/);
+
+	const config = createDefaultConfig();
+	config.tools.write = { mode: "preview" };
+	setConfig(config);
+	try {
+		const preview = plain(render("write", { path: "src/new.ts", content: "first line\nsecond" }, result, { base }));
+		assert.equal(preview.length, 3);
+		assert.match(preview[2], /^first line$/);
+	} finally {
+		setConfig(createDefaultConfig());
+	}
+});
+
+test("group title shows a compact unique target summary", async () => {
+	resetGrouping();
+	const a = createComponent("read", { path: "src/a.ts" }, {
+		content: [{ type: "text", text: "src/a.ts · lines 1-1 of 1" }],
+		details: {},
+	}, { definition: resolver("read", () => createReadToolDefinition(cwd)) });
+	createComponent("read", { path: "src/b.ts" }, {
+		content: [{ type: "text", text: "src/b.ts · lines 1-1 of 1" }],
+		details: {},
+	}, { definition: resolver("read", () => createReadToolDefinition(cwd)) });
+	await tick();
+
+	const title = plain(a.render(78))[1];
+	assert.match(title, /^▸ 2 calls · read 2 · src\/a\.ts \+1/);
+	assert.ok(visibleWidth(stripTerminalSequences(title)) <= 78);
+});
+
+test("long shell commands keep both ends when middle-truncated", () => {
+	const command = `git checkout -b feature/${"very-long-segment-".repeat(8)}final/path.ts`;
+	const lines = plain(render("bash", { command }, {
+		content: [{ type: "text", text: "ok" }],
+	}, { base: createBashToolDefinition(cwd), width: 80 }));
+	assert.match(lines[1], /^▸ bash git checkout/);
+	assert.ok(lines[1].includes("…"));
+	assert.ok(lines[1].includes("final/path.ts"));
+	assert.ok(visibleWidth(stripTerminalSequences(lines[1])) <= 80);
+});
+
+test("CJK and emoji stay inside narrow widths", () => {
+	const lines = render("read", { path: "文档/说明喵😹.txt" }, {
+		content: [{ type: "text", text: "文档/说明喵😹.txt · 1 line\n内容😹" }],
+		details: { lines: 1 },
+	}, { width: 40 });
+	for (const line of lines) {
+		assert.ok(visibleWidth(stripTerminalSequences(line)) <= 40, `overflow: ${JSON.stringify(line)}`);
+	}
+});
+
+test("light theme renders the same compact group structure", async () => {
+	resetGrouping();
+	initTheme("light", false);
+	try {
+		const first = createComponent("read", { path: "a.txt" }, {
+			content: [{ type: "text", text: "a.txt · 1 line\n1|a" }],
+			details: { lines: 1 },
+		}, { definition: resolver("read", () => createReadToolDefinition(cwd)) });
+		createComponent("read", { path: "b.txt" }, {
+			content: [{ type: "text", text: "b.txt · 1 line\n1|b" }],
+			details: { lines: 1 },
+		}, { definition: resolver("read", () => createReadToolDefinition(cwd)) });
+		await tick();
+		const lines = plain(first.render(78));
+		assert.match(lines[1], /^▸ 2 calls · read 2/);
+		assert.equal(first.render(78).length, 2);
+	} finally {
+		initTheme("dark", false);
+		resetGrouping();
+	}
 });

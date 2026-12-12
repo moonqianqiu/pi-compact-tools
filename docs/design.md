@@ -1,6 +1,6 @@
 # pi-compact-tools · 设计稿
 
-> 状态：**已确认（2026-12-12）**。v0.1 渲染内核、v0.2 连续读取/搜索合并、v0.3 配置/预设/组开关与交互式配置页、v0.4 模式收敛、v0.5 edit 两行 diff，以及恢复历史会话时的分组重建均已实现；v0.5.1 修复 `turn_end` 提前切组，v0.5.2 在组首次增长时重绘整组，确保第一个成员不会留在组外。
+> 状态：**已确认（2026-12-12）**。v0.1 渲染内核、v0.2 连续读取/搜索合并、v0.3 配置/预设/组开关与交互式配置页、v0.4 模式收敛、v0.5 edit 两行 diff，以及恢复历史会话时的分组重建均已实现；v0.5.1 修复 `turn_end` 提前切组，v0.5.2 在组首次增长时重绘整组，确保第一个成员不会留在组外。v0.6.0 只兼容 Pi `>=1.10.0`，增加组头唯一目标摘要、shell 中间截断、Windows CI 与最新版 Pi 测试。
 > 目的：先把"长什么样、什么时候显示什么、哪些不做"定死，避免实现完才发现方向不对。
 > 行数说明：下文说"1 行 / 2 行"均指**内容行**，不含 Pi 在每个工具前固定加的那一个空行。
 
@@ -155,6 +155,7 @@
   失败多给一行首行错误；退出码放在标题里，红色背景和 `✗` 同时保留。
 - 预览模式：把 `tools.bash.mode` / `tools.powershell.mode` 设为 `preview` 可恢复旧的“最后一行输出”预览；`verbose` preset 也会这样。
 - 展开：原生 bash 渲染（完整命令、完整输出、truncation 提示、full output path）。
+- 超长命令在折叠标题里从中间截断，保留开头命令名与结尾路径/参数；普通 `truncateToWidth` 的末尾截断会把最有辨识度的目标丢掉。
 
 ### 3.4 grep / find / ls（1 行）
 
@@ -198,20 +199,23 @@
 折叠：
 
 ```
-▸ 5 calls · read 3 · grep 2 · 1.4s
+▸ 5 calls · read 3 · grep 2 · src/a.ts +4 · 1.4s
 ```
+
+- 宽度 ≥70 列时，组头在失败/通过统计之后追加唯一目标摘要：第一个唯一目标 + 其余唯一目标数；只有一个唯一目标时直接显示目标。40 列下只保留 `▸ 5 calls`。
+- 唯一目标从每个成员的 `targetOf()` 结果去重；`src/a.ts +4` 表示还有 4 个不同的目标，不是还有 4 个调用。
 
 有失败时（强制 2 行）：
 
 ```
-▸ 5 calls · 1 failed · 4 passed · 1.4s
+▸ 5 calls · read 4 · grep 1 · 1 failed · 4 passed · src/a.ts +4 · 1.4s
   ✗ grep "foo" · E_REGEX: invalid pattern
 ```
 
 展开（每个成员默认给标题 + 最多 4 行原生输出；超长成员可按需展开全文）：
 
 ```
-▾ 5 calls · read 3 · grep 2 · 1.4s
+▾ 5 calls · read 3 · grep 2 · src/a.ts +4 · 1.4s
   ▸ ✓ read src/a.ts · 120 lines
     src/a.ts · lines 1-120 of 120
     1|...
@@ -430,7 +434,7 @@ Pi 恢复旧会话时走 `renderInitialMessages()`，不会重放 `tool_executio
 
 | 对象 | 策略 |
 |---|---|
-| Pi 版本 | peer `>=1.9.1`；`durationMs/keyText/outputPad` 缺失时逐项回退 |
+| Pi 版本 | 只承诺最新版本：peer `>=1.10.0`；CI 每次安装 npm `@latest` 后跑全套测试，不为旧版本做回退 |
 | 内置 read/edit/bash/write/grep/find/ls | 一等公民，专门摘要 |
 | `pi-tiny-better-edit` | schema profile：`edits[].from` / `anchors`；details 优先 |
 | 其它接管内置名的扩展 | 不抢所有权，只包装渲染；按 schema 识别，不按包名 |
@@ -440,10 +444,11 @@ Pi 恢复旧会话时走 `renderInitialMessages()`，不会重放 `tool_executio
 
 ### 9.2 测试
 
-- 探针：`probe-render.mjs`（renderer 包装）、`probe-tool.mjs`（registerTool 工具）。
-- 快照：`tests/render.test.mjs`，每个场景断言行数组。
+- 探针：`probe-render.mjs`（renderer 包装）、`probe-tool.mjs`（registerTool 工具）、`probe-group.mjs`（分组/图片/窄宽度）。
+- 快照：`tests/compact.test.mjs`，每个场景断言行数组；`tests/util.test.mjs` 和 `tests/summarize.test.mjs` 覆盖工具函数与摘要边界。
 - 历史：`tests/history.test.mjs` 覆盖计划/边界/图片 detach/seeded live 交接/`preserveMembers`；`tests/history-render.test.mjs` 用真实 `ToolExecutionComponent` 断言 `session_start` seed 后首帧组卡。
-- 场景：pending / running / success / error / expanded / 40 列 / 120 列 / 64KB 输出 / 0 结果 / 图片 / 分组 0/1/2/5 / 历史恢复 / tiny-edit。
+- 场景：pending / running / success / error / expanded / 40 列 / 120 列 / 64KB 输出 / 0 结果 / 图片 / 分组 0/1/2/5 / 历史恢复 / tiny-edit / powershell / write / Windows 路径 / CJK+emoji / light theme。
+- CI：Ubuntu + Windows，Node 24.x；测试前安装 npm `@latest` 的 Pi，保持对最新版兼容。
 - 性能：单行渲染 < 0.5ms（78 列普通结果），64KB 首帧 < 2ms。
 - 隔离：全部在 `.pi-lab`，`PI_CODING_AGENT_DIR` 指向 `.pi-lab/agent`。
 
@@ -485,4 +490,4 @@ Pi 恢复旧会话时走 `renderInitialMessages()`，不会重放 `tool_executio
 另外两个默认（不反对就按此执行）：
 
 - 配置路径 `extensions/pi-compact-tools/config.json`；
-- peer 只支持 Pi `>=1.9.1`，不为更老版本做回退。
+- peer 只支持 Pi `>=1.10.0`，不为旧版本做回退；CI 永远测最新 npm 版本。

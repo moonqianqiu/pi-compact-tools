@@ -1,0 +1,100 @@
+# Changelog
+
+本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
+
+## [0.6.0] - 2026-12-12
+
+### Changed
+
+- 只承诺最新 Pi：`peerDependencies` 收窄到 `>=1.10.0`，`devDependencies` 使用 `^1.10.0`；CI 和 publish 在测试前安装 npm `@latest` 的 Pi。
+- CI 增加 `windows-latest` runner，与 `ubuntu-latest` 跑同一套测试；继续保持 Node `24.x`。
+- 组头在宽度 ≥70 列时显示唯一目标摘要：`src/a.ts +4` 表示首个目标加 4 个其他唯一目标。
+- `bash` / `powershell` 的超长命令改为中间截断，保留开头命令名和结尾路径/参数。
+- `.npmrc` 固定使用 `registry.npmjs.org`，避免锁文件再次写入镜像源地址。
+
+### Added
+
+- `CHANGELOG.md`。
+- README 的连续读取/搜索折叠、展开对比图，以及 `edit` diff 前后对比图（`docs/assets/`）。
+- `tests/util.test.mjs`、`tests/summarize.test.mjs`，以及 `compact.test.mjs` 中的 `powershell`、`write`、Windows 路径、CJK/emoji、light theme 用例。
+
+### Fixed
+
+- 只有图片、没有文本的通用工具结果现在显示 `[1 image]`，不再误显示 `[no output]`。
+
+## [0.5.2] - 2026-12-12
+
+### Fixed
+
+- 组从 1 个成员增长时重绘整组所有已挂载成员，而不只是组头；首个 `read` 已渲染后也不会留在组外。
+- `turn_end` 不再切组；只有用户消息、custom 消息/条目、非空 assistant 文本和非分组工具切组。
+
+### Tests
+
+- 新增“首个 `read` 在四次后续 `read` 后仍入组”和“已绘制的首个 `read` 升级为五调用组卡”的回归测试。
+
+## [0.5.1] - 2026-12-12
+
+### Fixed
+
+- 修复 live 会话中连续 `read` 被 `turn_end` 提前拆开、只有 `/reload` 后才成组的问题。
+
+## [0.5.0] - 2026-12-12
+
+### Changed
+
+- 显示模式收敛为 `compact` / `preview` / `diff` / `native`；旧 `generic` 映射为 `preview`。
+- `edit` 默认显示第一个变更块的一行删除和一行新增，最多两行 diff；`diff` 只对 `edit` 生效。
+- GitHub Actions 加固：CI 使用 Node 24，增加手动触发、并发取消和超时；publish 校验 tag/版本、幂等发布并自动创建 GitHub Release。
+
+## [0.4.0] - 2026-12-12
+
+### Changed
+
+- 预览模式与按工具密度进一步收敛；`bash` 成功保持单行，`edit`/`write` 统计完善，补窄终端和图片计数处理。
+
+## [0.3.2] - 2026-12-12
+
+### Added
+
+- 配置页中英文切换，语言写入 `config.language`。
+
+## [0.3.1] - 2026-12-12
+
+### Added
+
+- `/compact-tools` 交互式配置页：预设、分组开关、默认密度、预览上限和逐工具密度；修改即时写入 `config.json`。
+
+## [0.3.0] - 2026-12-12
+
+### Added
+
+- 配置加载与优先级：精确工具名 > 子工具前缀 > 内置默认 > `default`。
+- `/compact-tools show|reload|group|preset`。
+- 历史会话恢复时的分组重建（resume / fork / `/tree` / `/reload`）。
+
+## [0.2.2] - 2026-12-12
+
+### Fixed
+
+- `edit` diff 的变化词强调从终端反色改为加粗，保留红/绿前景，避免饱和红绿背景块。
+
+## [0.2.1] - 2026-12-12
+
+### Changed
+
+- 许可证切换为 MPL-2.0，并保留第三方 MIT/Apache 代码的兼容空间。
+
+## [0.2.0] - 2026-12-12
+
+### Added
+
+- 连续 `read` / `grep` / `find` / `ls` 分组：至少 2 个成员成组，bash/edit/write 不分组。
+- 组头折叠/展开、失败组错误行、超长成员按需展开、图片成员 detach 和历史分组重建。
+
+## [0.1.0] - 2026-12-12
+
+### Added
+
+- 初版按工具折叠：`read` / `grep` / `find` / `ls` / `write` 单行，`edit` diff 预览，`bash` / `powershell` 状态行。
+- 展开时复用原生 renderer；无 renderer 工具使用轻量文本兜底。

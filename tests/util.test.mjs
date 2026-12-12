@@ -1,0 +1,89 @@
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { test } from "node:test";
+import { stripTerminalSequences } from "@earendil-works/pi-tui";
+import {
+	displayPath,
+	firstStringArg,
+	formatBytes,
+	formatDuration,
+	lineCount,
+	sanitizeLabel,
+	textLines,
+	textOf,
+	truncateMiddle,
+	truncatePlain,
+	widthOf,
+} from "../dist/util.js";
+
+const ESC = String.fromCharCode(27);
+
+test("sanitizeLabel strips terminal sequences and control characters", () => {
+	assert.equal(sanitizeLabel(`${ESC}[31mred${ESC}[0m\n\tnext`), "red next");
+	assert.equal(sanitizeLabel("a\u0000b\u0007c\u007fd"), "a b c d");
+	assert.equal(sanitizeLabel(undefined), "");
+	assert.equal(sanitizeLabel(42), "");
+});
+
+test("textOf and textLines honor limits and normalize output", () => {
+	const result = {
+		content: [
+			{ type: "text", text: "abc" },
+			{ type: "image", data: "ignored" },
+			{ type: "text", text: "def" },
+		],
+	};
+	assert.equal(textOf(result, 3), "abc");
+	assert.equal(textOf(result, 10), "abc\ndef");
+	assert.deepEqual(textLines({ content: [{ type: "text", text: " a\tb\n\n c " }] }), [" a    b", " c"]);
+	assert.equal(lineCount(""), 0);
+	assert.equal(lineCount("a\nb"), 2);
+});
+
+test("duration and byte formatting cover boundaries", () => {
+	assert.equal(formatDuration(undefined), undefined);
+	assert.equal(formatDuration(-1), undefined);
+	assert.equal(formatDuration(Number.NaN), undefined);
+	assert.equal(formatDuration(0), "1ms");
+	assert.equal(formatDuration(999), "999ms");
+	assert.equal(formatDuration(1000), "1.0s");
+	assert.equal(formatDuration(60_000), "1m 0s");
+	assert.equal(formatBytes(-1), "0 B");
+	assert.equal(formatBytes(0), "0 B");
+	assert.equal(formatBytes(1023), "1023 B");
+	assert.equal(formatBytes(1024), "1.0 KB");
+	assert.equal(formatBytes(1024 * 1024), "1.0 MB");
+});
+
+test("displayPath normalizes separators and handles absolute paths", () => {
+	assert.equal(displayPath("src\\nested\\a.ts", process.cwd()), "src/nested/a.ts");
+	assert.equal(displayPath(join(process.cwd(), "src", "a.ts"), process.cwd()), "src/a.ts");
+	assert.equal(displayPath(undefined, process.cwd()), "");
+	assert.equal(displayPath("", process.cwd()), "");
+	if (process.platform === "win32") {
+		assert.equal(displayPath("C:\\repo\\src\\a.ts", "C:\\repo"), "src/a.ts");
+		assert.equal(displayPath("\\\\server\\share\\src\\a.ts", "\\\\server\\share"), "src/a.ts");
+	}
+});
+
+test("firstStringArg prefers known keys and falls back to any string", () => {
+	assert.equal(firstStringArg({ path: "p", command: "cmd" }), "p");
+	assert.equal(firstStringArg({ command: "cmd", query: "q" }), "cmd");
+	assert.equal(firstStringArg({ unknown: "value" }), "value");
+	assert.equal(firstStringArg({}), undefined);
+	assert.equal(firstStringArg(null), undefined);
+});
+
+test("truncateMiddle keeps both ends and respects display width", () => {
+	assert.equal(truncateMiddle("abcdef", 10), "abcdef");
+	assert.equal(truncateMiddle("abcdefghij", 7), "abc…hij");
+	assert.equal(widthOf(truncateMiddle("abcdefghij", 7)), 7);
+	assert.equal(truncateMiddle("abcdef", 0), "");
+	assert.equal(truncateMiddle("abcdef", 1), "…");
+	assert.equal(stripTerminalSequences(truncatePlain("abcdefghij", 7)), "abcdef…");
+
+	const cjk = "文档/说明喵😹/final.txt".repeat(3);
+	const clipped = truncateMiddle(cjk, 20);
+	assert.ok(clipped.includes("…"));
+	assert.ok(widthOf(clipped) <= 20);
+});

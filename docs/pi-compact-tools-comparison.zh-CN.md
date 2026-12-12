@@ -1,7 +1,7 @@
 # Pi 工具行插件：九个包的对比与实现剖析
 
 > 目的：搞清楚 `pi-compact-tools` 这一类插件各自在改什么、怎么改、代价是什么，为自建插件做取舍。
-> 事实来源：各包 npm 实际代码（解包阅读）+ Pi 1.9.1 宿主源码 + 本地无头渲染实测，而非只看 README。
+> 事实来源：各包 npm 实际代码（解包阅读）+ Pi 1.10.0 宿主源码 + 本地无头渲染实测，而非只看 README。
 > 时间基准：2026-12-11。
 
 ---
@@ -303,7 +303,7 @@ expanded → 卡片内显示每个子调用的状态、命令、输出
 pi-compact-tools/
 ├─ .pi-lab/                 # 隔离实验室（勿提交）
 │  ├─ agent/                # PI_CODING_AGENT_DIR，空的独立配置目录
-│  ├─ node_modules/         # 本地安装的 pi 宿主 1.9.1 + 待测插件
+│  ├─ node_modules/         # 本地安装的 pi 宿主 1.10.0 + 待测插件
 │  └─ plugins/              # 从 node_modules 复制出来的 TS 源码，便于类型剥离
 ├─ scripts/probe-render.mjs # 无头渲染探针
 └─ docs/…
@@ -438,4 +438,4 @@ saifymatteo 的分组依赖两块：**消息边界推导** + **head 画全部**�
 - MasuRii：<https://pi.dev/packages/pi-tool-display>
 - estebanforge：<https://pi.dev/packages/@estebanforge/pi-tool-display>
 - xzzpig：<https://pi.dev/packages/@xzzpig/pi-tool-display>
-- 宿主源码：`@earendil-works/pi-coding-agent@1.9.1` 的 `dist/modes/interactive/components/tool-execution.js`、`dist/core/extensions/types.d.ts`、`dist/core/tools/renderers/*.js`
+- 宿主源码：`@earendil-works/pi-coding-agent@1.10.0` 的 `dist/modes/interactive/components/tool-execution.js`、`dist/core/extensions/types.d.ts`、`dist/core/tools/renderers/*.js`

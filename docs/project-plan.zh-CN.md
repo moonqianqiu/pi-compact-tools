@@ -1,6 +1,6 @@
 # pi-compact-tools 项目规划
 
-> 版本：v0.5.2（2026-12-12）；v0.5.1 修复 live 分组在 `turn_end` 处提前关闭的问题，v0.5.2 在组从 1 个成员增长时重绘整组，避免第一个 `read` 留在组外；`edit` 默认显示最多两行 diff，显示模式收敛为 compact/preview/diff/native；历史会话恢复（resume / fork / `/tree` / `/reload`）的分组重建已实现
+> 版本：v0.6.0（2026-12-12）；v0.5.1 修复 live 分组在 `turn_end` 处提前关闭的问题，v0.5.2 在组从 1 个成员增长时重绘整组，避免第一个 `read` 留在组外；`edit` 默认显示最多两行 diff，显示模式收敛为 compact/preview/diff/native；历史会话恢复（resume / fork / `/tree` / `/reload`）的分组重建已实现；v0.6.0 只兼容 Pi `>=1.10.0`，CI 默认安装最新版 Pi，并增加 Windows runner、测试、CHANGELOG 与 README 演示。
 > 关联文档：[九个插件的对比与实现剖析](pi-compact-tools-comparison.zh-CN.md)
 > 结论先行：做一个 **1k～2k 行、只读公开 API、按工具策略、探索类默认分组** 的中间方案，填补"nicknisi 太素 / nedleeds 太重 / saifymatteo 许可证不友好"之间的空位。
 
@@ -165,7 +165,7 @@
 
 `pi-tiny-better-edit` 用 `pi.registerTool` 接管了 `read` / `edit` 两个名字，但**没有提供 `renderCall/renderResult`**。这是最典型的"第三方工具接管内置名"场景，必须支持，否则折叠层只能拿到 Pi 的通用兜底。
 
-实测（Pi 1.9.1，78 列，探针 `scripts/probe-tool.mjs`）：
+实测（Pi 1.10.0，78 列，探针 `scripts/probe-tool.mjs`）：
 
 | 场景 | 原生（无 renderer） | nicknisi 包装后 | 期望 |
 |---|---|---|---|
@@ -374,7 +374,7 @@ v0.3.0 实现 `show / reload / group / preset` 和 `ctx.ui.custom` 配置页；�
 ## 10. 测试策略
 
 1. **无头渲染探针**（已有）：`scripts/probe-render.mjs` 加载扩展、捕获 resolver、用宿主 `ToolExecutionComponent` 真渲染；`scripts/probe-tool.mjs` 针对 `registerTool` 注册的工具，可对比原生与包装后的行。
-2. **快照测试**：`tests/render.test.mjs` 用 `node:test` 断言每种场景的行数组（running/success/error/multiline/image/custom/expanded/narrow）。
+2. **快照测试**：`tests/compact.test.mjs` 用 `node:test` 断言每种场景的行数组（running/success/error/multiline/image/custom/expanded/narrow），并用 `tests/util.test.mjs`、`tests/summarize.test.mjs` 覆盖底层边界。
 3. **策略测试**：`resolvePolicy` 的优先级、非法配置回退、子工具键。
 4. **分组测试**：0/1/2/5 个成员的组头行数、失败聚合、用户消息/assistant 文本/bash 切组、恢复会话重建、Ctrl+O 展开全部成员标题、超长成员截断与点击展开、图片结果不进组。
 5. **兼容矩阵**：Pi 1.9.x（最低与当前）；Node 22.19+。
@@ -393,8 +393,9 @@ v0.3.0 实现 `show / reload / group / preset` 和 `ctx.ui.custom` 配置页；�
 | **v0.3 配置与历史** | v0.3.0 配置加载、策略优先级、`/compact-tools show/reload/group/preset`；历史会话恢复的分组重建已实现 | 改配置后 `reload` 立即生效；非法 JSON 有警告并回退；恢复会话分组正确 |
 | **v0.3 摘要** | read/grep/find/ls 计数摘要、失败聚合、组头文案打磨 | 组头能看出读了多少文件、搜了多少模式、是否有失败 |
 | **v0.4 预览** | bash 成功 1 行 / 失败 2 行、edit/write 统计、窄终端、图片计数 | 40 列不溢出；bash 不再被末行输出撑高 |
-| **v0.5 打磨** | preset 主题、图片计数、窄终端与展开态细节 | 不新增任何工具定义改动；视觉一致性与窄窗可用性 |
-| **v1.0 发布** | package.json、LICENSE、CHANGELOG、CI、npm 发布 | `pi install npm:@scope/pi-compact-tools` 可用 |
+| **v0.5 打磨** | preset 主题、图片计数、窄终端与展开态细节；v0.5.1/0.5.2 修复 live 分组与整组重绘 | 不新增任何工具定义改动；视觉一致性与窄窗可用性 |
+| **Unreleased 工程加固** | 只兼容最新 Pi（`>=1.10.0`）、CI 安装 npm `@latest`、Ubuntu + Windows、补齐 powershell/write/路径/CJK/light theme 测试、组头目标摘要、shell 中间截断、CHANGELOG、README 演示 | `npm run check` 通过；CI 两个 runner 均绿；README 有 before/after 图 |
+| **v1.0 发布** | 已提前完成 npm 发布链路、GitHub Releases、CHANGELOG 和 CI；剩余是稳定 API 与 1.0 语义 | `pi install npm:@moonqianqiu/pi-compact-tools` 可用；发布流程可重复 |
 
 ---
 
@@ -421,14 +422,14 @@ v0.3.0 实现 `show / reload / group / preset` 和 `ctx.ui.custom` 配置页；�
 ```json
 {
   "name": "@moonqianqiu/pi-compact-tools",
-  "version": "0.1.0",
+  "version": "0.5.2",
   "type": "module",
   "license": "MPL-2.0",
   "peerDependencies": {
-    "@earendil-works/pi-coding-agent": ">=1.9.1",
-    "@earendil-works/pi-tui": "*"
+    "@earendil-works/pi-coding-agent": ">=1.10.0",
+    "@earendil-works/pi-tui": ">=1.10.0"
   },
-  "pi": { "extensions": ["./src/index.ts"] }
+  "pi": { "extensions": ["./dist/index.js"] }
 }
 ```
 
@@ -439,10 +440,8 @@ v0.3.0 实现 `show / reload / group / preset` 和 `ctx.ui.custom` 配置页；�
 
 ## 14. 下一步（按顺序）
 
-1. `npm init` + `tsconfig` + 最小 `src/index.ts`（两行渲染，不含配置）。
-2. 把探针改成快照测试（`tests/render.test.mjs`）。
-3. 实现 `policy.ts` 默认表（先硬编码，不读文件）。
-4. v0.1 验收：6 场景 + 展开一致性。
-5. 再开 v0.2 配置。
-
-> 原则：每个版本只加一层能力，每一层都能被探针验证；所有版本都只改渲染，不碰工具定义。
+1. 保持 `main` 的 CI 双 runner（Ubuntu + Windows）全绿；每次测试前安装 npm 上最新的 Pi。
+2. 维护 `CHANGELOG.md` 与 GitHub Release notes，发布前确认 tag、版本号、peer `>=1.10.0` 一致。
+3. Pi 上游出现新版本时先跑 CI 最新版；若 API 变化，只修最新版兼容，不为旧版本加回退。
+4. 真实 TUI 验收清单已通过；后续改动仍至少手动覆盖连续 5 个 read、`/reload`、图片 detach、40 列和 PowerShell。
+5. 只有出现明确需求时再扩展功能；默认不重开 bash 分组、todo 合并、二级全员折叠等已拒绝方案。
