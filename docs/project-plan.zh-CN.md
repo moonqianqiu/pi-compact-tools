@@ -33,13 +33,14 @@
 | # | 原则 | 含义 | 反例（不学） |
 |---|---|---|---|
 | 1 | **Render-only** | 只实现 `renderCall/renderResult`，不碰 execute、消息、context | schovest 注入摘要；zhcsyncer 改 schema |
-| 2 | **Public API only** | 只用 `registerToolRenderer`、`registerCommand`、`on(...)` | tidy-ui / nedleeds patch `Container.prototype` |
-| 3 | **渐进披露** | 折叠时一行信息，展开时完整原生 | 一上来就画大卡片 |
-| 4 | **按工具策略** | read / bash / grep / edit 各有最合适的形态 | nicknisi 一刀切两行 |
-| 5 | **默认安静** | 分组、意图、账本都默认关闭，按需开启 | zhcsyncer 默认 aggregate |
-| 6 | **错误永远可见** | 失败至少显示一行，且不被分组吞掉 | 纯 `hidden` 模式 |
-| 7 | **失败可回退** | 自带渲染器抛错时回退纯文本，展开仍可用 | 直接让异常冒泡 |
-| 8 | **可测试** | 渲染逻辑与 TUI 解耦，无头可跑 | 只能靠肉眼在终端里看 |
+| 2 | **工具定义零改动** | 不重新注册工具、不加 schema 字段、不重写参数 | zhcsyncer 的 `displaySummary`；MasuRii 的重注册 |
+| 3 | **Public API only** | 只用 `registerToolRenderer`、`registerCommand`、`on(...)` | tidy-ui / nedleeds patch `Container.prototype` |
+| 4 | **渐进披露** | 折叠时一行信息，展开时完整原生 | 一上来就画大卡片 |
+| 5 | **按工具策略** | read / bash / grep / edit 各有最合适的形态 | nicknisi 一刀切两行 |
+| 6 | **默认安静** | 分组默认关闭，按需开启 | zhcsyncer 默认 aggregate |
+| 7 | **错误永远可见** | 失败至少显示一行，且不被分组吞掉 | 纯 `hidden` 模式 |
+| 8 | **失败可回退** | 自带渲染器抛错时回退纯文本，展开仍可用 | 直接让异常冒泡 |
+| 9 | **可测试** | 渲染逻辑与 TUI 解耦，无头可跑 | 只能靠肉眼在终端里看 |
 
 ---
 
@@ -58,7 +59,7 @@
 | `pi-tool-display`（MasuRii） | 重新注册工具 | 8,763 | ✓ | ✓ | ✓ | 无 | MIT | **diff/pending 预览/preset**，不学重注册 |
 | `@estebanforge/pi-tool-display` | 重新注册工具 | 8,393 | ✗ | ✓ | ✓ | 无 | MIT | **tidy 卡片交互/子会话修复** |
 | `@xzzpig/pi-tool-display` | 重新注册工具 | 16,639 | ✗ | ✓ | ✓（tail） | 无 | MIT | **bash tail / auto 模式** |
-| `@zhcsyncer/pi-tool-display-intent` | 重新注册工具 + 深 patch | 16,040 | ✓（账本） | ✓ | ✓ | 有（schema） | MIT | **可选 intent**，默认关闭 |
+| `@zhcsyncer/pi-tool-display-intent` | 重新注册工具 + 深 patch | 16,040 | ✓（账本） | ✓ | ✓ | 有（schema） | MIT | **只参考信息密度**；不采用 intent |
 | `pi-tidy-ui` | renderer + 全面劫持 | 22,192 | ✗ | 部分 | ✓ | 无 | MIT | **信息层级/缓存图**只做参考 |
 
 ### 3.2 逐项：学什么、不学什么
@@ -102,11 +103,12 @@
 - 学：运行中显示**最后 N 行**（tail），结束后折叠为行数；多行命令折叠为一行（展开还原）。
 - 不学：16k 行的复杂度；`getToolPresentation` 这类对外 provider（不是第一版需求）。
 
-**zhcsyncer —— 可选意图**
+**zhcsyncer —— 只参考信息密度，不采用 intent**
 
-- 学：`displaySummary` 由当前模型在工具调用里顺便写出，不需要第二次推理；`prepareArguments` 剥离后再执行。
-- 不学：默认给所有工具加必填字段；`aggregate` 账本（要 patch `InteractiveMode`，v1 之前不碰）。
-- 我们的 intent 是 **opt-in + 白名单工具**，文档明确 token 成本。
+- 参考：Run 账本把"同一 request 的多次调用"聚合成一条的叙事方式；展开后 Args/Result/Metadata 的分层。
+- 不采用：`displaySummary` 意图字段——它要改工具 schema、重新注册工具，**触碰真实调用定义**，和本项目的 render-only 原则冲突。
+- 不采用：`aggregate` 账本（要 patch `InteractiveMode`，v1 之前不碰）。
+- 我们的折叠标题只从**已有参数和结果**里推导（命令 → "Run tests"、路径 → "Read auth.ts"），不向模型要任何新字段。
 
 **pi-tidy-ui —— 只做参考**
 
@@ -134,40 +136,30 @@
 | bash 运行中 tail 预览 | P1 | 0.4 | 最后 N 行 |
 | edit 增删行数 / write 大小 | P1 | 0.4 | 从参数/结果计算 |
 | 窄终端裁剪 | P1 | 0.4 | 40 列不溢出 |
-| 可选 intent（displaySummary） | P2 | 0.5 | 默认关闭，白名单 |
 | 主题/preset | P2 | 0.5 | quiet/balanced/verbose |
-| aggregate 账本 | P2 | 不承诺 | 需要深 patch，单独评估 |
 
-### 4.1 什么是「可选 intent」
+### 4.1 明确不做：任何触碰真实调用的能力
 
-指**由模型在工具调用里顺带写一句面向人的意图**，显示在折叠行上，例如：
+本项目的边界只有一条：**只改工具行怎么画，不改工具怎么被调用。**
 
-```
-▸ 正在验证 auth 改动：跑 API 测试
-   $ pnpm --filter @app/api test -- --runInBand
-```
+以下能力全部不做，即使它们能提升可读性：
 
-机制（zhcsyncer 的做法）：
-
-1. 给白名单工具的 `parameters` 加一个必填字符串字段（`displaySummary`），描述写成"用一句现在进行时说明这次调用要做什么"；
-2. 模型正常发起工具调用时顺便产出这句话，**不需要第二次推理**；
-3. `prepareArguments` 先取出该字段、剥离后再交给 `execute`，所以工具本身看不到它；
-4. `renderCall` 用剥离后的参数渲染，避免把字段当普通参数显示；展开时仍展示原始命令，保证可核对。
-
-它解决的是"`bash pnpm --filter @app/api test -- --runInBand` 这行字看不出意图"的问题。默认的**推断式摘要**（命令 → "Run tests"、路径 → "Read auth.ts"）零成本但只能猜；intent 是模型自己声明的，准确率高，但有三类代价：
-
-| 代价 | 说明 |
+| 不做的事 | 为什么 |
 |---|---|
-| 模型输入变化 | 工具 schema 每个请求都会带，多一个字段就多一份 token；prompt cache 能缓解、不能消除 |
-| 兼容性 | 必填字段会被严格 schema 校验、参数审计、其它重注册工具的扩展挑刺；可选字段又会被模型经常省略 |
-| 架构冲突 | `registerToolRenderer` 改不了 schema，**必须重新注册白名单工具**——这违反本项目的"不重新注册工具"原则 |
+| 给工具 `parameters` 加字段（如 `displaySummary`） | 会改模型看到的工具定义，每个请求都多 token，还会和严格 schema/其它扩展冲突 |
+| 重新注册内置工具以挂渲染器 | 会和真正接管该工具的扩展抢所有权，也是 MasuRii 系所有冲突的根源 |
+| 在 `prepareArguments` 里改写/剥离参数 | 已经越过渲染层，进入调用链 |
+| 往 assistant 消息里注入展示文本 | 改的是会话数据，不是显示；还要在 `context` 里二次剥离 |
+| 改工具执行结果、图片、文件预览内容 | 结果必须原样；折叠只决定"显示多少"，不决定"是什么" |
 
-因此本项目的处理是：
+替代方案：**推断式摘要**。只从已有参数和结果里推导标题，例如：
 
-- **默认关闭**，只在 `intent.tools` 白名单里生效；
-- 只对 bash/read/grep 这类"意图价值高、schema 简单"的工具开放；
-- 实现隔离在 `src/intent.ts`，并在文档里明确它会重新注册工具、与工具所有权检测共用一套逻辑；
-- 如果到 v0.5 评估后认为收益不抵复杂度，就**只保留推断式摘要，砍掉 intent**——核心包的 render-only 属性优先级更高。
+- `bash pnpm test` → `Run tests`
+- `read src/auth.ts` → `Read auth.ts`
+- `edit` 的 `+12 -3` → 从参数里的 oldText/newText 算
+- `grep` 的命中行数 → 从结果文本数
+
+零 schema 改动、零额外 token、不依赖模型配合；代价是偶尔猜得不准，但展开就能看到原始调用，信息不会丢。
 
 ---
 
@@ -205,9 +197,8 @@ pi.registerToolRenderer
 | `src/render/summarize.ts` | 按工具类型的摘要函数 | 220 |
 | `src/render/group.ts` | 分组注册表、head 判定、卡片 | 260 |
 | `src/render/diff.ts` | diff 统计（v0.4） | 150 |
-| `src/intent.ts` | 可选 displaySummary（v0.5） | 120 |
 
-总计约 1.2k～1.6k 行，控制在 saifymatteo 与 nedleeds 之间。
+总计约 1.2k～1.5k 行，控制在 saifymatteo 与 nedleeds 之间。
 
 ### 5.3 目录结构（目标）
 
@@ -218,7 +209,6 @@ pi-compact-tools/
 │  ├─ policy.ts
 │  ├─ config.ts
 │  ├─ state.ts
-│  ├─ intent.ts
 │  └─ render/
 │     ├─ line.ts
 │     ├─ frame.ts
@@ -370,7 +360,7 @@ v0.2 只实现 `show / reload / preset`；`set` 放 v0.3。
 | **v0.2 可控** | 配置加载、策略优先级、`/compact-tools show/reload/preset` | 改配置后 `reload` 立即生效；非法 JSON 有警告并回退 |
 | **v0.3 分组** | 事件驱动分组、head 卡片、计数摘要、失败聚合 | 连续 5 个 read 占 1 行；展开逐个可见；用户消息切组 |
 | **v0.4 预览** | bash tail、edit/write 统计、窄终端、图片计数 | 40 列不溢出；长输出不撑屏 |
-| **v0.5 可选** | intent 白名单、preset 主题 | 默认关闭；开启后 schema 变化有测试 |
+| **v0.5 打磨** | preset 主题、图片计数、窄终端与展开态细节 | 不新增任何工具定义改动；视觉一致性与窄窗可用性 |
 | **v1.0 发布** | package.json、LICENSE、CHANGELOG、CI、npm 发布 | `pi install npm:@scope/pi-compact-tools` 可用 |
 
 ---
@@ -384,6 +374,7 @@ v0.2 只实现 `show / reload / preset`；`set` 放 v0.3。
 | 分组依赖私有行为（0 行隐藏） | 升级失效 | 0 行隐藏是 `renderShell:"self"` 的公开语义；加集成测试 |
 | 性能退化 | 每帧卡顿 | 缓存 + 64KB 限幅 + 基准测试 |
 | 许可证污染 | 项目被迫开源 | 不复制 AGPL/GPL 代码；只学思路；MIT 代码保留声明 |
+| 功能越界（intent / 重注册 / 改参数） | 从渲染插件变成调用链插件，冲突与升级风险陡增 | 写进非目标与 §4.1；代码评审时以此为一票否决 |
 | npm 名称冲突 | 无法发布 | 使用 scope：`@moonqianqiu/pi-compact-tools`（可改） |
 
 ---
@@ -421,4 +412,4 @@ v0.2 只实现 `show / reload / preset`；`set` 放 v0.3。
 4. v0.1 验收：6 场景 + 展开一致性。
 5. 再开 v0.2 配置。
 
-> 原则：每个版本只加一层能力，每一层都能被探针验证；不提前为 v0.5 的 aggregate 设计架构。
+> 原则：每个版本只加一层能力，每一层都能被探针验证；所有版本都只改渲染，不碰工具定义。

@@ -399,7 +399,7 @@ saifymatteo 的分组依赖两块：**消息边界推导** + **head 画全部**�
 ### 7.5 明确不做的事
 
 - **不改消息内容**：schovest 的"注入摘要 + context 剥离"虽然有效，但把显示逻辑渗进了会话数据，和任何 message/context 插件都可能冲突；一旦 Pi 改变消息持久化时机就会出问题。
-- **不默认注入 schema 字段**：zhcsyncer 的 intent 很好，但应该是 opt-in，并且明确告诉用户"会增加模型输入"。
+- **不改工具定义**：不注入 schema 字段、不重新注册工具、不改 `prepareArguments`。zhcsyncer 的 intent 思路可以理解，但它触碰真实调用，本项目不采用；折叠标题只从已有参数/结果推导。
 - **不 patch `Container` / `InteractiveMode`**：第一版完全不碰；如果以后真要做整屏接管，再单独评估，别和紧凑渲染混在一个包里。
 - **不强制 `setToolsExpanded(false)`**：nicknisi 会在 session 启动时把全局展开状态改掉；更礼貌的做法是只让自己的行默认折叠，尊重用户的 Ctrl+O 偏好。
 
@@ -410,7 +410,7 @@ saifymatteo 的分组依赖两块：**消息边界推导** + **head 画全部**�
 | 0.1 | renderer 包装 + 两行 + 策略表 + 展开原生 + 耗时 | 探针对 5 种场景行数正确；不影响其它扩展 |
 | 0.2 | 分组（head-only，消息边界推导）+ 错误聚合 | 连续 10 个 read 只占 1 行；展开后逐个可见 |
 | 0.3 | diff 统计 / 写入大小 / bash tail 预览 | 长输出不撑屏；窄终端不溢出 |
-| 0.4 | 可选 intent、可选 aggregate | 默认关闭；开启时文档说明 token 成本 |
+| 0.4 | preset 主题、图片计数、窄终端与展开态细节 | 不新增任何工具定义改动；视觉与窄窗可用 |
 
 ---
 
