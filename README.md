@@ -25,7 +25,7 @@ npm version patch   # 或 minor / major
 git push origin main --follow-tags
 ```
 
-`.github/workflows/publish.yml` 会在 `v*` tag 或手动触发时执行 `npm test` 和 `npm publish --access public`；Trusted Publisher 会自动附带 provenance，无需再显式传 `--provenance`。
+`.github/workflows/publish.yml` 会在 `v*` tag 或手动触发时校验 tag 与 `package.json` 版本、执行 `npm test` 和 `npm publish --access public`；Trusted Publisher 会自动附带 provenance，无需再显式传 `--provenance`。npm 发布成功后会创建对应的 GitHub Release；手动触发时需要填写已存在的 tag。
 
 ## 折叠形态
 
