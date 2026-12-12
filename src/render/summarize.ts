@@ -371,6 +371,19 @@ export function renderTitleLine(theme: Theme, summary: Summary, width: number, e
 	return truncateToWidth(`${truncateToWidth(head, headWidth, "…", false)}${statsText}`, width, "…", false);
 }
 
+export type MemberStatus = "success" | "error" | "pending";
+
+export function renderMemberTitle(theme: Theme, summary: Summary, width: number, status: MemberStatus): string {
+	const mark = status === "error" ? theme.fg("error", "✗") : status === "success" ? theme.fg("success", "✓") : theme.fg("dim", "▸");
+	const head =
+		`${mark} ${theme.fg("toolTitle", theme.bold(summary.toolName))}` +
+		(summary.target ? ` ${theme.fg("accent", summary.target)}` : "");
+	const statsText = summary.stats && width >= 50 ? ` ${theme.fg("muted", `· ${summary.stats}`)}` : "";
+	if (!statsText) return truncateToWidth(head, width, "…", false);
+	const headWidth = Math.max(1, width - visibleWidth(statsText));
+	return truncateToWidth(`${truncateToWidth(head, headWidth, "…", false)}${statsText}`, width, "…", false);
+}
+
 export function renderPreviewLine(theme: Theme, summary: Summary, width: number): string | undefined {
 	if (!summary.preview) return undefined;
 	const text = summary.preview;

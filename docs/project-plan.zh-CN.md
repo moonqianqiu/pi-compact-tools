@@ -1,6 +1,6 @@
 # pi-compact-tools 项目规划
 
-> 版本：M0（2026-12-11）
+> 版本：v0.2 已实现（2026-12-12）；配置与历史重建待后续
 > 关联文档：[九个插件的对比与实现剖析](pi-compact-tools-comparison.zh-CN.md)
 > 结论先行：做一个 **1k～2k 行、只读公开 API、按工具策略、探索类默认分组** 的中间方案，填补"nicknisi 太素 / nedleeds 太重 / saifymatteo 许可证不友好"之间的空位。
 
@@ -129,9 +129,9 @@
 | 耗时显示 | P0 | 0.1 | 用宿主 `durationMs`，运行中本地计时 |
 | `outputPad` / 背景色 | P0 | 0.1 | self shell 自己负责 |
 | 自定义工具兜底 | P0 | 0.1 | 无 renderer 时用参数摘要；含 pi-tiny-better-edit 的 read/edit |
-| 按工具策略配置 | P1 | 0.2 | JSON + `/compact-tools` |
-| 配置热重载 | P1 | 0.2 | 命令触发，不重启 |
-| 连续调用分组（head-only） | P0 | 0.2 | 默认开启；仅 read/grep/find/ls，≥2 个才成组 |
+| 按工具策略配置 | P1 | 0.3 | JSON + `/compact-tools`（尚未实现） |
+| 配置热重载 | P1 | 0.3 | 命令触发，不重启（尚未实现） |
+| 连续调用分组（head-only） | P0 | 0.2 | 默认开启；仅 read/grep/find/ls，≥2 个才成组（已实现） |
 | read/grep/find/ls 计数摘要 | P1 | 0.3 | `read 3 files` 类 |
 | bash 运行中 tail 预览 | P1 | 0.4 | 最后 N 行 |
 | edit 增删行数 / write 大小 | P1 | 0.4 | 从参数/结果计算 |
@@ -384,7 +384,8 @@ v0.2 只实现 `show / reload / preset`；`set` 放 v0.3。
 |---|---|---|
 | **M0（本次）** | git 仓库、README、规划、对比文档、隔离实验室、探针 | `git log` 有一次初始提交；`pi list` 在实验室内为空；探针可跑 |
 | **v0.1 两行** | resolver 包装、Line/Frame、错误/耗时、无 renderer 工具兜底、快照测试 | 6 个场景通过；tiny-edit 的 edit/read 折叠 ≤3 行；展开输出与 base 一致；不改会话/上下文 |
-| **v0.2 可控 + 分组** | 配置加载、策略优先级、`/compact-tools show/reload/preset/group`、事件驱动分组（默认开启）、历史重建 | 改配置后 `reload` 立即生效；非法 JSON 有警告并回退；连续 5 个 read 占 1 行；展开后 5 个成员的完整输出可见；用户消息切组；恢复会话分组正确 |
+| **v0.2 分组** | 事件驱动分组（默认开启）、head-only 组卡、失败/图片/边界处理、无头探针与分组测试 | 连续 5 个成员占 1 行；展开后 5 个成员的完整输出可见；用户消息/文本/bash 切组；图片 detach；40 列可用 |
+| **v0.3 配置与历史** | 配置加载、策略优先级、`/compact-tools show/reload/preset/group`、历史会话重建 | 改配置后 `reload` 立即生效；非法 JSON 有警告并回退；恢复会话分组正确 |
 | **v0.3 摘要** | read/grep/find/ls 计数摘要、失败聚合、组头文案打磨 | 组头能看出读了多少文件、搜了多少模式、是否有失败 |
 | **v0.4 预览** | bash tail、edit/write 统计、窄终端、图片计数 | 40 列不溢出；长输出不撑屏 |
 | **v0.5 打磨** | preset 主题、图片计数、窄终端与展开态细节 | 不新增任何工具定义改动；视觉一致性与窄窗可用性 |

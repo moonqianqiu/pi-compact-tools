@@ -33,3 +33,11 @@ export function resolvePolicy(toolName: string): ToolPolicy {
 export function isCompactKind(toolName: string): boolean {
 	return toolName in POLICY;
 }
+
+const GROUP_KINDS = new Set(["read", "grep", "find", "ls"]);
+
+export function isGroupKind(toolName: string): boolean {
+	return GROUP_KINDS.has(toolName);
+}
+
+export const GROUP_KIND_ORDER = ["read", "grep", "find", "ls"] as const;

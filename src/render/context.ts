@@ -12,6 +12,7 @@ export interface ToolRenderContext {
 	expanded: boolean;
 	outputPad: number;
 	state: unknown;
+	args?: unknown;
 	lastComponent?: Component;
 	invalidate?: () => void;
 }

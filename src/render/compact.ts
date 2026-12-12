@@ -8,11 +8,20 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import type { Component } from "@earendil-works/pi-tui";
 import { Text } from "@earendil-works/pi-tui";
+import {
+	activeGroup,
+	attachMember,
+	beginTool,
+	isGroupHead,
+	memberOf,
+	noteResult,
+} from "../grouping.js";
 import { resolvePolicy } from "../policy.js";
 import { rowState, type RowState } from "../state.js";
 import { textOf } from "../util.js";
 import type { ToolRenderContext } from "./context.js";
 import { Frame } from "./frame.js";
+import { GroupCard } from "./group.js";
 import { CompactLines } from "./line.js";
 import { buildSummary, renderPreviewLine, renderTitleLine } from "./summarize.js";
 import { Zero } from "./zero.js";
@@ -110,7 +119,15 @@ function createCompactRenderers(toolName: string, base: ToolRenderers | undefine
 		renderShell: "self",
 		renderCall(args, theme, context) {
 			const state = rowState(context);
+			const member = beginTool(context.toolCallId, toolName, args);
+			attachMember(member, base, state, context);
 			state.startedAt ??= Date.now();
+
+			const group = activeGroup(member);
+			if (group) {
+				if (!isGroupHead(member)) return ZERO;
+				return new GroupCard(group, theme, context.expanded, context.outputPad);
+			}
 
 			if (context.expanded) {
 				const baseCall = callBase(base, args, theme, context, state, true, selfShell ? context.outputPad : 0);
@@ -160,9 +177,25 @@ function createCompactRenderers(toolName: string, base: ToolRenderers | undefine
 		},
 		renderResult(result, options, theme, context) {
 			const state = rowState(context);
+			const member =
+				memberOf(context.toolCallId) ?? beginTool(context.toolCallId, toolName, context.args);
+			attachMember(member, base, state, context);
+			const previous = state.result;
+			const changed =
+				!state.hasResult ||
+				!previous ||
+				previous.content !== result.content ||
+				previous.details !== result.details ||
+				state.isError !== context.isError;
 			state.hasResult = true;
 			state.isError = context.isError;
 			state.result = result;
+
+			const hasImage = result.content.some((part) => part.type === "image");
+			if (changed) noteResult(member, hasImage);
+
+			const group = activeGroup(member);
+			if (group) return ZERO;
 
 			if (context.expanded) {
 				const inner =

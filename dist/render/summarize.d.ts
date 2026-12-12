@@ -20,6 +20,8 @@ interface SummarizeInput {
 }
 export declare function buildSummary(input: SummarizeInput): Summary;
 export declare function renderTitleLine(theme: Theme, summary: Summary, width: number, expanded: boolean, error: boolean): string;
+export type MemberStatus = "success" | "error" | "pending";
+export declare function renderMemberTitle(theme: Theme, summary: Summary, width: number, status: MemberStatus): string;
 export declare function renderPreviewLine(theme: Theme, summary: Summary, width: number): string | undefined;
 export {};
 //# sourceMappingURL=summarize.d.ts.map

@@ -1,6 +1,6 @@
 # pi-compact-tools · 设计稿
 
-> 状态：**已确认（2026-12-12）**。v0.1 渲染内核已实现；v0.2 分组、v0.3 摘要按路线推进。
+> 状态：**已确认（2026-12-12）**。v0.1 渲染内核、v0.2 连续探索分组均已实现；配置、组开关和历史会话重建留到后续版本。
 > 目的：先把"长什么样、什么时候显示什么、哪些不做"定死，避免实现完才发现方向不对。
 > 行数说明：下文说"1 行 / 2 行"均指**内容行**，不含 Pi 在每个工具前固定加的那一个空行。
 
@@ -15,7 +15,7 @@
 | 错误 | 永远 **2 行**（标题 + 首行错误），任何模式下都不隐藏 |
 | 展开 | 点击 / `Ctrl+O`，恢复原渲染器；无 renderer 时用轻量兜底 |
 | 分组 | v0.2 提供，**默认开启**：仅 read/grep/find/ls，连续 ≥2 个才成组；bash/edit 永不分组 |
-| 配置 | `getAgentDir()/extensions/pi-compact-tools/config.json`；`/compact-tools` 查看/重载/preset |
+| 配置 | 后续版本：`getAgentDir()/extensions/pi-compact-tools/config.json`；`/compact-tools` 查看/重载/preset |
 | 工具定义 | 零改动：不重注册、不加 schema 字段、不改参数 |
 | 主题 | 沿用 Pi 的 `toolPendingBg/toolSuccessBg/toolErrorBg` 与 `toolTitle/toolOutput/muted/error` |
 
@@ -430,33 +430,33 @@ pi.registerToolRenderer(name, next)
 
 ## 10. v0.1 验收清单
 
-- [ ] 内置 bash 成功：2 行（标题 + 末行），展开与 base 输出一致。
-- [ ] 内置 read：1 行，含路径与行数。
-- [ ] 内置 edit：2 行，含 `+N -M` 与第一条变更行。
-- [ ] 错误：2 行，首行错误可见，任何模式都不隐藏。
-- [ ] tiny-edit `edit`：2 行，`+1 -1` + `+ const token…`。
-- [ ] tiny-edit `read`：1 行，`src/auth.ts · 1-40/120`。
-- [ ] 无 renderer 的自定义工具：不出现原始 JSON 参数；标题 + 首行可读。
-- [ ] 40 列不溢出、不换行。
-- [ ] 不改变会话记录与模型上下文（对比 session JSONL 前后一致）。
-- [ ] 探针 6 个场景全部通过；渲染 < 0.5ms。
+- [x] 内置 bash 成功：2 行（标题 + 末行），展开与 base 输出一致。
+- [x] 内置 read：1 行，含路径与行数。
+- [x] 内置 edit：2 行，含 `+N -M` 与第一条变更行。
+- [x] 错误：2 行，首行错误可见，任何模式都不隐藏。
+- [x] tiny-edit `edit`：2 行，`+1 -1` + `+ const token…`。
+- [x] tiny-edit `read`：1 行，`src/auth.ts · 1-40/120`。
+- [x] 无 renderer 的自定义工具：不出现原始 JSON 参数；标题 + 首行可读。
+- [x] 40 列不溢出、不换行。
+- [ ] 不改变会话记录与模型上下文（对比 session JSONL 前后一致）。**尚未做独立会话对比。**
+- [x] 探针场景全部通过；渲染性能尚未单独基准。
 
 分组（v0.2，默认开启）：
 
-- [ ] 连续 3 个 read + 2 个 grep：折叠 1 行，展开后 5 个成员的完整输出都可见。
-- [ ] 分组展开不是"只多 5 行摘要"：每个成员的原生 read/grep 输出都能看到。
-- [ ] 单个 read 不成组，仍是普通 1 行。
-- [ ] read → bash → read：不跨 bash 成组，显示 2 个独立 read 行。
-- [ ] 组内 1 个失败：折叠 2 行，首行 `1 failed`，第二行错误可见。
-- [ ] Ctrl+O 后组头展开，全部成员可见；再按一次全部收起。
-- [ ] 恢复历史会话后分组重建，展开状态回到折叠。
+- [x] 连续 3 个 read + 2 个 grep：折叠 1 行，展开后 5 个成员的完整输出都可见。
+- [x] 分组展开不是"只多 5 行摘要"：每个成员的原生 read/grep 输出都能看到。
+- [x] 单个 read 不成组，仍是普通 1 行。
+- [x] read → bash → read：不跨 bash 成组，显示 2 个独立 read 行。
+- [x] 组内 1 个失败：折叠 2 行，首行 `1 failed`，第二行错误可见。
+- [ ] Ctrl+O 后组头展开，全部成员可见；再按一次全部收起。**无头探针覆盖 setExpanded；真实 TUI 尚未人工验收。**
+- [ ] 恢复历史会话后分组重建，展开状态回到折叠。**当前 session_start 会重置分组，历史重建尚未实现。**
 
 ---
 
 ## 11. 已确认的 4 件事
 
 1. **默认密度**：按工具区分——read/grep/find/ls/write 1 行，bash/edit 2 行。已确认。
-2. **分组默认**：默认开启，仅对 read/grep/find/ls，连续 ≥2 个才成组。已确认；如果试用后觉得行消失太激进，用 `/compact-tools group off` 关闭。
+2. **分组默认**：默认开启，仅对 read/grep/find/ls，连续 ≥2 个才成组。已确认；组开关（`group off`）随配置命令在后续版本补上。
 3. **视觉**：保留 Pi 的状态背景色块（pending/success/error）。已确认。
 4. **包名**：`@moonqianqiu/pi-compact-tools`，仓库名保持 `pi-compact-tools`。已确认。
 

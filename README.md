@@ -2,9 +2,9 @@
 
 一个只改显示、不改执行的 [Pi](https://pi.dev) 工具行渲染扩展。
 
-默认把工具调用压成 **1 行标题 + 可选 1 行预览**；点击结果区域或按 `Ctrl+O` 展开后，恢复该工具原本的渲染器（语法高亮、diff、图片都不丢）。
+默认把工具调用压成 **1 行标题 + 可选 1 行预览**；连续的探索类调用（`read` / `grep` / `find` / `ls`）会合并成一张组卡。点击或用宿主 `Ctrl+O` 展开后，恢复各工具原本的渲染器（语法高亮、diff、图片都不丢）。
 
-> 当前：v0.1 渲染内核已实现（per-tool 密度、展开无损、无 renderer 工具兜底）。分组与配置在 v0.2 / v0.3 规划中。设计稿见 [design.md](docs/design.md)，路线见 [项目规划](docs/project-plan.zh-CN.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
+> 当前：v0.2 已实现“按工具折叠 + 连续探索分组”。配置、组开关和历史会话重建在后续版本；设计稿见 [design.md](docs/design.md)，路线见 [项目规划](docs/project-plan.zh-CN.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
 
 ## 折叠形态
 
@@ -23,6 +23,27 @@
 
 宽度不足 50 列时，标题里的统计会自动隐藏，避免挤压目标名；40 列下不溢出。
 
+## 连续探索分组
+
+只有**连续**的 `read` / `grep` / `find` / `ls` 会成组，且至少 2 个调用：
+
+```text
+▸ 5 calls · read 3 · grep 2 · 1.4s
+```
+
+- 单个 `read` 仍是普通的一行，不会为了分组而单独成组。
+- `bash` / `edit` / `write`、用户消息、`custom` 消息、非空 assistant 文本都会切断当前组；`toolResult` 和 thinking 不切组。
+- 有失败时折叠为 2 行，错误不会被吞掉：
+
+```text
+▸ 5 calls · read 4 · grep 1 · 1 failed
+  ✗ grep "foo" · E_REGEX: invalid pattern
+```
+
+- 展开组头会列出每个成员的完整原生输出；组内成员自己不再画行，点组头整体展开/收起。
+- 图片结果不进入组：宿主会在 renderer 之外追加图片，0 行成员可能漏出图片，因此检测到图片后把该成员及后续成员切回独立行。
+- 组本身不维护“打开”状态，只读取宿主传入的 `ctx.expanded`；`Ctrl+O` 和点击仍由 Pi 的 `ToolExecutionComponent` 处理。
+
 ## 不做什么
 
 - 不重新注册工具，不改 schema、参数、`prepareArguments`。
@@ -36,6 +57,7 @@
 - **单一事实来源**：折叠行不缓存结果，每次 `render(width)` 读取共享的 `RowState`；`renderResult` 先记录状态，宿主随后渲染时标题统计立即更新。
 - **展开无损**：内置 `edit` 是 `renderShell: "self"`，展开时直接复用它的原生组件，避免二次包框；默认 shell 的工具用 `Frame` 复刻 Pi 的 `contentBox` 上下留白与背景。
 - **无 renderer 兜底**：第三方工具（如 `pi-tiny-better-edit` 的 `read` / `edit`）只显示标题、统计和一行结果，不把参数 JSON 当正文。
+- **分组也是 render-only**：分组只决定哪些 `ToolExecutionComponent` 的 renderer 返回 0 行；不改变工具调用、工具定义或消息内容。
 
 ## 开发
 
@@ -49,6 +71,7 @@ npm test
 # 无头探针：加载构建产物，打印真实行输出
 cd .pi-lab
 node ..\scripts\probe-builtins.mjs ..\dist\index.js
+node ..\scripts\probe-group.mjs ..\dist\index.js
 node ..\scripts\probe-render.mjs ..\dist\index.js
 
 # 对比 pi-tiny-better-edit 的原生/包装行（需要 jiti 加载 TS）
@@ -56,17 +79,18 @@ node --import "file:///D:/WindLight/Documents/Code/GitHub/pi-tiny-better-edit/no
   ..\scripts\probe-tool.mjs .\plugins\tiny-edit\index.ts read ..\dist\index.js
 ```
 
-`scripts/probe-render.mjs` 只覆盖 bash 的成功 / 运行中 / 错误 / 展开场景；`scripts/probe-builtins.mjs` 覆盖内置工具、40 列、edit 展开和无 renderer 工具。
+`scripts/probe-render.mjs` 覆盖 bash 的成功 / 运行中 / 错误 / 展开场景；`scripts/probe-builtins.mjs` 覆盖内置工具、40 列、edit 展开和无 renderer 工具；`scripts/probe-group.mjs` 覆盖单行、2/5 成员组、失败组、bash 边界、图片 detach、40 列和关闭后的历史组。
 
 ## 目录
 
 ```
 src/           扩展源码
-  policy.ts    按工具的折叠密度
+  policy.ts    按工具的折叠密度与分组 kinds
   state.ts     每个 ToolExecutionComponent 共享的 RowState
-  render/      CompactLines、Frame、summary、wrapper
+  grouping.ts  事件驱动分组注册表与边界
+  render/      CompactLines、Frame、summary、GroupCard、wrapper
 scripts/       无头渲染探针
-tests/         渲染断言（node:test）
+tests/         渲染与分组断言（node:test）
 docs/          设计与对比文档
 ```
 

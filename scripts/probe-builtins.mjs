@@ -38,12 +38,12 @@ if (!target) {
 	process.exit(2);
 }
 
-const specifier = /^[./]/.test(target) || /^[A-Za-z]:\\/.test(target)
-	? pathToFileURL(resolve(target)).href
-	: pathToFileURL(packageEntry(target)).href;
+const targetFile = /^[./]/.test(target) || /^[A-Za-z]:\\/.test(target) ? resolve(target) : packageEntry(target);
+const specifier = pathToFileURL(targetFile).href;
 const mod = await import(specifier);
 const factory = mod.default ?? mod.compactTools;
 if (typeof factory !== "function") throw new Error("extension module has no default export");
+const grouping = await import(pathToFileURL(resolve(dirname(targetFile), "grouping.js")).href);
 
 let resolver;
 const pi = new Proxy({
@@ -167,6 +167,7 @@ for (const fixture of fixtures) {
 }
 
 for (const fixture of fixtures) {
+	grouping.resetGrouping();
 	const lines = render(fixture);
 	console.log(`\n### ${fixture.label}${fixture.expanded ? " (expanded)" : ""} — ${lines.length} rows`);
 	for (const line of lines) console.log(`|${line}`);

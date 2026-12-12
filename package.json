@@ -1,7 +1,7 @@
 {
   "name": "@moonqianqiu/pi-compact-tools",
-  "version": "0.1.0",
-  "description": "Compact, per-tool tool rows for Pi with native click and Ctrl+O expansion",
+  "version": "0.2.0",
+  "description": "Compact per-tool rows and consecutive exploration groups for Pi, with native click/Ctrl+O expansion",
   "keywords": [
     "pi",
     "pi-coding-agent",
@@ -13,6 +13,7 @@
   "type": "module",
   "files": [
     "dist",
+    "docs",
     "README.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md"

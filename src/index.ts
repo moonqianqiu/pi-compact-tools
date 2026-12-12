@@ -1,4 +1,5 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { registerGroupingEvents, type GroupingHost } from "./grouping.js";
 import { compactToolsResolver } from "./render/compact.js";
 
 /**
@@ -7,4 +8,5 @@ import { compactToolsResolver } from "./render/compact.js";
  */
 export default function registerCompactTools(pi: ExtensionAPI): void {
 	pi.registerToolRenderer(compactToolsResolver);
+	registerGroupingEvents(pi as unknown as GroupingHost);
 }

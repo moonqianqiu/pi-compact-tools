@@ -346,6 +346,16 @@ export function renderTitleLine(theme, summary, width, expanded, error) {
     const headWidth = Math.max(1, width - visibleWidth(statsText));
     return truncateToWidth(`${truncateToWidth(head, headWidth, "…", false)}${statsText}`, width, "…", false);
 }
+export function renderMemberTitle(theme, summary, width, status) {
+    const mark = status === "error" ? theme.fg("error", "✗") : status === "success" ? theme.fg("success", "✓") : theme.fg("dim", "▸");
+    const head = `${mark} ${theme.fg("toolTitle", theme.bold(summary.toolName))}` +
+        (summary.target ? ` ${theme.fg("accent", summary.target)}` : "");
+    const statsText = summary.stats && width >= 50 ? ` ${theme.fg("muted", `· ${summary.stats}`)}` : "";
+    if (!statsText)
+        return truncateToWidth(head, width, "…", false);
+    const headWidth = Math.max(1, width - visibleWidth(statsText));
+    return truncateToWidth(`${truncateToWidth(head, headWidth, "…", false)}${statsText}`, width, "…", false);
+}
 export function renderPreviewLine(theme, summary, width) {
     if (!summary.preview)
         return undefined;

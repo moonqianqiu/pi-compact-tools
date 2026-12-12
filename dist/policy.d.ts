@@ -13,4 +13,6 @@ export interface ToolPolicy {
 }
 export declare function resolvePolicy(toolName: string): ToolPolicy;
 export declare function isCompactKind(toolName: string): boolean;
+export declare function isGroupKind(toolName: string): boolean;
+export declare const GROUP_KIND_ORDER: readonly ["read", "grep", "find", "ls"];
 //# sourceMappingURL=policy.d.ts.map
