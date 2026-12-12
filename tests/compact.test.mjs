@@ -116,6 +116,24 @@ test("edit shows added/removed and a diff preview", () => {
 	assert.match(plain(lines)[2], /^\+b$/);
 });
 
+test("expanded edit strips reverse video even without self shell", () => {
+	const base = {
+		renderCall() {
+			return { render: () => ["\x1b[31m-1 \x1b[7mold\x1b[27m\x1b[39m"], invalidate() {} };
+		},
+		renderResult() {
+			return { render: () => [], invalidate() {} };
+		},
+	};
+	const component = createComponent("edit", { path: "src/a.ts" }, {
+		content: [{ type: "text", text: "edited src/a.ts" }],
+	}, { definition: resolver("edit", () => base) });
+	component.setExpanded(true);
+	const lines = component.render(78);
+	assert.ok(lines.some((line) => line.includes("\x1b[1mold\x1b[22m")));
+	assert.ok(!lines.some((line) => line.includes("\x1b[7m")));
+});
+
 test("expanded read is pixel-identical to native Pi", () => {
 	const args = { path: "src/auth.ts", offset: 1, limit: 40 };
 	const result = {

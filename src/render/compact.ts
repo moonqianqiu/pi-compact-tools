@@ -23,6 +23,7 @@ import type { ToolRenderContext } from "./context.js";
 import { Frame } from "./frame.js";
 import { GroupCard } from "./group.js";
 import { CompactLines } from "./line.js";
+import { NoInverse } from "./no-inverse.js";
 import { buildSummary, renderPreviewLine, renderTitleLine } from "./summarize.js";
 import { Zero } from "./zero.js";
 
@@ -51,6 +52,10 @@ function innerContext(
 		outputPad,
 		lastComponent,
 	};
+}
+
+function editEmphasis(toolName: string, component: Component): Component {
+	return toolName === "edit" ? new NoInverse(component) : component;
 }
 
 function callBase(
@@ -133,8 +138,12 @@ function createCompactRenderers(toolName: string, base: ToolRenderers | undefine
 				const baseCall = callBase(base, args, theme, context, state, true, selfShell ? context.outputPad : 0);
 				state.callBase = baseCall;
 				// The built-in edit renderer is self-framed: it already owns padding and background.
-				// Reusing it verbatim keeps expanded output pixel-identical to native Pi.
-				if (selfShell && baseCall) return baseCall;
+				// Reusing it verbatim keeps expanded output pixel-identical to native Pi, except for
+				// the diff emphasis: Pi paints changed words with reverse video, which becomes a
+				// saturated red/green block in the terminal. NoInverse turns that into bold text.
+				if (selfShell && baseCall) {
+					return editEmphasis(toolName, baseCall);
+				}
 				const inner =
 					baseCall ??
 					new CompactLines(
@@ -146,7 +155,7 @@ function createCompactRenderers(toolName: string, base: ToolRenderers | undefine
 						0,
 					);
 				return new Frame(
-					inner,
+					editEmphasis(toolName, inner),
 					(text) => theme.bg(backgroundToken(context, state), text),
 					true,
 					() => !state.hasResult,
@@ -202,9 +211,11 @@ function createCompactRenderers(toolName: string, base: ToolRenderers | undefine
 					resultBase(base, result, options, theme, context, state, selfShell ? context.outputPad : 0) ??
 					fallbackResult(result, theme);
 				state.resultBase = inner;
-				if (selfShell && base?.renderResult) return inner;
+				if (selfShell && base?.renderResult) {
+					return editEmphasis(toolName, inner);
+				}
 				return new Frame(
-					inner,
+					editEmphasis(toolName, inner),
 					(text) => theme.bg(backgroundToken(context, state), text),
 					false,
 					() => true,

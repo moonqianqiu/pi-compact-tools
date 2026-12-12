@@ -6,6 +6,7 @@ import { textOf } from "../util.js";
 import { Frame } from "./frame.js";
 import { GroupCard } from "./group.js";
 import { CompactLines } from "./line.js";
+import { NoInverse } from "./no-inverse.js";
 import { buildSummary, renderPreviewLine, renderTitleLine } from "./summarize.js";
 import { Zero } from "./zero.js";
 const ZERO = new Zero();
@@ -27,6 +28,9 @@ function innerContext(context, expanded, lastComponent, outputPad = 0) {
         outputPad,
         lastComponent,
     };
+}
+function editEmphasis(toolName, component) {
+    return toolName === "edit" ? new NoInverse(component) : component;
 }
 function callBase(base, args, theme, context, state, expanded, outputPad = 0) {
     if (!base?.renderCall)
@@ -90,15 +94,18 @@ function createCompactRenderers(toolName, base) {
                 const baseCall = callBase(base, args, theme, context, state, true, selfShell ? context.outputPad : 0);
                 state.callBase = baseCall;
                 // The built-in edit renderer is self-framed: it already owns padding and background.
-                // Reusing it verbatim keeps expanded output pixel-identical to native Pi.
-                if (selfShell && baseCall)
-                    return baseCall;
+                // Reusing it verbatim keeps expanded output pixel-identical to native Pi, except for
+                // the diff emphasis: Pi paints changed words with reverse video, which becomes a
+                // saturated red/green block in the terminal. NoInverse turns that into bold text.
+                if (selfShell && baseCall) {
+                    return editEmphasis(toolName, baseCall);
+                }
                 const inner = baseCall ??
                     new CompactLines((width) => {
                         const summary = buildSummary({ toolName, args, state, context, policy, width });
                         return [renderTitleLine(theme, summary, width, true, state.isError)];
                     }, (text) => text, 0);
-                return new Frame(inner, (text) => theme.bg(backgroundToken(context, state), text), true, () => !state.hasResult, context.outputPad);
+                return new Frame(editEmphasis(toolName, inner), (text) => theme.bg(backgroundToken(context, state), text), true, () => !state.hasResult, context.outputPad);
             }
             // The built-in edit renderer computes its diff preview asynchronously. Keep its
             // component alive even while collapsed so that preview can appear without a result.
@@ -140,9 +147,10 @@ function createCompactRenderers(toolName, base) {
                 const inner = resultBase(base, result, options, theme, context, state, selfShell ? context.outputPad : 0) ??
                     fallbackResult(result, theme);
                 state.resultBase = inner;
-                if (selfShell && base?.renderResult)
-                    return inner;
-                return new Frame(inner, (text) => theme.bg(backgroundToken(context, state), text), false, () => true, context.outputPad);
+                if (selfShell && base?.renderResult) {
+                    return editEmphasis(toolName, inner);
+                }
+                return new Frame(editEmphasis(toolName, inner), (text) => theme.bg(backgroundToken(context, state), text), false, () => true, context.outputPad);
             }
             // Collapsed rows are rendered entirely by renderCall's CompactLines. The result
             // component only records state, so a 1-line tool never grows a second empty line.

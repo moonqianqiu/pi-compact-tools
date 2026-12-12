@@ -76,7 +76,7 @@ git push origin main --follow-tags
 
 - **Render-only**：只通过公开的 `pi.registerToolRenderer()` 包装 `next()`。
 - **单一事实来源**：折叠行不缓存结果，每次 `render(width)` 读取共享的 `RowState`；`renderResult` 先记录状态，宿主随后渲染时标题统计立即更新。
-- **展开无损**：内置 `edit` 是 `renderShell: "self"`，展开时直接复用它的原生组件，避免二次包框；默认 shell 的工具用 `Frame` 复刻 Pi 的 `contentBox` 上下留白与背景。
+- **展开无损**：内置 `edit` 是 `renderShell: "self"`，展开时直接复用它的原生组件，避免二次包框；只把 diff 变更词的终端反色改成加粗，保留红色/绿色前景，避免红绿背景块影响阅读。默认 shell 的工具用 `Frame` 复刻 Pi 的 `contentBox` 上下留白与背景。
 - **无 renderer 兜底**：第三方工具（如 `pi-tiny-better-edit` 的 `read` / `edit`）只显示标题、统计和一行结果，不把参数 JSON 当正文。
 - **分组也是 render-only**：分组只决定哪些 `ToolExecutionComponent` 的 renderer 返回 0 行；不改变工具调用、工具定义或消息内容。
 

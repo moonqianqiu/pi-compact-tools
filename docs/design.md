@@ -130,7 +130,7 @@
     ✗ E_STALE: k3f no longer matches any line
   ```
 
-- 展开：标题 + 完整 diff；`+` 绿、`-` 红、`@@` muted、锚点 `│` 前部分 dim。
+- 展开：标题 + 完整 diff；`+` 绿、`-` 红、`@@` muted、锚点 `│` 前部分 dim。Pi 内置 diff 用终端反色强调变更词，在部分终端会变成饱和红绿背景块；这里只把反色替换成加粗，保留红绿前景，不改 diff 内容。
 
 ### 3.3 bash（2 行）
 
@@ -354,6 +354,7 @@ args 流式到达 ──► renderCall（pending）
 | `src/render/frame.ts` | 展开壳（Box + outputPad + 空行） | 90 |
 | `src/render/summarize.ts` | 每类工具的标题/统计/预览 | 260 |
 | `src/render/diff.ts` | diff 解析与着色（v0.4） | 150 |
+| `src/render/no-inverse.ts` | 把宿主 diff 的终端反色改成加粗，保留红绿前景 | 30 |
 | `src/render/group.ts` | 分组注册表、head 判定、卡片 | 240 |
 
 约 1.4k～1.6k 行。
