@@ -14,6 +14,7 @@
 | 2026-12-11 | 按工具策略（line/preview/count/stat/hidden/native），不搞一刀切两行 | 所有工具统一两行 | 默认策略表覆盖 95% 使用场景、无人改配置；连续三个月没有配置 issue |
 | 2026-12-12 | 第三方工具走"通用兜底 + schema 签名 profile"，不按包名写死 | 为 `pi-tiny-better-edit` 写特例 | schema 识别误判率 > 5%，或同类工具出现两种互斥的参数形状 |
 | 2026-12-12 | 不强制全局折叠，只让自己的行默认折叠 | `session_start` 调 `setToolsExpanded(false)`（nicknisi 的做法） | Pi 提供按行/按扩展的折叠 API；否则尊重用户的 Ctrl+O 状态 |
+| 2026-12-12 | 不接管 Ctrl+O，使用宿主 `app.tools.expand`；不注册快捷键、不替换 editor、不 patch InteractiveMode | 自定义 editor 拦截按键；让用户把 `app.tools.expand` 改到别的键后抢 `ctrl+o`；patch `setToolsExpanded` | Pi 开放 per-row 展开 API，或取消 `app.tools.expand` 的 reserved 限制；否则不翻案 |
 | 2026-12-11 | 不复制 AGPL/GPL 代码；MIT 代码可借鉴但保留声明 | 直接复用 saifymatteo / schovest 的实现 | 永不翻案（法律约束，不是偏好） |
 
 ## 文档地图

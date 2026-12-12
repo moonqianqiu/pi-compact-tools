@@ -398,6 +398,7 @@ pi.registerToolRenderer(name, next)
 8. 缓存键：`width + args 引用 + result.content 引用 + isPartial + expanded + outputPad + theme 版本`。
 9. `keyText("app.tools.expand")` 取键名，旧版回退 `ctrl+o`。
 10. 不调 `setToolsExpanded(false)`；只让自己的行默认折叠。
+11. 不注册 `app.tools.expand` / `ctrl+o`：Pi 把 `app.tools.expand` 列为扩展不可覆盖的保留键（`runner.js` 的 `RESERVED_KEYBINDINGS_FOR_EXTENSION_CONFLICTS`），注册会被跳过并告警。折叠/展开交给宿主。
 
 ---
 
