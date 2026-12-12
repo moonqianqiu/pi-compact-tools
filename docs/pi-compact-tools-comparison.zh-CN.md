@@ -39,7 +39,7 @@
 | `@estebanforge/pi-tool-display` | 1.3.4 / 11-20 | 626 | 8,393 | MIT | Pi `^1.5.1` |
 | `@xzzpig/pi-tool-display` | 0.3.4 / 11-20 | 1,020 | 16,639 | MIT | Pi `>=1.0 <2` |
 
-许可证先划重点：**saifymatteo 是 AGPL-3.0，schovest 是 GPL-3.0**。思路可以学，代码不能抄进 MIT/Apache 项目，否则整个项目的许可证会被拖下水。
+许可证先划重点：**saifymatteo 是 AGPL-3.0，schovest 是 GPL-3.0**。思路可以学，代码不能直接抄进本项目（MPL-2.0）或 MIT/Apache 项目，否则会带来许可证兼容问题。
 
 ---
 

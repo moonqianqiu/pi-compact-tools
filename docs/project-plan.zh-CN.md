@@ -418,7 +418,7 @@ v0.2 只实现 `show / reload / preset`；`set` 放 v0.3。
   "name": "@moonqianqiu/pi-compact-tools",
   "version": "0.1.0",
   "type": "module",
-  "license": "MIT",
+  "license": "MPL-2.0",
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": ">=1.5.0",
     "@earendil-works/pi-tui": "*"

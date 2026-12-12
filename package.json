@@ -1,6 +1,6 @@
 {
   "name": "@moonqianqiu/pi-compact-tools",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Compact per-tool rows and consecutive exploration groups for Pi, with native click/Ctrl+O expansion",
   "keywords": [
     "pi",
@@ -11,7 +11,7 @@
     "tool-display",
     "transcript"
   ],
-  "license": "MIT",
+  "license": "MPL-2.0",
   "author": "moonqianqiu",
   "repository": {
     "type": "git",

@@ -117,4 +117,4 @@ docs/          设计与对比文档
 
 ## License
 
-MIT。第三方包只做架构对比，未复制源码；见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+MPL-2.0。第三方包只做架构对比，未复制源码；见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
