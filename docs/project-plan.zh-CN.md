@@ -1,6 +1,6 @@
 # pi-compact-tools 项目规划
 
-> 版本：v0.6.0（2026-12-12）；v0.5.1 修复 live 分组在 `turn_end` 处提前关闭的问题，v0.5.2 在组从 1 个成员增长时重绘整组，避免第一个 `read` 留在组外；`edit` 默认显示最多两行 diff，显示模式收敛为 compact/preview/diff/native；历史会话恢复（resume / fork / `/tree` / `/reload`）的分组重建已实现；v0.6.0 只兼容 Pi `>=1.10.0`，CI 默认安装最新版 Pi，并增加 Windows runner、测试、CHANGELOG 与 README 演示。
+> 版本：v0.6.1（2026-12-12）；v0.6.0 只兼容 Pi `>=1.10.0`，CI 默认安装最新版 Pi，并增加 Windows runner、组头唯一目标摘要、shell 中间截断、测试、CHANGELOG 与 README 演示；v0.6.1 修复路径目标中的 ANSI/控制字符污染。v0.5.1 修复 live 分组在 `turn_end` 处提前关闭的问题，v0.5.2 在组从 1 个成员增长时重绘整组，避免第一个 `read` 留在组外；`edit` 默认显示最多两行 diff，显示模式收敛为 compact/preview/diff/native；历史会话恢复（resume / fork / `/tree` / `/reload`）的分组重建已实现。
 > 关联文档：[九个插件的对比与实现剖析](pi-compact-tools-comparison.zh-CN.md)
 > 结论先行：做一个 **1k～2k 行、只读公开 API、按工具策略、探索类默认分组** 的中间方案，填补"nicknisi 太素 / nedleeds 太重 / saifymatteo 许可证不友好"之间的空位。
 
@@ -422,7 +422,7 @@ v0.3.0 实现 `show / reload / group / preset` 和 `ctx.ui.custom` 配置页；�
 ```json
 {
   "name": "@moonqianqiu/pi-compact-tools",
-  "version": "0.5.2",
+  "version": "0.6.1",
   "type": "module",
   "license": "MPL-2.0",
   "peerDependencies": {

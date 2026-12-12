@@ -2,6 +2,13 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.6.1] - 2026-12-12
+
+### Fixed
+
+- `displayPath()` 统一经过 `sanitizeLabel()`：文件路径中的 ANSI 转义、换行和其他控制字符不会再污染工具行或组头。
+- 补充 `displayPath` 的控制字符回归测试。
+
 ## [0.6.0] - 2026-12-12
 
 ### Changed
