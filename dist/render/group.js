@@ -65,12 +65,10 @@ function renderBaseLines(member, theme, width) {
 function hasText(value) {
     return Boolean(value && value.trim());
 }
-function groupDuration(group, members) {
-    const running = members.some((member) => !member.state.hasResult);
-    const end = group.endedAt ?? (running ? Date.now() : undefined);
-    if (!end)
+function groupDuration(group) {
+    if (group.endedAt === undefined)
         return undefined;
-    const elapsed = end - group.startedAt;
+    const elapsed = group.endedAt - group.startedAt;
     if (!Number.isFinite(elapsed) || elapsed < 1)
         return undefined;
     if (elapsed < 1000)
@@ -86,6 +84,9 @@ function groupCounts(members) {
     return groupKindOrder().filter((kind) => counts.has(kind))
         .map((kind) => `${kind} ${counts.get(kind)}`)
         .join(" · ");
+}
+function pendingCount(members) {
+    return members.filter((member) => !member.state.hasResult).length;
 }
 function groupTargets(members) {
     const seen = new Set();
@@ -104,6 +105,7 @@ function groupTitle(theme, group, members, width, expanded) {
     const count = members.length;
     const failures = members.filter((member) => member.state.isError).length;
     const passed = members.filter((member) => member.state.hasResult && !member.state.isError).length;
+    const pending = group.closed ? 0 : pendingCount(members);
     const parts = [];
     if (width >= 60) {
         const counts = groupCounts(members);
@@ -115,14 +117,17 @@ function groupTitle(theme, group, members, width, expanded) {
         if (passed > 0)
             parts.push(theme.fg("success", `${passed} passed`));
     }
+    if (pending > 0 && width >= 50) {
+        parts.push(theme.fg("muted", pending === count ? "running…" : `${pending} running`));
+    }
     const targets = groupTargets(members);
     if (targets.length > 0 && width >= 70) {
         const first = truncateToWidth(targets[0] ?? "", 24, "…", false);
         const label = targets.length === 1 ? first : `${first} +${targets.length - 1}`;
         parts.push(theme.fg("muted", label));
     }
-    const duration = groupDuration(group, members);
-    if (duration && width >= 50)
+    const duration = groupDuration(group);
+    if (duration && pending === 0 && width >= 50)
         parts.push(theme.fg("muted", duration));
     let head = `${mark} ${theme.fg("toolTitle", theme.bold(`${count} calls`))}`;
     if (parts.length > 0)

@@ -86,11 +86,9 @@ function hasText(value: string | undefined): value is string {
 	return Boolean(value && value.trim());
 }
 
-function groupDuration(group: ToolGroup, members: readonly GroupMember[]): string | undefined {
-	const running = members.some((member) => !member.state.hasResult);
-	const end = group.endedAt ?? (running ? Date.now() : undefined);
-	if (!end) return undefined;
-	const elapsed = end - group.startedAt;
+function groupDuration(group: ToolGroup): string | undefined {
+	if (group.endedAt === undefined) return undefined;
+	const elapsed = group.endedAt - group.startedAt;
 	if (!Number.isFinite(elapsed) || elapsed < 1) return undefined;
 	if (elapsed < 1000) return `${Math.max(1, Math.round(elapsed))}ms`;
 	if (elapsed < 60_000) return `${(elapsed / 1000).toFixed(1)}s`;
@@ -103,6 +101,10 @@ function groupCounts(members: readonly GroupMember[]): string {
 	return groupKindOrder().filter((kind) => counts.has(kind))
 		.map((kind) => `${kind} ${counts.get(kind)}`)
 		.join(" · ");
+}
+
+function pendingCount(members: readonly GroupMember[]): number {
+	return members.filter((member) => !member.state.hasResult).length;
 }
 
 function groupTargets(members: readonly GroupMember[]): string[] {
@@ -122,6 +124,7 @@ function groupTitle(theme: Theme, group: ToolGroup, members: readonly GroupMembe
 	const count = members.length;
 	const failures = members.filter((member) => member.state.isError).length;
 	const passed = members.filter((member) => member.state.hasResult && !member.state.isError).length;
+	const pending = group.closed ? 0 : pendingCount(members);
 	const parts: string[] = [];
 	if (width >= 60) {
 		const counts = groupCounts(members);
@@ -131,14 +134,17 @@ function groupTitle(theme: Theme, group: ToolGroup, members: readonly GroupMembe
 		parts.push(theme.fg("error", `${failures} failed`));
 		if (passed > 0) parts.push(theme.fg("success", `${passed} passed`));
 	}
+	if (pending > 0 && width >= 50) {
+		parts.push(theme.fg("muted", pending === count ? "running…" : `${pending} running`));
+	}
 	const targets = groupTargets(members);
 	if (targets.length > 0 && width >= 70) {
 		const first = truncateToWidth(targets[0] ?? "", 24, "…", false);
 		const label = targets.length === 1 ? first : `${first} +${targets.length - 1}`;
 		parts.push(theme.fg("muted", label));
 	}
-	const duration = groupDuration(group, members);
-	if (duration && width >= 50) parts.push(theme.fg("muted", duration));
+	const duration = groupDuration(group);
+	if (duration && pending === 0 && width >= 50) parts.push(theme.fg("muted", duration));
 
 	let head = `${mark} ${theme.fg("toolTitle", theme.bold(`${count} calls`))}`;
 	if (parts.length > 0) head += ` ${theme.fg("muted", "·")} ${parts.join(theme.fg("muted", " · "))}`;

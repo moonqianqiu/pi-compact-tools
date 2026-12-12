@@ -1,6 +1,7 @@
 import type { AgentToolResult, Theme } from "@earendil-works/pi-coding-agent";
 import type { Component } from "@earendil-works/pi-tui";
 import { stripTerminalSequences, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { resolve } from "node:path";
 import { getConfig } from "../config.js";
 import type { ToolPolicy } from "../policy.js";
 import type { RowState } from "../state.js";
@@ -50,6 +51,31 @@ function capCount(count: number): string {
 	return count >= 1000 ? "999+" : String(count);
 }
 
+function countLabel(count: number, more: boolean): string {
+	const text = capCount(count);
+	return more && !text.endsWith("+") ? `${text}+` : text;
+}
+
+interface ResultLimitMarkers {
+	more: boolean;
+	linesTruncated: boolean;
+}
+
+function resultLimitMarkers(details: Record<string, unknown>, toolName: string): ResultLimitMarkers {
+	const truncation =
+		details.truncation && typeof details.truncation === "object"
+			? (details.truncation as Record<string, unknown>)
+			: undefined;
+	const limit =
+		numeric(details.matchLimitReached) ??
+		numeric(details.resultLimitReached) ??
+		numeric(details.entryLimitReached);
+	return {
+		more: Boolean(limit) || truncation?.truncated === true,
+		linesTruncated: toolName === "grep" && details.linesTruncated === true,
+	};
+}
+
 function plural(count: number, one: string, many: string): string {
 	return count === 1 ? one : many;
 }
@@ -57,6 +83,20 @@ function plural(count: number, one: string, many: string): string {
 function pathOf(args: unknown, cwd: string): string {
 	const record = recordOf(args);
 	return displayPath(record.file_path ?? record.path, cwd);
+}
+
+function searchScopeOf(args: unknown, cwd: string): string {
+	const value = recordOf(args).path;
+	if (typeof value !== "string" || value.trim().length === 0) return "";
+	const path = value.trim();
+	if (path === ".") return "";
+	try {
+		if (resolve(cwd, path) === resolve(cwd)) return "";
+	} catch {
+		// Fall through to the sanitized display value below.
+	}
+	const display = displayPath(path, cwd);
+	return display ? `in ${display}` : "";
 }
 
 function quoted(value: string): string {
@@ -187,7 +227,7 @@ function editStats(args: unknown, state: RowState, lines: readonly string[]): st
 	return undefined;
 }
 
-function grepStats(text: string, lines: readonly string[]): string {
+function grepStats(text: string, lines: readonly string[], markers: ResultLimitMarkers): string {
 	if (/no matches/i.test(text)) return "0 matches";
 	const files = new Set<string>();
 	let matches = 0;
@@ -201,14 +241,21 @@ function grepStats(text: string, lines: readonly string[]): string {
 	}
 	if (matches === 0) return "0 matches";
 	const fileSuffix = files.size > 0 ? ` · ${capCount(files.size)} ${plural(files.size, "file", "files")}` : "";
-	return `${capCount(matches)} ${plural(matches, "match", "matches")}${fileSuffix}`;
+	const truncatedSuffix = markers.linesTruncated ? " · lines truncated" : "";
+	return `${countLabel(matches, markers.more)} ${plural(matches, "match", "matches")}${fileSuffix}${truncatedSuffix}`;
 }
 
-function plainCount(text: string, lines: readonly string[], singular: string, pluralWord: string): string {
+function plainCount(
+	text: string,
+	lines: readonly string[],
+	singular: string,
+	pluralWord: string,
+	markers: ResultLimitMarkers,
+): string {
 	if (/no (?:files|entries|results)/i.test(text)) return `0 ${pluralWord}`;
 	const visible = lines.filter((line) => !line.startsWith("...") && !line.startsWith("[Truncated"));
 	const count = visible.length;
-	return `${capCount(count)} ${plural(count, singular, pluralWord)}`;
+	return `${countLabel(count, markers.more)} ${plural(count, singular, pluralWord)}`;
 }
 
 function bashPreview(text: string, lines: readonly string[], running: boolean): string | undefined {
@@ -308,11 +355,15 @@ export function targetOf(toolName: string, args: unknown, cwd: string): string {
 		}
 		case "grep": {
 			const pattern = sanitizeLabel(record.pattern);
-			return pattern ? quoted(pattern) : "";
+			if (!pattern) return "";
+			const scope = searchScopeOf(args, cwd);
+			return scope ? `${quoted(pattern)} ${scope}` : quoted(pattern);
 		}
 		case "find": {
 			const pattern = sanitizeLabel(record.pattern);
-			return pattern ? quoted(pattern) : "";
+			if (!pattern) return "";
+			const scope = searchScopeOf(args, cwd);
+			return scope ? `${quoted(pattern)} ${scope}` : quoted(pattern);
 		}
 		case "ls":
 			return displayPath(record.path, cwd) || ".";
@@ -329,6 +380,8 @@ export function buildSummary(input: SummarizeInput): Summary {
 	const limit = getConfig().previewMaxChars;
 	const text = result ? textOf(result, limit) : "";
 	const lines = result ? textLines(result, limit) : [];
+	const resultDetails = (result?.details ?? {}) as Record<string, unknown>;
+	const limitMarkers = resultLimitMarkers(resultDetails, toolName);
 	const running = !state.hasResult || context.isPartial;
 	const target = targetOf(toolName, args, context.cwd);
 	const wantsPreview = policy.density === "preview" || policy.density === "diff";
@@ -351,8 +404,7 @@ export function buildSummary(input: SummarizeInput): Summary {
 
 	switch (toolName) {
 		case "read": {
-			const details = (result?.details ?? {}) as Record<string, unknown>;
-			const detailLines = numeric(details.lines);
+			const detailLines = numeric(resultDetails.lines);
 			const headerTotal = lines[0]?.match(/\bof\s+(\d+)\b/)?.[1];
 			stats = readStatsWithTotal(args, detailLines ?? (headerTotal ? Number(headerTotal) : undefined), lines);
 			if (running) stats = "reading…";
@@ -389,15 +441,15 @@ export function buildSummary(input: SummarizeInput): Summary {
 			break;
 		}
 		case "grep":
-			stats = running ? "searching…" : grepStats(text, lines);
+			stats = running ? "searching…" : grepStats(text, lines, limitMarkers);
 			if (wantsPreview) preview = lines.find((line) => /^.+?:\d+(?::\d+)?:/.test(line)) ?? lines[0];
 			break;
 		case "find":
-			stats = running ? "searching…" : plainCount(text, lines, "file", "files");
+			stats = running ? "searching…" : plainCount(text, lines, "file", "files", limitMarkers);
 			if (wantsPreview) preview = lines[0];
 			break;
 		case "ls":
-			stats = running ? "listing…" : plainCount(text, lines, "entry", "entries");
+			stats = running ? "listing…" : plainCount(text, lines, "entry", "entries", limitMarkers);
 			if (wantsPreview) preview = lines[0];
 			break;
 		case "write": {
@@ -442,8 +494,9 @@ export function renderTitleLine(theme: Theme, summary: Summary, width: number, e
 	const name = `${marker(theme, expanded, error, summary.status)} ${theme.fg("toolTitle", theme.bold(summary.toolName))}`;
 	const targetWidth = summary.target ? Math.max(1, headWidth - visibleWidth(name) - 1) : 0;
 	const shellTarget = summary.toolName === "bash" || summary.toolName === "powershell";
+	const searchTarget = (summary.toolName === "grep" || summary.toolName === "find") && summary.target.includes(" in ");
 	const target = summary.target
-		? shellTarget
+		? shellTarget || searchTarget
 			? truncateMiddle(summary.target, targetWidth)
 			: truncateToWidth(summary.target, targetWidth, "…", false)
 		: "";

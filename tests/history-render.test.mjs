@@ -96,3 +96,31 @@ test("session_start seeds historical members that render as a group", () => {
 		rmSync(agentDir, { recursive: true, force: true });
 	}
 });
+
+test("a historical closed group never shows running without results", () => {
+	setConfig(createDefaultConfig());
+	resetGrouping();
+
+	const agentDir = mkdtempSync(join(tmpdir(), "pi-compact-tools-history-"));
+	const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
+	process.env.PI_CODING_AGENT_DIR = agentDir;
+	try {
+		const { resolver, handlers } = makeResolver();
+		handlers.get("session_start")(
+			{ reason: "resume" },
+			{ ui: { notify() {} }, sessionManager: { buildContextEntries: historyEntries } },
+		);
+
+		const definition = resolver("read", () => createReadToolDefinition(cwd));
+		const head = new ToolExecutionComponent("read", "a", { path: "a.ts" }, {}, definition, ui, cwd);
+		new ToolExecutionComponent("read", "b", { path: "b.ts" }, {}, definition, ui, cwd);
+
+		const line = plain(head.render(78))[1];
+		assert.match(line, /^▸ 2 calls/);
+		assert.doesNotMatch(line, /running/);
+	} finally {
+		if (previousAgentDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
+		else process.env.PI_CODING_AGENT_DIR = previousAgentDir;
+		rmSync(agentDir, { recursive: true, force: true });
+	}
+});

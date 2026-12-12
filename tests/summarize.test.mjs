@@ -74,6 +74,52 @@ test("grep, find and ls count visible result lines", () => {
 	assert.equal(summary("ls", { path: "." }, state({ result: result("No entries found") })).stats, "0 entries");
 });
 
+test("grep and find titles show a non-default search scope", () => {
+	const grep = summary("grep", { pattern: "foo", path: "src/lib" }, state({
+		result: result("src/lib/a.ts:1:foo"),
+	}));
+	assert.equal(grep.target, '"foo" in src/lib');
+
+	const find = summary("find", { pattern: "*.ts", path: "tests" }, state({
+		result: result("tests/a.test.mjs"),
+	}));
+	assert.equal(find.target, '"*.ts" in tests');
+
+	assert.equal(summary("grep", { pattern: "foo" }, state({ result: result("src/a.ts:1:foo") })).target, '"foo"');
+	assert.equal(summary("grep", { pattern: "foo", path: "." }, state({ result: result("src/a.ts:1:foo") })).target, '"foo"');
+	assert.equal(summary("grep", { pattern: "foo", path: cwd }, state({ result: result("src/a.ts:1:foo") })).target, '"foo"');
+});
+
+test("limit and byte truncation add an explicit lower-bound marker", () => {
+	const grep = summary("grep", { pattern: "foo" }, state({
+		result: result("src/a.ts:1:foo\nsrc/b.ts:2:foo", {
+			matchLimitReached: 100,
+			linesTruncated: true,
+		}),
+	}));
+	assert.equal(grep.stats, "2+ matches · 2 files · lines truncated");
+
+	const find = summary("find", { pattern: "*.ts" }, state({
+		result: result("src/a.ts\nsrc/b.ts", { resultLimitReached: 100 }),
+	}));
+	assert.equal(find.stats, "2+ files");
+
+	const ls = summary("ls", { path: "." }, state({
+		result: result("src\ntests", { entryLimitReached: 100 }),
+	}));
+	assert.equal(ls.stats, "2+ entries");
+
+	const truncated = summary("find", { pattern: "*.ts" }, state({
+		result: result("src/a.ts", { truncation: { truncated: true } }),
+	}));
+	assert.equal(truncated.stats, "1+ file");
+
+	const linesOnly = summary("grep", { pattern: "foo" }, state({
+		result: result("src/a.ts:1:foo", { linesTruncated: true }),
+	}));
+	assert.equal(linesOnly.stats, "1 match · 1 file · lines truncated");
+});
+
 test("write, shell success and shell failure expose their own stats", () => {
 	const write = summary("write", { path: "a.ts", content: "a\nb" }, state({
 		result: result("Successfully wrote to a.ts"),

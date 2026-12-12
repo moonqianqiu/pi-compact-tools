@@ -390,6 +390,65 @@ test("a failed group shows failure and success counts while collapsed", async ()
 	assert.ok(bottom && !bottom.includes("\x1b["), `bottom spacer must be transparent: ${JSON.stringify(bottom)}`);
 });
 
+test("a live group shows partial pending work as N running", async () => {
+	resetGrouping();
+	const definition = resolver("read", () => createReadToolDefinition(cwd));
+	const done = createComponent("read", { path: "src/a.ts" }, {
+		content: [{ type: "text", text: "src/a.ts · lines 1-1 of 1" }],
+		details: {},
+	}, { definition });
+	createComponent("read", { path: "src/b.ts" }, undefined, { definition });
+	await tick();
+
+	const line = plain(done.render(78))[1];
+	assert.match(line, /^▸ 2 calls · read 2/);
+	assert.match(line, /· 1 running/);
+	assert.doesNotMatch(line, /· \d+(?:\.\d+)?(?:ms|s)\b/);
+});
+
+test("a fully pending live group shows running… and no duration", async () => {
+	resetGrouping();
+	const definition = resolver("read", () => createReadToolDefinition(cwd));
+	const first = createComponent("read", { path: "src/a.ts" }, undefined, { definition });
+	createComponent("read", { path: "src/b.ts" }, undefined, { definition });
+	await tick();
+
+	const line = plain(first.render(60))[1];
+	assert.match(line, /^▸ 2 calls · running…$/);
+});
+
+test("a failed and pending group shows both states", async () => {
+	resetGrouping();
+	const definition = resolver("read", () => createReadToolDefinition(cwd));
+	const failed = createComponent("read", { path: "src/a.ts" }, {
+		content: [{ type: "text", text: "ENOENT: missing" }],
+		details: {},
+	}, { definition, error: true });
+	createComponent("read", { path: "src/b.ts" }, undefined, { definition });
+	await tick();
+
+	const line = plain(failed.render(78))[1];
+	assert.match(line, /1 failed/);
+	assert.match(line, /1 running/);
+	assert.doesNotMatch(line, /1 passed/);
+});
+
+test("group head drops metadata at narrow width breakpoints", async () => {
+	resetGrouping();
+	const definition = resolver("read", () => createReadToolDefinition(cwd));
+	const first = createComponent("read", { path: "src/a.ts" }, undefined, { definition });
+	createComponent("read", { path: "src/b.ts" }, undefined, { definition });
+	await tick();
+
+	const at40 = plain(first.render(40))[1];
+	assert.equal(at40, "▸ 2 calls");
+	assert.equal(plain(first.render(52))[1], "▸ 2 calls · running…");
+	assert.match(plain(first.render(62))[1], /^▸ 2 calls · read 2 · running…$/);
+	assert.match(plain(first.render(72))[1], /^▸ 2 calls · read 2 · running… · src\/a\.ts \+1$/);
+	assert.match(plain(first.render(78))[1], /^▸ 2 calls · read 2 · running… · src\/a\.ts \+1$/);
+	assert.match(plain(first.render(120))[1], /^▸ 2 calls · read 2 · running… · src\/a\.ts \+1$/);
+});
+
 test("expanded groups cap long bodies and open one member on click", async () => {
 	resetGrouping();
 	const definition = resolver("read", () => createReadToolDefinition(cwd));
@@ -533,6 +592,18 @@ test("long shell commands keep both ends when middle-truncated", () => {
 	assert.ok(lines[1].includes("…"));
 	assert.ok(lines[1].includes("final/path.ts"));
 	assert.ok(visibleWidth(stripTerminalSequences(lines[1])) <= 80);
+});
+
+test("long grep search scopes keep the pattern and path tail", () => {
+	const path = `packages/${"very-long-directory-".repeat(8)}app`;
+	const lines = plain(render("grep", { pattern: "useEffect", path }, {
+		content: [{ type: "text", text: `${path}/view.tsx:1:useEffect` }],
+		details: {},
+	}, { base: createGrepToolDefinition(cwd), width: 60 }));
+	assert.match(lines[1], /^▸ grep "useEffect" in /);
+	assert.match(lines[1], /app/);
+	assert.ok(lines[1].includes("…"));
+	assert.ok(visibleWidth(stripTerminalSequences(lines[1])) <= 60);
 });
 
 test("CJK and emoji stay inside narrow widths", () => {
