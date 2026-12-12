@@ -6,6 +6,27 @@
 
 > 当前：v0.2 已实现“按工具折叠 + 连续探索分组”。配置、组开关和历史会话重建在后续版本；设计稿见 [design.md](docs/design.md)，路线见 [项目规划](docs/project-plan.zh-CN.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
 
+## 安装
+
+```powershell
+pi install npm:@moonqianqiu/pi-compact-tools
+```
+
+## 发布
+
+npm 包：[@moonqianqiu/pi-compact-tools](https://www.npmjs.com/package/@moonqianqiu/pi-compact-tools)。
+
+首次发布用 npm token；之后在 npm 包设置的 **Trusted Publisher** 中绑定 GitHub 仓库 `moonqianqiu/pi-compact-tools`、workflow `publish.yml`（Environment 留空），由 GitHub Actions 通过 OIDC 发布，不再保存长期 token。
+
+发布新版本：
+
+```powershell
+npm version patch   # 或 minor / major
+git push origin main --follow-tags
+```
+
+`.github/workflows/publish.yml` 会在 `v*` tag 或手动触发时执行 `npm test` 和 `npm publish --provenance`。
+
 ## 折叠形态
 
 | 工具 | 折叠内容行 | 说明 |

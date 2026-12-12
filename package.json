@@ -7,9 +7,23 @@
     "pi-coding-agent",
     "pi-package",
     "compact",
-    "tool-renderer"
+    "tool-renderer",
+    "tool-display",
+    "transcript"
   ],
   "license": "MIT",
+  "author": "moonqianqiu",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/moonqianqiu/pi-compact-tools.git"
+  },
+  "homepage": "https://github.com/moonqianqiu/pi-compact-tools#readme",
+  "bugs": {
+    "url": "https://github.com/moonqianqiu/pi-compact-tools/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "files": [
     "dist",
