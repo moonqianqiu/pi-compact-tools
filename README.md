@@ -4,13 +4,15 @@
 
 默认把工具调用压成 **1 行标题 + 可选 1 行预览**；连续的读取/搜索类调用（`read` / `grep` / `find` / `ls`）会合并成一张组卡。点击或用宿主 `Ctrl+O` 展开后，恢复各工具原本的渲染器（语法高亮、diff、图片都不丢）。
 
-> 当前：v0.5.0 把显示模式收敛为 `compact/preview/diff/native`，`edit` 默认显示最多两行 diff；同时保留 v0.4 的按工具折叠、连续读取/搜索合并、配置/预设/组开关、交互式配置页（中英文），以及历史会话分组重建和图片前后的重新成组。设计稿见 [design.md](docs/design.md)，路线见 [项目规划](docs/project-plan.zh-CN.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
+> 当前：v0.5.1 修复 live 分组在 `turn_end` 处提前关闭、导致只有 `/reload` 后才成组的问题；显示模式仍为 `compact/preview/diff/native`，`edit` 默认显示最多两行 diff；同时保留 v0.4 的按工具折叠、连续读取/搜索合并、配置/预设/组开关、交互式配置页（中英文），以及历史会话分组重建和图片前后的重新成组。设计稿见 [design.md](docs/design.md)，路线见 [项目规划](docs/project-plan.zh-CN.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
 
 ## 安装
 
 ```powershell
 pi install npm:@moonqianqiu/pi-compact-tools
 ```
+
+需要 Pi `>=1.9.1`。
 
 ## 发布
 
@@ -67,7 +69,7 @@ git push origin main --follow-tags
 ```
 
 - 单个 `read` 仍是普通的一行，不会为了分组而单独成组。
-- `bash` / `edit` / `write`、用户消息、`custom` 消息/条目、cache-warming 通知、非空 assistant 文本都会切断当前组；`toolResult` 和 thinking 不切组。
+- `bash` / `edit` / `write`、用户消息、`custom` 消息/条目、cache-warming 通知、非空 assistant 文本都会切断当前组；`turn_end`、`toolResult` 和 thinking 不切组。
 - 有失败时折叠为 2 行，错误不会被吞掉：
 
 ```text

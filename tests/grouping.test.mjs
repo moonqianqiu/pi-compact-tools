@@ -76,12 +76,30 @@ test("user/custom/assistant text closes the run, tool-result messages do not", (
 	assert.equal(memberOf("a")?.group?.closed, true);
 	const c = beginTool("c", "read", {});
 	assert.notEqual(c?.group, memberOf("a")?.group);
+});
 
+test("turn_end does not break a run; a user message still does", () => {
 	resetGrouping();
+	const handlers = new Map();
+	registerGroupingEvents({
+		on(event, handler) {
+			handlers.set(event, handler);
+			return () => undefined;
+		},
+	});
 	beginTool("d", "read", {});
 	beginTool("e", "read", {});
-	handlers.get("turn_end")();
+	handlers.get("turn_end")?.();
+	assert.equal(memberOf("d")?.group?.closed, false);
+
+	const f = beginTool("f", "read", {});
+	assert.equal(f?.group, memberOf("d")?.group);
+	assert.equal(activeGroup(memberOf("d"))?.members.length, 3);
+
+	handlers.get("message_start")({ message: { role: "user", content: "next turn" } });
 	assert.equal(memberOf("d")?.group?.closed, true);
+	const g = beginTool("g", "read", {});
+	assert.notEqual(g?.group, memberOf("d")?.group);
 });
 
 test("result changes invalidate the group head once", async () => {

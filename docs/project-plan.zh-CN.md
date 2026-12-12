@@ -1,6 +1,6 @@
 # pi-compact-tools 项目规划
 
-> 版本：v0.5.0 发布准备中（2026-12-12）；`edit` 默认显示最多两行 diff，显示模式收敛为 compact/preview/diff/native；历史会话恢复（resume / fork / `/tree` / `/reload`）的分组重建已实现
+> 版本：v0.5.1 修复准备中（2026-12-12）；修复 live 分组在 `turn_end` 处提前关闭的问题，使实时分组与 `/reload` 历史重建一致；`edit` 默认显示最多两行 diff，显示模式收敛为 compact/preview/diff/native；历史会话恢复（resume / fork / `/tree` / `/reload`）的分组重建已实现
 > 关联文档：[九个插件的对比与实现剖析](pi-compact-tools-comparison.zh-CN.md)
 > 结论先行：做一个 **1k～2k 行、只读公开 API、按工具策略、探索类默认分组** 的中间方案，填补"nicknisi 太素 / nedleeds 太重 / saifymatteo 许可证不友好"之间的空位。
 
@@ -377,7 +377,7 @@ v0.3.0 实现 `show / reload / group / preset` 和 `ctx.ui.custom` 配置页；�
 2. **快照测试**：`tests/render.test.mjs` 用 `node:test` 断言每种场景的行数组（running/success/error/multiline/image/custom/expanded/narrow）。
 3. **策略测试**：`resolvePolicy` 的优先级、非法配置回退、子工具键。
 4. **分组测试**：0/1/2/5 个成员的组头行数、失败聚合、用户消息/assistant 文本/bash 切组、恢复会话重建、Ctrl+O 展开全部成员标题、超长成员截断与点击展开、图片结果不进组。
-5. **兼容矩阵**：Pi 1.5.x（最低）与 1.9.x（当前）；Node 22.19+。
+5. **兼容矩阵**：Pi 1.9.x（最低与当前）；Node 22.19+。
 6. **隔离**：所有测试在 `.pi-lab`，`PI_CODING_AGENT_DIR` 指向 `.pi-lab/agent`，不读写 `~/.pi`。
 7. **回归门槛**：任何改动必须让 `probe` 的 6 个场景行数不变或快照更新有说明。
 
@@ -425,7 +425,7 @@ v0.3.0 实现 `show / reload / group / preset` 和 `ctx.ui.custom` 配置页；�
   "type": "module",
   "license": "MPL-2.0",
   "peerDependencies": {
-    "@earendil-works/pi-coding-agent": ">=1.5.0",
+    "@earendil-works/pi-coding-agent": ">=1.9.1",
     "@earendil-works/pi-tui": "*"
   },
   "pi": { "extensions": ["./src/index.ts"] }

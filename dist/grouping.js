@@ -259,7 +259,6 @@ export function registerGroupingEvents(pi) {
         if (messageBreaksGroup(event.message))
             closeGroup();
     });
-    pi.on("turn_end", () => closeGroup());
     pi.on("session_shutdown", () => resetGrouping());
 }
 //# sourceMappingURL=grouping.js.map

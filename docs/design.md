@@ -1,6 +1,6 @@
 # pi-compact-tools · 设计稿
 
-> 状态：**已确认（2026-12-12）**。v0.1 渲染内核、v0.2 连续读取/搜索合并、v0.3 配置/预设/组开关与交互式配置页、v0.4 模式收敛、v0.5 edit 两行 diff，以及恢复历史会话时的分组重建均已实现。
+> 状态：**已确认（2026-12-12）**。v0.1 渲染内核、v0.2 连续读取/搜索合并、v0.3 配置/预设/组开关与交互式配置页、v0.4 模式收敛、v0.5 edit 两行 diff，以及恢复历史会话时的分组重建均已实现；v0.5.1 修复 `turn_end` 提前切组。
 > 目的：先把"长什么样、什么时候显示什么、哪些不做"定死，避免实现完才发现方向不对。
 > 行数说明：下文说"1 行 / 2 行"均指**内容行**，不含 Pi 在每个工具前固定加的那一个空行。
 
@@ -430,7 +430,7 @@ Pi 恢复旧会话时走 `renderInitialMessages()`，不会重放 `tool_executio
 
 | 对象 | 策略 |
 |---|---|
-| Pi 版本 | peer `>=1.5.0`；`durationMs/keyText/outputPad` 缺失时逐项回退 |
+| Pi 版本 | peer `>=1.9.1`；`durationMs/keyText/outputPad` 缺失时逐项回退 |
 | 内置 read/edit/bash/write/grep/find/ls | 一等公民，专门摘要 |
 | `pi-tiny-better-edit` | schema profile：`edits[].from` / `anchors`；details 优先 |
 | 其它接管内置名的扩展 | 不抢所有权，只包装渲染；按 schema 识别，不按包名 |
@@ -485,4 +485,4 @@ Pi 恢复旧会话时走 `renderInitialMessages()`，不会重放 `tool_executio
 另外两个默认（不反对就按此执行）：
 
 - 配置路径 `extensions/pi-compact-tools/config.json`；
-- peer 只支持 Pi `>=1.5.0`，不为更老版本做回退。
+- peer 只支持 Pi `>=1.9.1`，不为更老版本做回退。

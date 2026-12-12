@@ -323,6 +323,5 @@ export function registerGroupingEvents(pi: GroupingHost): void {
 	pi.on("message_update", (event) => {
 		if (messageBreaksGroup(event.message)) closeGroup();
 	});
-	pi.on("turn_end", () => closeGroup());
 	pi.on("session_shutdown", () => resetGrouping());
 }
