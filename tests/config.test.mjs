@@ -17,7 +17,7 @@ import { isGroupKind, resolvePolicy } from "../dist/policy.js";
 beforeEach(() => setConfig(createDefaultConfig()));
 
 test("default policy keeps per-tool densities and grouping on", () => {
-	assert.equal(resolvePolicy("read").density, "line");
+	assert.equal(resolvePolicy("read").density, "compact");
 	assert.equal(resolvePolicy("bash").density, "preview");
 	assert.equal(isGroupKind("read"), true);
 	assert.equal(isGroupKind("bash"), false);
@@ -31,8 +31,20 @@ test("exact tool config beats sub-tool key and default", () => {
 	setConfig(config);
 
 	assert.equal(resolvePolicy("read").density, "preview");
-	assert.equal(resolvePolicy("mcp:search").density, "count");
-	assert.equal(resolvePolicy("unknown").density, "line");
+	assert.equal(resolvePolicy("mcp:search").density, "compact");
+	assert.equal(resolvePolicy("unknown").density, "compact");
+});
+
+test("legacy line/count/stat normalize to compact", () => {
+	const config = createDefaultConfig();
+	config.default = { mode: "line" };
+	config.tools.grep = { mode: "count" };
+	config.tools.write = { mode: "stat" };
+	setConfig(config);
+
+	assert.equal(resolvePolicy("unknown").density, "compact");
+	assert.equal(resolvePolicy("grep").density, "compact");
+	assert.equal(resolvePolicy("write").density, "compact");
 });
 
 test("grouping.enabled and kinds are live", () => {
@@ -47,9 +59,9 @@ test("grouping.enabled and kinds are live", () => {
 
 test("presets map to the expected modes", () => {
 	const quiet = presetConfig("quiet");
-	assert.equal(quiet.tools.read.mode, "line");
-	assert.equal(quiet.tools.bash.mode, "line");
-	assert.equal(quiet.default.mode, "line");
+	assert.equal(quiet.tools.read.mode, "compact");
+	assert.equal(quiet.tools.bash.mode, "compact");
+	assert.equal(quiet.default.mode, "compact");
 
 	const verbose = presetConfig("verbose");
 	assert.equal(verbose.tools.read.mode, "preview");
@@ -57,7 +69,7 @@ test("presets map to the expected modes", () => {
 	assert.equal(verbose.default.mode, "preview");
 
 	const balanced = presetConfig("balanced");
-	assert.equal(balanced.tools.read.mode, "line");
+	assert.equal(balanced.tools.read.mode, "compact");
 	assert.equal(balanced.tools.bash.mode, "preview");
 });
 
@@ -79,8 +91,8 @@ test("loadConfig reads a real file under an isolated agent dir", () => {
 		const result = loadConfig(dir);
 		assert.equal(result.warning, undefined);
 		assert.equal(result.config.language, "en");
-		assert.equal(result.config.default.mode, "line");
-		assert.equal(result.config.tools.bash?.mode, "count");
+		assert.equal(result.config.default.mode, "compact");
+		assert.equal(result.config.tools.bash?.mode, "compact");
 		assert.equal(result.config.tools.read?.mode, "native");
 		assert.equal(result.config.grouping.enabled, false);
 		assert.deepEqual(result.config.grouping.kinds, ["read"]);
@@ -98,7 +110,7 @@ test("invalid JSON falls back to defaults with a warning", () => {
 		writeFileSync(path, "{ nope");
 		const result = loadConfig(dir);
 		assert.ok(result.warning?.includes("JSON"));
-		assert.equal(result.config.tools.read?.mode, "line");
+		assert.equal(result.config.tools.read?.mode, "compact");
 		assert.equal(result.config.grouping.enabled, true);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
@@ -135,6 +147,6 @@ test("invalid fields are ignored with warnings instead of crashing", () => {
 test("describeConfig reports grouping, modes and path", () => {
 	const text = describeConfig(createDefaultConfig(), "/tmp/config.json").join("\n");
 	assert.match(text, /grouping on/);
-	assert.match(text, /read=line/);
+	assert.match(text, /read=compact/);
 	assert.match(text, /\/tmp\/config\.json/);
 });

@@ -280,15 +280,16 @@ pi-compact-tools/
 
 ```json
 {
-  "default": { "mode": "line", "showDuration": false },
+  "language": "zh-CN",
+  "default": { "mode": "compact", "showDuration": false },
   "tools": {
-    "read":  { "mode": "line" },
+    "read":  { "mode": "compact" },
     "bash":  { "mode": "preview" },
-    "grep":  { "mode": "count" },
-    "find":  { "mode": "count" },
-    "ls":    { "mode": "count" },
-    "edit":  { "mode": "stat" },
-    "write": { "mode": "stat" }
+    "grep":  { "mode": "compact" },
+    "find":  { "mode": "compact" },
+    "ls":    { "mode": "compact" },
+    "edit":  { "mode": "preview" },
+    "write": { "mode": "compact" }
   },
   "grouping": { "enabled": true, "kinds": ["read", "grep", "find", "ls"] },
   "previewMaxChars": 65536
@@ -297,12 +298,12 @@ pi-compact-tools/
 
 `mode` 取值：
 
-- `line`：标题一行，无结果预览；
+- `compact`：标题一行，带工具自带的统计，无结果预览；
 - `preview`：标题 + 前 N 行结果；
-- `count`：标题 + 数量（`3 files`、`12 matches`）；
-- `stat`：标题 + 变更统计（`+12 -3`、`1.2 KB`）;
-- `hidden`：完全隐藏（错误时强制显示一行；v0.3.0 暂缓，后续版本补）；
+- `generic`：标题 + 首行结果；
 - `native`：完全交给原渲染器。
+
+旧配置的 `line` / `count` / `stat` 仍兼容，解析时规范化为 `compact`。
 
 优先级：**精确工具名 > 子工具键（`mcp:search`）> 内置 kind > `default`**。
 

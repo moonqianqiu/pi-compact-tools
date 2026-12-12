@@ -304,23 +304,23 @@ args 流式到达 ──► renderCall（pending）
 {
   "version": 1,
   "language": "zh-CN",
-  "default": { "mode": "line", "showDuration": false },
+  "default": { "mode": "compact", "showDuration": false },
   "tools": {
-    "read":  { "mode": "line" },
-    "edit":  { "mode": "stat", "showDuration": true },
-    "write": { "mode": "stat", "showDuration": true },
+    "read":  { "mode": "compact" },
+    "edit":  { "mode": "preview", "showDuration": true },
+    "write": { "mode": "compact", "showDuration": true },
     "bash":  { "mode": "preview", "previewLines": 1, "previewFrom": "end", "showDuration": true },
-    "grep":  { "mode": "count" },
-    "find":  { "mode": "count" },
-    "ls":    { "mode": "count" }
+    "grep":  { "mode": "compact" },
+    "find":  { "mode": "compact" },
+    "ls":    { "mode": "compact" }
   },
   "grouping": { "enabled": true, "kinds": ["read", "grep", "find", "ls"], "min": 2 },
   "previewMaxChars": 65536
 }
 ```
 
-`mode`：`line` / `preview` / `count` / `stat` / `generic` / `native`（`hidden` 暂缓到后续版本）。
-`line` / `count` / `stat` 目前渲染等价，都是 1 行标题 + 工具自带统计；保留三个名字是为了配置语义。`preview` / `generic` 为 2 行，`native` 交回宿主。
+`mode`：`compact` / `preview` / `generic` / `native`。
+旧配置的 `line` / `count` / `stat` 在解析时统一规范化为 `compact`，渲染行为不变。
 优先级：精确工具名 > 子工具键（`mcp:search`）> 内置 kind > `default`。
 
 ### 6.2 命令

@@ -38,8 +38,8 @@ test("config page renders and Enter applies a preset", async () => {
 		// The selected item starts at preset=balanced; Enter cycles to quiet.
 		component.handleInput("\r");
 		let written = JSON.parse(readFileSync(getConfigPath(dir), "utf8"));
-		assert.equal(written.default.mode, "line");
-		assert.equal(written.tools.read.mode, "line");
+		assert.equal(written.default.mode, "compact");
+		assert.equal(written.tools.read.mode, "compact");
 		assert.equal(written.language, "zh-CN");
 
 		// Move up to Language and cycle 中文 -> English.

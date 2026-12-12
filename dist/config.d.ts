@@ -1,7 +1,9 @@
-export type DisplayMode = "line" | "preview" | "count" | "stat" | "generic" | "native";
+export type DisplayMode = "compact" | "preview" | "generic" | "native";
+export type LegacyDisplayMode = "line" | "count" | "stat";
+export type ToolMode = DisplayMode | LegacyDisplayMode;
 export type UiLanguage = "zh-CN" | "en";
 export interface ToolConfig {
-    mode?: DisplayMode;
+    mode?: ToolMode;
 }
 export interface GroupingConfig {
     enabled: boolean;
@@ -15,10 +17,14 @@ export interface CompactConfig {
     previewMaxChars: number;
 }
 export type PresetName = "quiet" | "balanced" | "verbose";
-export declare const DISPLAY_MODES: readonly ["line", "preview", "count", "stat", "generic", "native"];
+export declare const DISPLAY_MODES: readonly ["compact", "preview", "generic", "native"];
+export declare const LEGACY_DISPLAY_MODES: readonly ["line", "count", "stat"];
 export declare const PRESET_NAMES: readonly ["balanced", "quiet", "verbose"];
 export declare const UI_LANGUAGES: readonly ["zh-CN", "en"];
 export declare function isDisplayMode(value: string): value is DisplayMode;
+export declare function isLegacyDisplayMode(value: string): value is LegacyDisplayMode;
+/** Canonicalize old config values without changing their rendered behavior. */
+export declare function normalizeDisplayMode(value: string): DisplayMode | undefined;
 export declare function isUiLanguage(value: string): value is UiLanguage;
 export declare function isPresetName(value: string): value is PresetName;
 export declare function createDefaultConfig(): CompactConfig;

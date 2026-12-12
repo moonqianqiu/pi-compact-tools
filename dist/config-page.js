@@ -1,6 +1,6 @@
 import { getSettingsListTheme, DynamicBorder, } from "@earendil-works/pi-coding-agent";
 import { Container, Spacer, SettingsList, Text, } from "@earendil-works/pi-tui";
-import { applyPresetConfig, cloneConfig, DISPLAY_MODES, getConfig, getConfigPath, isDisplayMode, isPresetName, isUiLanguage, PRESET_NAMES, saveConfig, setConfig, } from "./config.js";
+import { applyPresetConfig, cloneConfig, DISPLAY_MODES, getConfig, getConfigPath, isPresetName, isUiLanguage, normalizeDisplayMode, PRESET_NAMES, saveConfig, setConfig, } from "./config.js";
 import { resetGrouping } from "./grouping.js";
 const TOOL_PREFIX = "tool:";
 const PREVIEW_VALUES = ["16384", "65536", "262144", "1048576"];
@@ -16,7 +16,7 @@ const PAGE_TEXT = {
         groupingLabel: "连续读取/搜索合并",
         groupingDescription: "连续 2 个以上 read/grep/find/ls 合成一张卡；edit/bash/write 会切断",
         defaultLabel: "默认密度",
-        defaultDescription: "line 1 行 · preview 2 行 · count 数量 · stat 变更 · generic 首行结果 · native 原生渲染",
+        defaultDescription: "compact 1 行 · preview 2 行 · generic 首行结果 · native 原生渲染",
         previewLabel: "预览上限",
         previewDescription: "预览文本最多保留的字符数；可选 16K/64K/256K/1M，精确值改 JSON",
         toolLabel: (name) => `工具 · ${name}`,
@@ -35,7 +35,7 @@ const PAGE_TEXT = {
         groupingLabel: "Merge consecutive reads",
         groupingDescription: "Merge 2+ consecutive read/grep/find/ls calls into one card; edit/bash/write break the run",
         defaultLabel: "Default density",
-        defaultDescription: "line=1 row · preview=2 rows · count=counts · stat=changes · generic=first result line · native=native renderer",
+        defaultDescription: "compact=1 row · preview=2 rows · generic=first result line · native=native renderer",
         previewLabel: "Preview limit",
         previewDescription: "Maximum characters kept for a preview; choose 16K/64K/256K/1M, edit JSON for an exact value",
         toolLabel: (name) => `Tool · ${name}`,
@@ -49,7 +49,8 @@ function modes() {
     return [...DISPLAY_MODES];
 }
 function modeOf(config, name) {
-    return config.tools[name]?.mode ?? "unset";
+    const mode = config.tools[name]?.mode;
+    return mode ? (normalizeDisplayMode(mode) ?? "unset") : "unset";
 }
 function presetOf(config) {
     for (const name of PRESET_NAMES) {
@@ -70,8 +71,10 @@ function currentValue(config, id) {
         return presetOf(config);
     if (id === "grouping")
         return config.grouping.enabled ? "on" : "off";
-    if (id === "default")
-        return config.default.mode ?? "unset";
+    if (id === "default") {
+        const mode = config.default.mode;
+        return mode ? (normalizeDisplayMode(mode) ?? "unset") : "unset";
+    }
     if (id === "previewMaxChars")
         return String(config.previewMaxChars);
     if (id.startsWith(TOOL_PREFIX))
@@ -153,9 +156,10 @@ export function applyConfigChange(base, id, value) {
         return { config, resetGrouping: value === "off" };
     }
     if (id === "default") {
-        if (!isDisplayMode(value))
+        const mode = normalizeDisplayMode(value);
+        if (!mode)
             throw new Error(`未知密度：${value}`);
-        config.default = { mode: value };
+        config.default = { mode };
         return { config, resetGrouping: false };
     }
     if (id === "previewMaxChars") {
@@ -169,9 +173,10 @@ export function applyConfigChange(base, id, value) {
         const name = id.slice(TOOL_PREFIX.length);
         if (!name)
             throw new Error("工具名不能为空");
-        if (!isDisplayMode(value))
+        const mode = normalizeDisplayMode(value);
+        if (!mode)
             throw new Error(`未知密度：${value}`);
-        config.tools[name] = { mode: value };
+        config.tools[name] = { mode };
         return { config, resetGrouping: false };
     }
     throw new Error(`未知配置项：${id}`);

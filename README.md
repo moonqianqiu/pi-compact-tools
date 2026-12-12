@@ -74,10 +74,10 @@ git push origin main --follow-tags
   "language": "zh-CN",
   "default": { "mode": "generic" },
   "tools": {
-    "read": { "mode": "line" },
+    "read": { "mode": "compact" },
     "bash": { "mode": "preview" },
     "edit": { "mode": "preview" },
-    "grep": { "mode": "count" }
+    "grep": { "mode": "compact" }
   },
   "grouping": { "enabled": true, "kinds": ["read", "grep", "find", "ls"] },
   "previewMaxChars": 65536
@@ -86,14 +86,12 @@ git push origin main --follow-tags
 
 `mode` 可选：
 
-- `line`：标题一行，无结果预览；
+- `compact`：标题一行，带工具自带的统计，无预览；
 - `preview`：标题 + 1 行预览；
-- `count`：标题 + 数量统计；
-- `stat`：标题 + 变更统计；
 - `generic`：标题 + 首行结果；
 - `native`：该工具完全交回原生 renderer，不做折叠。
 
-注意：目前 `line` / `count` / `stat` 的渲染结果等价，都是 1 行标题 + 该工具自带的统计；三个名字暂时只是语义标签。真正改变行数的是 `preview` / `generic`（2 行）和 `native`（交回宿主）。
+旧配置里的 `line` / `count` / `stat` 仍可读取，统一规范化为 `compact`，显示效果不变；配置页只展示新的四个模式。
 
 优先级：**精确工具名 > 子工具前缀（如 `mcp`）> 内置工具默认 > `default`**。配置写错不会崩：非法 JSON 或非法字段会回退默认值并给出 warning。
 

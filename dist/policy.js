@@ -1,10 +1,10 @@
-import { getConfig } from "./config.js";
+import { getConfig, normalizeDisplayMode, } from "./config.js";
 const BUILTIN_POLICY = {
-    read: { density: "line" },
-    grep: { density: "count" },
-    find: { density: "count" },
-    ls: { density: "count" },
-    write: { density: "stat" },
+    read: { density: "compact" },
+    grep: { density: "compact" },
+    find: { density: "compact" },
+    ls: { density: "compact" },
+    write: { density: "compact" },
     edit: { density: "preview" },
     bash: { density: "preview" },
     powershell: { density: "preview" },
@@ -13,7 +13,7 @@ const DEFAULT_GROUP_KINDS = ["read", "grep", "find", "ls"];
 function fromToolConfig(config) {
     if (!config?.mode)
         return undefined;
-    return { density: config.mode };
+    return { density: normalizeDisplayMode(config.mode) ?? "compact" };
 }
 export function resolvePolicy(toolName) {
     const config = getConfig();
@@ -29,7 +29,7 @@ export function resolvePolicy(toolName) {
     const builtin = BUILTIN_POLICY[toolName];
     if (builtin)
         return builtin;
-    return { density: config.default.mode ?? "generic" };
+    return { density: normalizeDisplayMode(config.default.mode ?? "generic") ?? "generic" };
 }
 export function isCompactKind(toolName) {
     const config = getConfig();

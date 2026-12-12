@@ -1,15 +1,28 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
-export const DISPLAY_MODES = ["line", "preview", "count", "stat", "generic", "native"];
+export const DISPLAY_MODES = ["compact", "preview", "generic", "native"];
+export const LEGACY_DISPLAY_MODES = ["line", "count", "stat"];
 export const PRESET_NAMES = ["balanced", "quiet", "verbose"];
 export const UI_LANGUAGES = ["zh-CN", "en"];
 const DISPLAY_MODE_SET = new Set(DISPLAY_MODES);
+const LEGACY_DISPLAY_MODE_SET = new Set(LEGACY_DISPLAY_MODES);
 const UI_LANGUAGE_SET = new Set(UI_LANGUAGES);
 const DEFAULT_GROUP_KINDS = ["read", "grep", "find", "ls"];
 const DEFAULT_PREVIEW_MAX_CHARS = 64 * 1024;
 export function isDisplayMode(value) {
     return DISPLAY_MODE_SET.has(value);
+}
+export function isLegacyDisplayMode(value) {
+    return LEGACY_DISPLAY_MODE_SET.has(value);
+}
+/** Canonicalize old config values without changing their rendered behavior. */
+export function normalizeDisplayMode(value) {
+    if (isDisplayMode(value))
+        return value;
+    if (isLegacyDisplayMode(value))
+        return "compact";
+    return undefined;
 }
 export function isUiLanguage(value) {
     return UI_LANGUAGE_SET.has(value);
@@ -22,11 +35,11 @@ export function createDefaultConfig() {
         language: "zh-CN",
         default: { mode: "generic" },
         tools: {
-            read: { mode: "line" },
-            grep: { mode: "count" },
-            find: { mode: "count" },
-            ls: { mode: "count" },
-            write: { mode: "stat" },
+            read: { mode: "compact" },
+            grep: { mode: "compact" },
+            find: { mode: "compact" },
+            ls: { mode: "compact" },
+            write: { mode: "compact" },
             edit: { mode: "preview" },
             bash: { mode: "preview" },
             powershell: { mode: "preview" },
@@ -68,8 +81,9 @@ function parseConfig(raw) {
     if (isRecord(defaultConfig)) {
         const mode = defaultConfig.mode;
         if (typeof mode === "string") {
-            if (isDisplayMode(mode))
-                config.default.mode = mode;
+            const normalized = normalizeDisplayMode(mode);
+            if (normalized)
+                config.default.mode = normalized;
             else
                 warnings.push(`default.mode 无效：${mode}`);
         }
@@ -96,11 +110,12 @@ function parseConfig(raw) {
                 warnings.push(`tools.${name}.mode 必须是字符串`);
                 continue;
             }
-            if (!isDisplayMode(mode)) {
+            const normalized = normalizeDisplayMode(mode);
+            if (!normalized) {
                 warnings.push(`tools.${name}.mode 无效：${mode}`);
                 continue;
             }
-            config.tools[name] = { mode };
+            config.tools[name] = { mode: normalized };
         }
     }
     const grouping = raw.grouping;
@@ -169,9 +184,9 @@ export function loadConfig(agentDir = getAgentDir()) {
 export function presetConfig(name) {
     const config = createDefaultConfig();
     if (name === "quiet") {
-        config.default = { mode: "line" };
+        config.default = { mode: "compact" };
         for (const key of Object.keys(config.tools))
-            config.tools[key] = { mode: "line" };
+            config.tools[key] = { mode: "compact" };
         return config;
     }
     if (name === "verbose") {

@@ -30,7 +30,7 @@ test("show reports the current config", async () => {
 	await handleCompactCommand("show", ctx);
 	assert.equal(messages.length, 1);
 	assert.match(messages[0].message, /grouping on/);
-	assert.match(messages[0].message, /read=line/);
+	assert.match(messages[0].message, /read=compact/);
 });
 
 test("empty command opens the config page", async () => {
@@ -60,8 +60,8 @@ test("preset quiet keeps grouping and changes densities", async () => {
 	await handleCompactCommand("group off", ctx);
 	await handleCompactCommand("preset quiet", ctx);
 	assert.equal(isGroupKind("read"), false);
-	assert.equal(resolvePolicy("bash").density, "line");
-	assert.equal(resolvePolicy("read").density, "line");
+	assert.equal(resolvePolicy("bash").density, "compact");
+	assert.equal(resolvePolicy("read").density, "compact");
 });
 
 test("preset verbose shows previews for known tools", async () => {

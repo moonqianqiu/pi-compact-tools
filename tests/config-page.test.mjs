@@ -44,11 +44,11 @@ test("config page grouping off asks for a reset", () => {
 });
 
 test("config page can set default, per-tool mode and preview limit", () => {
-	let config = applyConfigChange(createDefaultConfig(), "default", "line").config;
+	let config = applyConfigChange(createDefaultConfig(), "default", "compact").config;
 	config = applyConfigChange(config, "tool:read", "native").config;
 	config = applyConfigChange(config, "previewMaxChars", "128").config;
 
-	assert.equal(config.default.mode, "line");
+	assert.equal(config.default.mode, "compact");
 	assert.equal(config.tools.read.mode, "native");
 	assert.equal(config.previewMaxChars, 128);
 });
