@@ -211,15 +211,21 @@
   ✗ grep "foo" · E_REGEX: invalid pattern
 ```
 
-展开：
+展开（每个成员给完整原生输出，不是只给一行摘要）：
 
 ```
 ▾ 5 calls · read 3 · grep 2 · 1.4s
   ✓ read src/a.ts · 120 lines
+    ...120 行原生 read 输出...
   ✓ read src/b.ts · 42 lines
+    ...42 行原生 read 输出...
   ✓ read src/c.ts · 18 lines
+    ...18 行原生 read 输出...
   ✓ grep "foo" · 7 matches
+    src/a.ts:12: ...
+    ...
   ✓ grep "bar" · 0 matches
+    No matches found
 ```
 
 规则：
@@ -229,7 +235,10 @@
 - 边界：用户消息、custom 消息、非空 assistant 文本；toolResult 与 thinking 不切组。bash/edit/write 不在 kinds 里，天然切组。
 - head 的标题计数随成员完成递增；每次 `tool_execution_end` 只刷新一次 head。
 - 组内失败不被隐藏：标题带 `N failed`，折叠态就显示错误行。
-- 展开由宿主 `ctx.expanded` 驱动：Ctrl+O 把 head 设为展开后，head 负责把全部成员画出来；成员自己仍然是 0 行，避免嵌套组件导致 Ctrl+O 管不到。
+- 展开由宿主 `ctx.expanded` 驱动：Ctrl+O 把 head 设为展开后，head 负责把全部成员的**完整 call/result** 画出来；成员自己仍然是 0 行，避免嵌套组件导致 Ctrl+O 管不到。
+- 不做二级展开：组头展开就是全部内容可见；成员行不单独响应点击，点组头整体展开/收起。这样不会出现"展开了还看不到内容"。
+- 带图片结果的调用不进组：图片由宿主在 renderer 外追加，0 行成员仍会漏出图片，破坏分组。遇到图片结果就把该成员及后续成员切回独立行。
+- 组头展开时按当前宽度调用成员的 renderer，不把成员组件嵌套进 TUI 树；避免双重挂载、Ctrl+O 管不到和组件状态互相污染。
 
 ---
 
@@ -257,6 +266,8 @@ args 流式到达 ──► renderCall（pending）
     cacheKey?: string;
     cache?: RenderedRow;
     invalidate?: () => void;
+    groupId?: string;
+    isGroupHead?: boolean;
   };
   ```
 - `renderCall` 必须标记 `hasResult = false`；`renderResult` 置 true。展开壳的底部空行依赖它。
@@ -428,7 +439,8 @@ pi.registerToolRenderer(name, next)
 
 分组（v0.2，默认开启）：
 
-- [ ] 连续 3 个 read + 2 个 grep：折叠 1 行，展开 5 行。
+- [ ] 连续 3 个 read + 2 个 grep：折叠 1 行，展开后 5 个成员的完整输出都可见。
+- [ ] 分组展开不是"只多 5 行摘要"：每个成员的原生 read/grep 输出都能看到。
 - [ ] 单个 read 不成组，仍是普通 1 行。
 - [ ] read → bash → read：不跨 bash 成组，显示 2 个独立 read 行。
 - [ ] 组内 1 个失败：折叠 2 行，首行 `1 failed`，第二行错误可见。

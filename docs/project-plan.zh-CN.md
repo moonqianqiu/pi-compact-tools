@@ -371,7 +371,7 @@ v0.2 只实现 `show / reload / preset`；`set` 放 v0.3。
 1. **无头渲染探针**（已有）：`scripts/probe-render.mjs` 加载扩展、捕获 resolver、用宿主 `ToolExecutionComponent` 真渲染；`scripts/probe-tool.mjs` 针对 `registerTool` 注册的工具，可对比原生与包装后的行。
 2. **快照测试**：`tests/render.test.mjs` 用 `node:test` 断言每种场景的行数组（running/success/error/multiline/image/custom/expanded/narrow）。
 3. **策略测试**：`resolvePolicy` 的优先级、非法配置回退、子工具键。
-4. **分组测试**：0/1/2/5 个成员的组头行数、失败聚合、用户消息/assistant 文本/bash 切组、恢复会话重建、Ctrl+O 展开全部成员。
+4. **分组测试**：0/1/2/5 个成员的组头行数、失败聚合、用户消息/assistant 文本/bash 切组、恢复会话重建、Ctrl+O 展开全部成员的完整输出、图片结果不进组。
 5. **兼容矩阵**：Pi 1.5.x（最低）与 1.9.x（当前）；Node 22.19+。
 6. **隔离**：所有测试在 `.pi-lab`，`PI_CODING_AGENT_DIR` 指向 `.pi-lab/agent`，不读写 `~/.pi`。
 7. **回归门槛**：任何改动必须让 `probe` 的 6 个场景行数不变或快照更新有说明。
@@ -384,7 +384,7 @@ v0.2 只实现 `show / reload / preset`；`set` 放 v0.3。
 |---|---|---|
 | **M0（本次）** | git 仓库、README、规划、对比文档、隔离实验室、探针 | `git log` 有一次初始提交；`pi list` 在实验室内为空；探针可跑 |
 | **v0.1 两行** | resolver 包装、Line/Frame、错误/耗时、无 renderer 工具兜底、快照测试 | 6 个场景通过；tiny-edit 的 edit/read 折叠 ≤3 行；展开输出与 base 一致；不改会话/上下文 |
-| **v0.2 可控 + 分组** | 配置加载、策略优先级、`/compact-tools show/reload/preset/group`、事件驱动分组（默认开启）、历史重建 | 改配置后 `reload` 立即生效；非法 JSON 有警告并回退；连续 5 个 read 占 1 行；展开逐个可见；用户消息切组；恢复会话分组正确 |
+| **v0.2 可控 + 分组** | 配置加载、策略优先级、`/compact-tools show/reload/preset/group`、事件驱动分组（默认开启）、历史重建 | 改配置后 `reload` 立即生效；非法 JSON 有警告并回退；连续 5 个 read 占 1 行；展开后 5 个成员的完整输出可见；用户消息切组；恢复会话分组正确 |
 | **v0.3 摘要** | read/grep/find/ls 计数摘要、失败聚合、组头文案打磨 | 组头能看出读了多少文件、搜了多少模式、是否有失败 |
 | **v0.4 预览** | bash tail、edit/write 统计、窄终端、图片计数 | 40 列不溢出；长输出不撑屏 |
 | **v0.5 打磨** | preset 主题、图片计数、窄终端与展开态细节 | 不新增任何工具定义改动；视觉一致性与窄窗可用性 |
