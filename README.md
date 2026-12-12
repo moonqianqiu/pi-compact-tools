@@ -4,7 +4,7 @@
 
 默认把每个工具调用压成两行：标题 + 一行结果预览；`Ctrl+O` 或点击展开后，恢复该工具原本的渲染器（语法高亮、diff、图片都不丢）。
 
-> 状态：M0（仓库与实验室搭建完成，v0.1 尚未实现）。设计与路线见 [项目规划](docs/project-plan.zh-CN.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
+> 状态：M0（仓库与实验室搭建完成，v0.1 尚未实现）。设计稿见 [design.md](docs/design.md)（待确认），路线见 [项目规划](docs/project-plan.zh-CN.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
 
 ## 目标
 

@@ -16,6 +16,7 @@
 
 ## 文档地图
 
+- [设计稿](design.md) — 视觉规格、每工具行为、配置、验收（待确认）
 - [项目规划](project-plan.zh-CN.md) — 目标、原则、架构、路线图
 - [九个插件的对比与实现剖析](pi-compact-tools-comparison.zh-CN.md) — 源码级对照
 - 兼容性矩阵（待建）— Pi 版本 × 工具 × 包装结果
