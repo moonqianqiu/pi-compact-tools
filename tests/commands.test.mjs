@@ -8,55 +8,73 @@ beforeEach(() => setConfig(createDefaultConfig()));
 
 function makeContext() {
 	const messages = [];
+	const customCalls = [];
 	return {
 		messages,
+		customCalls,
 		ctx: {
 			ui: {
 				notify(message, type = "info") {
 					messages.push({ message, type });
+				},
+				async custom(factory) {
+					customCalls.push(factory);
 				},
 			},
 		},
 	};
 }
 
-test("show reports the current config", () => {
+test("show reports the current config", async () => {
 	const { ctx, messages } = makeContext();
-	handleCompactCommand("", ctx);
+	await handleCompactCommand("show", ctx);
 	assert.equal(messages.length, 1);
 	assert.match(messages[0].message, /grouping on/);
 	assert.match(messages[0].message, /read=line/);
 });
 
-test("group off and on take effect immediately", () => {
+test("empty command opens the config page", async () => {
+	const { ctx, customCalls, messages } = makeContext();
+	await handleCompactCommand("", ctx);
+	assert.equal(customCalls.length, 1);
+	assert.equal(messages.length, 0);
+});
+
+test("config subcommand opens the config page", async () => {
+	const { ctx, customCalls } = makeContext();
+	await handleCompactCommand("config", ctx);
+	assert.equal(customCalls.length, 1);
+});
+
+test("group off and on take effect immediately", async () => {
 	const { ctx } = makeContext();
 	assert.equal(isGroupKind("read"), true);
-	handleCompactCommand("group off", ctx);
+	await handleCompactCommand("group off", ctx);
 	assert.equal(isGroupKind("read"), false);
-	handleCompactCommand("group on", ctx);
+	await handleCompactCommand("group on", ctx);
 	assert.equal(isGroupKind("read"), true);
 });
 
-test("preset quiet keeps grouping and changes densities", () => {
+test("preset quiet keeps grouping and changes densities", async () => {
 	const { ctx } = makeContext();
-	handleCompactCommand("group off", ctx);
-	handleCompactCommand("preset quiet", ctx);
+	await handleCompactCommand("group off", ctx);
+	await handleCompactCommand("preset quiet", ctx);
 	assert.equal(isGroupKind("read"), false);
 	assert.equal(resolvePolicy("bash").density, "line");
 	assert.equal(resolvePolicy("read").density, "line");
 });
 
-test("preset verbose shows previews for known tools", () => {
+test("preset verbose shows previews for known tools", async () => {
 	const { ctx } = makeContext();
-	handleCompactCommand("preset verbose", ctx);
+	await handleCompactCommand("preset verbose", ctx);
 	assert.equal(resolvePolicy("read").density, "preview");
 	assert.equal(resolvePolicy("bash").density, "preview");
 });
 
-test("unknown command and invalid preset are warnings", () => {
+test("unknown command and invalid preset are warnings", async () => {
 	const { ctx, messages } = makeContext();
-	handleCompactCommand("nope", ctx);
+	await handleCompactCommand("nope", ctx);
 	assert.equal(messages.at(-1)?.type, "warning");
-	handleCompactCommand("preset loud", ctx);
+	await handleCompactCommand("preset loud", ctx);
 	assert.equal(messages.at(-1)?.type, "warning");
 });

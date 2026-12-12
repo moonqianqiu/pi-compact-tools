@@ -1,17 +1,17 @@
+import type { ExtensionUIContext } from "@earendil-works/pi-coding-agent";
 import {
+	applyPresetConfig,
 	describeConfig,
 	getConfig,
 	loadConfig,
-	presetConfig,
 	setConfig,
 	setGroupingEnabled,
 	type PresetName,
 } from "./config.js";
+import { openConfigPage } from "./config-page.js";
 import { resetGrouping } from "./grouping.js";
 
-export interface CommandUi {
-	notify(message: string, type?: "info" | "warning" | "error"): void;
-}
+export type CommandUi = Pick<ExtensionUIContext, "notify" | "custom">;
 
 export interface CommandContext {
 	ui: CommandUi;
@@ -37,22 +37,29 @@ function notify(ctx: CommandContext, message: string, type: "info" | "warning" |
 
 function usage(): string {
 	return [
-		"用法: /compact-tools [show|reload|group on|off|preset quiet|balanced|verbose]",
+		"用法: /compact-tools [config|show|reload|group on|off|preset quiet|balanced|verbose]",
 		"配置: <agentDir>/extensions/pi-compact-tools/config.json",
 	].join("\n");
 }
 
 function applyPreset(name: PresetName): void {
-	const current = getConfig();
-	const next = presetConfig(name);
-	next.grouping = { ...current.grouping };
-	next.previewMaxChars = current.previewMaxChars;
-	setConfig(next);
+	setConfig(applyPresetConfig(getConfig(), name));
 }
 
-export function handleCompactCommand(args: string, ctx: CommandContext): void {
-	const tokens = args.trim().split(/\s+/).filter(Boolean);
+export async function handleCompactCommand(args: string, ctx: CommandContext): Promise<void> {
+	const trimmed = args.trim();
+	if (!trimmed) {
+		await openConfigPage(ctx);
+		return;
+	}
+
+	const tokens = trimmed.split(/\s+/).filter(Boolean);
 	const command = tokens[0] ?? "show";
+
+	if (command === "config") {
+		await openConfigPage(ctx);
+		return;
+	}
 
 	if (command === "show") {
 		notify(ctx, describeConfig().join("\n"));
@@ -97,12 +104,14 @@ export function handleCompactCommand(args: string, ctx: CommandContext): void {
 
 export function registerCommands(pi: CommandHost): void {
 	pi.registerCommand(COMMAND, {
-		description: "查看/重载 pi-compact-tools 配置，切换分组或预设",
+		description: "打开 pi-compact-tools 配置页，或查看/重载配置、切换分组与预设",
 		getArgumentCompletions(prefix) {
-			const values = ["show", "reload", "group on", "group off", ...PRESETS.map((name) => `preset ${name}`)];
+			const values = ["config", "show", "reload", "group on", "group off", ...PRESETS.map((name) => `preset ${name}`)];
 			const filtered = values.filter((value) => value.startsWith(prefix));
 			return filtered.length > 0 ? filtered.map((value) => ({ value, label: value })) : null;
 		},
-		handler: handleCompactCommand,
+		handler: async (args, ctx) => {
+			await handleCompactCommand(args, ctx);
+		},
 	});
 }

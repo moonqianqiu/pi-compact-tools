@@ -15,7 +15,7 @@
 | 错误 | 永远 **2 行**（标题 + 首行错误），任何模式下都不隐藏 |
 | 展开 | 点击 / `Ctrl+O`，恢复原渲染器；无 renderer 时用轻量兜底 |
 | 分组 | v0.2 提供，**默认开启**：仅 read/grep/find/ls，连续 ≥2 个才成组；bash/edit 永不分组 |
-| 配置 | v0.3.0 已实现：`getAgentDir()/extensions/pi-compact-tools/config.json`；`/compact-tools` 查看/重载/group/preset |
+| 配置 | v0.3.0 已实现：`getAgentDir()/extensions/pi-compact-tools/config.json`；`/compact-tools` 配置页 + show/reload/group/preset |
 | 工具定义 | 零改动：不重注册、不加 schema 字段、不改参数 |
 | 主题 | 沿用 Pi 的 `toolPendingBg/toolSuccessBg/toolErrorBg` 与 `toolTitle/toolOutput/muted/error` |
 
@@ -324,12 +324,15 @@ args 流式到达 ──► renderCall（pending）
 ### 6.2 命令
 
 ```
-/compact-tools              显示当前模式与分组状态
+/compact-tools              打开交互式配置页
+/compact-tools config       同上
+/compact-tools show         显示当前模式与分组状态
 /compact-tools reload       重新读配置并重绘
 /compact-tools preset quiet|balanced|verbose
-/compact-tools set bash preview 2     （v0.3）
-/compact-tools group on|off           （v0.3）
+/compact-tools group on|off
 ```
+
+配置页使用 Pi 的 `ctx.ui.custom` + `SettingsList`：预设、分组开关、默认密度、预览上限和每个工具的密度；`↑/↓` 选择，`Enter` 切换，`Esc` 关闭。页面改动会立即写入 `config.json`；`show/group/preset` 命令仍只改运行时配置。
 
 预设：
 
@@ -347,8 +350,9 @@ args 流式到达 ──► renderCall（pending）
 |---|---|---|
 | `src/index.ts` | 注册 resolver、生命周期、命令 | 130 |
 | `src/policy.ts` | 模式类型、默认表、优先级解析 | 120 |
-| `src/config.ts` | 读取/校验、config 路径、preset | 180 |
-| `src/commands.ts` | `/compact-tools` show/reload/group/preset | 120 |
+| `src/config.ts` | 读取/校验/保存、config 路径、preset | 220 |
+| `src/config-page.ts` | `ctx.ui.custom` 交互式配置页、配置变更与持久化 | 240 |
+| `src/commands.ts` | `/compact-tools` 配置页入口 + show/reload/group/preset | 140 |
 | `src/registry.ts` | `getAllTools()` 元数据缓存、schema profile（anchor edit / hashline read） | 100 |
 | `src/state.ts` | RowState、计时器、invalidate 注册表 | 140 |
 | `src/render/line.ts` | 画背景、截断、补宽、缓存 | 160 |

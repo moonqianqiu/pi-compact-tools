@@ -234,6 +234,7 @@ pi-compact-tools/
 │  ├─ index.ts
 │  ├─ policy.ts
 │  ├─ config.ts
+│  ├─ config-page.ts
 │  ├─ state.ts
 │  └─ render/
 │     ├─ line.ts
@@ -308,15 +309,15 @@ pi-compact-tools/
 命令：
 
 ```
-/compact-tools            显示当前策略摘要
-/compact-tools show       同上
+/compact-tools            打开交互式配置页
+/compact-tools config     同上
+/compact-tools show       显示当前策略摘要
 /compact-tools reload     重新读取配置并重绘
 /compact-tools preset quiet|balanced|verbose
-/compact-tools set bash preview 2
 /compact-tools group on|off
 ```
 
-v0.3.0 实现 `show / reload / group / preset`；`set` 放后续版本。
+v0.3.0 实现 `show / reload / group / preset` 和 `ctx.ui.custom` 配置页；配置页修改会写入 `config.json`。`set` 放后续版本。
 
 ---
 

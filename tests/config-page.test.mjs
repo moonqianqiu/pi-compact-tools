@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import {
+	applyConfigChange,
+} from "../dist/config-page.js";
+import {
+	createDefaultConfig,
+	getConfigPath,
+	saveConfig,
+} from "../dist/config.js";
+
+test("config page preset keeps grouping, preview limit and custom tools", () => {
+	const base = createDefaultConfig();
+	base.grouping.enabled = false;
+	base.previewMaxChars = 128;
+	base.tools.custom = { mode: "native" };
+
+	const next = applyConfigChange(base, "preset", "verbose");
+	assert.equal(next.config.tools.read.mode, "preview");
+	assert.equal(next.config.tools.bash.mode, "preview");
+	assert.equal(next.config.grouping.enabled, false);
+	assert.equal(next.config.previewMaxChars, 128);
+	assert.equal(next.config.tools.custom.mode, "native");
+	assert.equal(next.resetGrouping, false);
+});
+
+test("config page grouping off asks for a reset", () => {
+	const next = applyConfigChange(createDefaultConfig(), "grouping", "off");
+	assert.equal(next.config.grouping.enabled, false);
+	assert.equal(next.resetGrouping, true);
+});
+
+test("config page can set default, per-tool mode and preview limit", () => {
+	let config = applyConfigChange(createDefaultConfig(), "default", "line").config;
+	config = applyConfigChange(config, "tool:read", "native").config;
+	config = applyConfigChange(config, "previewMaxChars", "128").config;
+
+	assert.equal(config.default.mode, "line");
+	assert.equal(config.tools.read.mode, "native");
+	assert.equal(config.previewMaxChars, 128);
+});
+
+test("config page rejects invalid values", () => {
+	assert.throws(() => applyConfigChange(createDefaultConfig(), "default", "wat"));
+	assert.throws(() => applyConfigChange(createDefaultConfig(), "tool:read", "wat"));
+	assert.throws(() => applyConfigChange(createDefaultConfig(), "previewMaxChars", "0"));
+	assert.throws(() => applyConfigChange(createDefaultConfig(), "nope", "on"));
+});
+
+test("saveConfig writes a loadable config under the agent dir", () => {
+	const dir = mkdtempSync(join(tmpdir(), "pi-compact-page-"));
+	try {
+		const config = createDefaultConfig();
+		config.tools.read = { mode: "native" };
+		const path = saveConfig(config, dir);
+		assert.equal(path, getConfigPath(dir));
+		const written = JSON.parse(readFileSync(path, "utf8"));
+		assert.equal(written.tools.read.mode, "native");
+		assert.equal(written.grouping.enabled, true);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});

@@ -1,9 +1,17 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
-const DISPLAY_MODES = new Set(["line", "preview", "count", "stat", "generic", "native"]);
+export const DISPLAY_MODES = ["line", "preview", "count", "stat", "generic", "native"];
+export const PRESET_NAMES = ["balanced", "quiet", "verbose"];
+const DISPLAY_MODE_SET = new Set(DISPLAY_MODES);
 const DEFAULT_GROUP_KINDS = ["read", "grep", "find", "ls"];
 const DEFAULT_PREVIEW_MAX_CHARS = 64 * 1024;
+export function isDisplayMode(value) {
+    return DISPLAY_MODE_SET.has(value);
+}
+export function isPresetName(value) {
+    return PRESET_NAMES.includes(value);
+}
 export function createDefaultConfig() {
     return {
         default: { mode: "generic" },
@@ -47,7 +55,7 @@ function parseConfig(raw) {
     if (isRecord(defaultConfig)) {
         const mode = defaultConfig.mode;
         if (typeof mode === "string") {
-            if (DISPLAY_MODES.has(mode))
+            if (isDisplayMode(mode))
                 config.default.mode = mode;
             else
                 warnings.push(`default.mode 无效：${mode}`);
@@ -75,11 +83,11 @@ function parseConfig(raw) {
                 warnings.push(`tools.${name}.mode 必须是字符串`);
                 continue;
             }
-            if (!DISPLAY_MODES.has(mode)) {
+            if (!isDisplayMode(mode)) {
                 warnings.push(`tools.${name}.mode 无效：${mode}`);
                 continue;
             }
-            config.tools[name] = { mode: mode };
+            config.tools[name] = { mode };
         }
     }
     const grouping = raw.grouping;
@@ -160,6 +168,27 @@ export function presetConfig(name) {
         return config;
     }
     return config;
+}
+/**
+ * Apply a preset without touching grouping or preview limits. Used by both the
+ * command path and the interactive config page so their semantics stay identical.
+ */
+export function applyPresetConfig(config, name) {
+    const next = presetConfig(name);
+    next.grouping = { ...config.grouping };
+    next.previewMaxChars = config.previewMaxChars;
+    // Presets only define the known built-in tools; do not discard custom entries.
+    for (const [toolName, toolConfig] of Object.entries(config.tools)) {
+        if (!(toolName in next.tools))
+            next.tools[toolName] = { ...toolConfig };
+    }
+    return next;
+}
+export function saveConfig(config = current, agentDir = getAgentDir()) {
+    const path = getConfigPath(agentDir);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, `${JSON.stringify(config, null, 2)}\n`, "utf8");
+    return path;
 }
 export function setGroupingEnabled(enabled) {
     current = {

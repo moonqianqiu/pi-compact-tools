@@ -1,4 +1,5 @@
-import { describeConfig, getConfig, loadConfig, presetConfig, setConfig, setGroupingEnabled, } from "./config.js";
+import { applyPresetConfig, describeConfig, getConfig, loadConfig, setConfig, setGroupingEnabled, } from "./config.js";
+import { openConfigPage } from "./config-page.js";
 import { resetGrouping } from "./grouping.js";
 const COMMAND = "compact-tools";
 const PRESETS = ["quiet", "balanced", "verbose"];
@@ -7,20 +8,25 @@ function notify(ctx, message, type = "info") {
 }
 function usage() {
     return [
-        "用法: /compact-tools [show|reload|group on|off|preset quiet|balanced|verbose]",
+        "用法: /compact-tools [config|show|reload|group on|off|preset quiet|balanced|verbose]",
         "配置: <agentDir>/extensions/pi-compact-tools/config.json",
     ].join("\n");
 }
 function applyPreset(name) {
-    const current = getConfig();
-    const next = presetConfig(name);
-    next.grouping = { ...current.grouping };
-    next.previewMaxChars = current.previewMaxChars;
-    setConfig(next);
+    setConfig(applyPresetConfig(getConfig(), name));
 }
-export function handleCompactCommand(args, ctx) {
-    const tokens = args.trim().split(/\s+/).filter(Boolean);
+export async function handleCompactCommand(args, ctx) {
+    const trimmed = args.trim();
+    if (!trimmed) {
+        await openConfigPage(ctx);
+        return;
+    }
+    const tokens = trimmed.split(/\s+/).filter(Boolean);
     const command = tokens[0] ?? "show";
+    if (command === "config") {
+        await openConfigPage(ctx);
+        return;
+    }
     if (command === "show") {
         notify(ctx, describeConfig().join("\n"));
         return;
@@ -61,13 +67,15 @@ export function handleCompactCommand(args, ctx) {
 }
 export function registerCommands(pi) {
     pi.registerCommand(COMMAND, {
-        description: "查看/重载 pi-compact-tools 配置，切换分组或预设",
+        description: "打开 pi-compact-tools 配置页，或查看/重载配置、切换分组与预设",
         getArgumentCompletions(prefix) {
-            const values = ["show", "reload", "group on", "group off", ...PRESETS.map((name) => `preset ${name}`)];
+            const values = ["config", "show", "reload", "group on", "group off", ...PRESETS.map((name) => `preset ${name}`)];
             const filtered = values.filter((value) => value.startsWith(prefix));
             return filtered.length > 0 ? filtered.map((value) => ({ value, label: value })) : null;
         },
-        handler: handleCompactCommand,
+        handler: async (args, ctx) => {
+            await handleCompactCommand(args, ctx);
+        },
     });
 }
 //# sourceMappingURL=commands.js.map

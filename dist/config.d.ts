@@ -13,6 +13,10 @@ export interface CompactConfig {
     previewMaxChars: number;
 }
 export type PresetName = "quiet" | "balanced" | "verbose";
+export declare const DISPLAY_MODES: readonly ["line", "preview", "count", "stat", "generic", "native"];
+export declare const PRESET_NAMES: readonly ["balanced", "quiet", "verbose"];
+export declare function isDisplayMode(value: string): value is DisplayMode;
+export declare function isPresetName(value: string): value is PresetName;
 export declare function createDefaultConfig(): CompactConfig;
 export declare function cloneConfig(config: CompactConfig): CompactConfig;
 export declare function getConfig(): CompactConfig;
@@ -25,6 +29,12 @@ export interface LoadResult {
 }
 export declare function loadConfig(agentDir?: string): LoadResult;
 export declare function presetConfig(name: PresetName): CompactConfig;
+/**
+ * Apply a preset without touching grouping or preview limits. Used by both the
+ * command path and the interactive config page so their semantics stay identical.
+ */
+export declare function applyPresetConfig(config: CompactConfig, name: PresetName): CompactConfig;
+export declare function saveConfig(config?: CompactConfig, agentDir?: string): string;
 export declare function setGroupingEnabled(enabled: boolean): CompactConfig;
 export declare function describeConfig(config?: CompactConfig, path?: string): string[];
 //# sourceMappingURL=config.d.ts.map

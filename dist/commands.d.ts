@@ -1,6 +1,5 @@
-export interface CommandUi {
-    notify(message: string, type?: "info" | "warning" | "error"): void;
-}
+import type { ExtensionUIContext } from "@earendil-works/pi-coding-agent";
+export type CommandUi = Pick<ExtensionUIContext, "notify" | "custom">;
 export interface CommandContext {
     ui: CommandUi;
 }
@@ -14,6 +13,6 @@ export interface CommandHost {
         handler: (args: string, ctx: CommandContext) => Promise<void> | void;
     }): void;
 }
-export declare function handleCompactCommand(args: string, ctx: CommandContext): void;
+export declare function handleCompactCommand(args: string, ctx: CommandContext): Promise<void>;
 export declare function registerCommands(pi: CommandHost): void;
 //# sourceMappingURL=commands.d.ts.map

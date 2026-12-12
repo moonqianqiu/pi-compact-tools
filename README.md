@@ -4,7 +4,7 @@
 
 默认把工具调用压成 **1 行标题 + 可选 1 行预览**；连续的探索类调用（`read` / `grep` / `find` / `ls`）会合并成一张组卡。点击或用宿主 `Ctrl+O` 展开后，恢复各工具原本的渲染器（语法高亮、diff、图片都不丢）。
 
-> 当前：v0.3 实现“按工具折叠 + 连续探索分组 + 配置/预设/组开关”。历史会话重建在后续版本；设计稿见 [design.md](docs/design.md)，路线见 [项目规划](docs/project-plan.zh-CN.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
+> 当前：v0.3 实现“按工具折叠 + 连续探索分组 + 配置/预设/组开关 + 交互式配置页”。历史会话重建在后续版本；设计稿见 [design.md](docs/design.md)，路线见 [项目规划](docs/project-plan.zh-CN.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
 
 ## 安装
 
@@ -97,12 +97,15 @@ git push origin main --follow-tags
 命令：
 
 ```text
-/compact-tools                 查看当前配置
-/compact-tools show            同上
+/compact-tools                 打开交互式配置页
+/compact-tools config          同上
+/compact-tools show            查看当前配置摘要
 /compact-tools reload          重新读取 config.json
 /compact-tools group on|off    运行时开关分组
 /compact-tools preset quiet|balanced|verbose
 ```
+
+配置页支持：预设、连续探索分组开关、默认密度、预览上限，以及每个工具的密度。`↑/↓` 选择，`Enter` 切换，`Esc` 关闭；修改会立即写入 `config.json`。
 
 预设只改折叠密度，不改分组开关：
 
@@ -110,7 +113,7 @@ git push origin main --follow-tags
 - `balanced`：默认按工具密度；
 - `verbose`：所有已知工具都带 1 行预览。
 
-`group` 和 `preset` 是运行时生效；要持久化请直接改 `config.json`。错误行始终可见，不受 preset 影响。
+`show`、`group` 和 `preset` 命令仍只改运行时配置；配置页和直接编辑 `config.json` 会持久化。错误行始终可见，不受 preset 影响。
 
 ## 不做什么
 
