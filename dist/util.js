@@ -67,12 +67,12 @@ export function displayPath(raw, cwd) {
     const normalized = raw.replace(/\\/g, "/");
     try {
         if (!isAbsolute(raw))
-            return normalized;
+            return sanitizeLabel(normalized);
         const rel = relative(cwd, resolve(cwd, raw)).replace(/\\/g, "/");
-        return rel && !rel.startsWith("../") ? rel : normalized;
+        return sanitizeLabel(rel && !rel.startsWith("../") ? rel : normalized);
     }
     catch {
-        return normalized;
+        return sanitizeLabel(normalized);
     }
 }
 export function firstStringArg(args) {

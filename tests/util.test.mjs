@@ -57,6 +57,7 @@ test("duration and byte formatting cover boundaries", () => {
 
 test("displayPath normalizes separators and handles absolute paths", () => {
 	assert.equal(displayPath("src\\nested\\a.ts", process.cwd()), "src/nested/a.ts");
+	assert.equal(displayPath(`${ESC}[31msrc/a.ts${ESC}[0m\n`, process.cwd()), "src/a.ts");
 	assert.equal(displayPath(join(process.cwd(), "src", "a.ts"), process.cwd()), "src/a.ts");
 	assert.equal(displayPath(undefined, process.cwd()), "");
 	assert.equal(displayPath("", process.cwd()), "");
