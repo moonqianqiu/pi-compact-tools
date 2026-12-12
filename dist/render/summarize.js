@@ -1,6 +1,6 @@
 import { stripTerminalSequences, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { getConfig } from "../config.js";
-import { displayPath, firstStringArg, formatBytes, formatDuration, lineCount, sanitizeLabel, textLines, textOf, } from "../util.js";
+import { displayPath, firstStringArg, formatBytes, formatDuration, lineCount, sanitizeLabel, textLines, textOf, truncateMiddle, } from "../util.js";
 function recordOf(args) {
     return args && typeof args === "object" ? args : {};
 }
@@ -266,7 +266,7 @@ function runningStats(toolName, state, context) {
             return undefined;
     }
 }
-function targetOf(toolName, args, cwd) {
+export function targetOf(toolName, args, cwd) {
     const record = recordOf(args);
     switch (toolName) {
         case "read":
@@ -385,12 +385,8 @@ export function buildSummary(input) {
             break;
         }
         default: {
-            preview = lines[0] ?? (result ? "[no output]" : undefined);
-            if (result) {
-                const images = result.content.filter((part) => part.type === "image").length;
-                if (!preview && images > 0)
-                    preview = `[${images} ${plural(images, "image", "images")}]`;
-            }
+            const images = result ? result.content.filter((part) => part.type === "image").length : 0;
+            preview = lines[0] ?? (images > 0 ? `[${images} ${plural(images, "image", "images")}]` : result ? "[no output]" : undefined);
             previewKind = "normal";
             break;
         }
@@ -415,15 +411,21 @@ function marker(theme, expanded, error, status) {
     return theme.fg("dim", "▸");
 }
 export function renderTitleLine(theme, summary, width, expanded, error) {
-    const head = `${marker(theme, expanded, error, summary.status)} ${theme.fg("toolTitle", theme.bold(summary.toolName))}` +
-        (summary.target ? ` ${theme.fg("accent", summary.target)}` : "");
     const statusMark = summary.status === "success" ? theme.fg("success", "✓") : "";
     const statsBody = [statusMark, summary.stats ? theme.fg("muted", summary.stats) : ""].filter(Boolean).join(" ");
     const statsText = statsBody && width >= 50 ? ` ${theme.fg("muted", "· ")}${statsBody}` : "";
-    if (!statsText)
-        return truncateToWidth(head, width, "…", false);
-    const headWidth = Math.max(1, width - visibleWidth(statsText));
-    return truncateToWidth(`${truncateToWidth(head, headWidth, "…", false)}${statsText}`, width, "…", false);
+    const headWidth = statsText ? Math.max(1, width - visibleWidth(statsText)) : width;
+    const name = `${marker(theme, expanded, error, summary.status)} ${theme.fg("toolTitle", theme.bold(summary.toolName))}`;
+    const targetWidth = summary.target ? Math.max(1, headWidth - visibleWidth(name) - 1) : 0;
+    const shellTarget = summary.toolName === "bash" || summary.toolName === "powershell";
+    const target = summary.target
+        ? shellTarget
+            ? truncateMiddle(summary.target, targetWidth)
+            : truncateToWidth(summary.target, targetWidth, "…", false)
+        : "";
+    const head = name + (target ? ` ${theme.fg("accent", target)}` : "");
+    const clipped = truncateToWidth(head, headWidth, "…", false);
+    return statsText ? truncateToWidth(`${clipped}${statsText}`, width, "…", false) : clipped;
 }
 export function renderMemberTitle(theme, summary, width, status) {
     const mark = status === "error" ? theme.fg("error", "✗") : status === "success" ? theme.fg("success", "✓") : theme.fg("dim", "▸");

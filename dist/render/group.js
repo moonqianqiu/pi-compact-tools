@@ -1,6 +1,6 @@
 import { stripTerminalSequences, truncateToWidth } from "@earendil-works/pi-tui";
 import { groupKindOrder, resolvePolicy } from "../policy.js";
-import { buildSummary, renderMemberTitle, } from "./summarize.js";
+import { buildSummary, renderMemberTitle, targetOf, } from "./summarize.js";
 import { textOf } from "../util.js";
 const MAX_VISIBLE_BODY_LINES = 4;
 function groupMembers(group) {
@@ -87,6 +87,18 @@ function groupCounts(members) {
         .map((kind) => `${kind} ${counts.get(kind)}`)
         .join(" · ");
 }
+function groupTargets(members) {
+    const seen = new Set();
+    const targets = [];
+    for (const member of members) {
+        const target = targetOf(member.toolName, member.args, memberContext(member).cwd).trim();
+        if (!target || seen.has(target))
+            continue;
+        seen.add(target);
+        targets.push(target);
+    }
+    return targets;
+}
 function groupTitle(theme, group, members, width, expanded) {
     const mark = expanded ? theme.fg("accent", "▾") : theme.fg("dim", "▸");
     const count = members.length;
@@ -102,6 +114,12 @@ function groupTitle(theme, group, members, width, expanded) {
         parts.push(theme.fg("error", `${failures} failed`));
         if (passed > 0)
             parts.push(theme.fg("success", `${passed} passed`));
+    }
+    const targets = groupTargets(members);
+    if (targets.length > 0 && width >= 70) {
+        const first = truncateToWidth(targets[0] ?? "", 24, "…", false);
+        const label = targets.length === 1 ? first : `${first} +${targets.length - 1}`;
+        parts.push(theme.fg("muted", label));
     }
     const duration = groupDuration(group, members);
     if (duration && width >= 50)

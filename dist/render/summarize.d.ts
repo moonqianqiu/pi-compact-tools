@@ -20,6 +20,7 @@ interface SummarizeInput {
     policy: ToolPolicy;
     width: number;
 }
+export declare function targetOf(toolName: string, args: unknown, cwd: string): string;
 export declare function buildSummary(input: SummarizeInput): Summary;
 export declare function renderTitleLine(theme: Theme, summary: Summary, width: number, expanded: boolean, error: boolean): string;
 export type MemberStatus = "success" | "error" | "pending";

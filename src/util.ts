@@ -90,6 +90,70 @@ export function truncatePlain(text: string, width: number): string {
 	return truncateToWidth(text, Math.max(0, width), "…", false);
 }
 
+/**
+ * Keep both the beginning and the end of a value. Shell commands are the
+ * motivating case: the executable/branch is at the front, while the path or
+ * argument that identifies the call is often at the back. A normal end
+ * truncation loses exactly the useful half.
+ */
+export function truncateMiddle(text: string, width: number): string {
+	const max = Math.max(0, Math.floor(width));
+	if (max === 0) return "";
+	if (visibleWidth(text) <= max) return text;
+	const ellipsis = "…";
+	const ellipsisWidth = visibleWidth(ellipsis);
+	if (max <= ellipsisWidth) return truncateToWidth(ellipsis, max, "", false);
+
+	const graphemes = splitGraphemes(text);
+	const available = max - ellipsisWidth;
+	// Bias toward the command name, but keep enough tail to identify the target.
+	const headBudget = Math.max(1, Math.floor(available * 0.6));
+	const tailBudget = Math.max(0, available - headBudget);
+	const head = takeStart(graphemes, headBudget);
+	const tail = takeEnd(graphemes, head.count, tailBudget);
+	const result = `${head.text}${ellipsis}${tail.text}`;
+	if (visibleWidth(result) <= max && head.count + tail.count < graphemes.length) return result;
+	return truncateToWidth(text, max, ellipsis, false);
+}
+
+function splitGraphemes(text: string): string[] {
+	try {
+		const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+		return Array.from(segmenter.segment(text), (part) => part.segment);
+	} catch {
+		return Array.from(text);
+	}
+}
+
+function takeStart(graphemes: readonly string[], budget: number): { text: string; count: number } {
+	let text = "";
+	let used = 0;
+	let count = 0;
+	for (const grapheme of graphemes) {
+		const width = visibleWidth(grapheme);
+		if (used + width > budget) break;
+		text += grapheme;
+		used += width;
+		count++;
+	}
+	return { text, count };
+}
+
+function takeEnd(graphemes: readonly string[], headCount: number, budget: number): { text: string; count: number } {
+	let text = "";
+	let used = 0;
+	let count = 0;
+	for (let index = graphemes.length - 1; index >= headCount; index--) {
+		const grapheme = graphemes[index] ?? "";
+		const width = visibleWidth(grapheme);
+		if (used + width > budget) break;
+		text = grapheme + text;
+		used += width;
+		count++;
+	}
+	return { text, count };
+}
+
 export function widthOf(text: string): number {
 	return visibleWidth(text);
 }

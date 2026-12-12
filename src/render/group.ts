@@ -7,6 +7,7 @@ import type { ToolRenderContext } from "./context.js";
 import {
 	buildSummary,
 	renderMemberTitle,
+	targetOf,
 	type MemberStatus,
 	type Summary,
 } from "./summarize.js";
@@ -104,6 +105,18 @@ function groupCounts(members: readonly GroupMember[]): string {
 		.join(" · ");
 }
 
+function groupTargets(members: readonly GroupMember[]): string[] {
+	const seen = new Set<string>();
+	const targets: string[] = [];
+	for (const member of members) {
+		const target = targetOf(member.toolName, member.args, memberContext(member).cwd).trim();
+		if (!target || seen.has(target)) continue;
+		seen.add(target);
+		targets.push(target);
+	}
+	return targets;
+}
+
 function groupTitle(theme: Theme, group: ToolGroup, members: readonly GroupMember[], width: number, expanded: boolean): string {
 	const mark = expanded ? theme.fg("accent", "▾") : theme.fg("dim", "▸");
 	const count = members.length;
@@ -117,6 +130,12 @@ function groupTitle(theme: Theme, group: ToolGroup, members: readonly GroupMembe
 	if (failures > 0) {
 		parts.push(theme.fg("error", `${failures} failed`));
 		if (passed > 0) parts.push(theme.fg("success", `${passed} passed`));
+	}
+	const targets = groupTargets(members);
+	if (targets.length > 0 && width >= 70) {
+		const first = truncateToWidth(targets[0] ?? "", 24, "…", false);
+		const label = targets.length === 1 ? first : `${first} +${targets.length - 1}`;
+		parts.push(theme.fg("muted", label));
 	}
 	const duration = groupDuration(group, members);
 	if (duration && width >= 50) parts.push(theme.fg("muted", duration));
