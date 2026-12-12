@@ -279,6 +279,8 @@ args 流式到达 ──► renderCall（pending）
 
 ## 5. 展开行为
 
+先澄清一个容易记混的点：宿主工具展开只有 **boolean 两态**（collapsed / expanded），不存在“完全折叠 / 半展开 / 完全展开”的三态循环。`Ctrl+O` 在主界面是 `app.tools.expand`；在 `/tree` 里同一个默认键位是 `app.tree.filter.cycleForward`，循环的是 5 种树过滤模式，和工具输出无关。
+
 - `renderShell: "self"`，展开时自己复刻 Pi 默认壳：
   - 顶部空行（仅展开时）、`outputPad` 缩进、状态背景色、宽度补满；
   - 底部空行（仅 `hasResult` 时）。
