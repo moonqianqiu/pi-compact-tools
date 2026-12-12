@@ -21,12 +21,12 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
         with:
-          node-version: 22
-          cache: npm
-      # Trusted Publisher needs a recent npm CLI with OIDC support.
-      - run: npm install --global npm@latest
+          node-version: 24
+          package-manager-cache: false
+      # Trusted Publisher 需要 npm >= 11.15.0 的 OIDC/trust 支持。
+      - run: npm install --global npm@^11.15.0
       - run: npm ci
       - run: npm test
-      - run: npm publish --access public --provenance
+      - run: npm publish --access public
         env:
           NPM_CONFIG_REGISTRY: https://registry.npmjs.org

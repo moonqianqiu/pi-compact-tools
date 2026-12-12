@@ -16,9 +16,9 @@ pi install npm:@moonqianqiu/pi-compact-tools
 
 npm 包：[@moonqianqiu/pi-compact-tools](https://www.npmjs.com/package/@moonqianqiu/pi-compact-tools)。
 
-首次发布用 npm token；之后在 npm 包设置的 **Trusted Publisher** 中绑定 GitHub 仓库 `moonqianqiu/pi-compact-tools`、workflow `publish.yml`（Environment 留空），由 GitHub Actions 通过 OIDC 发布，不再保存长期 token。
+首次发布已完成（`0.2.0`，使用 npm token）。之后在 npm 包设置的 **Settings → Trusted Publisher** 中绑定 GitHub 仓库 `moonqianqiu/pi-compact-tools`、workflow `publish.yml`（Environment 留空，勾选 **Allow npm publish**），由 GitHub Actions 通过 OIDC 发布，不再保存长期 token。
 
-发布新版本：
+发布新版本（版本号必须与 tag 一致）：
 
 ```powershell
 npm version patch   # 或 minor / major
