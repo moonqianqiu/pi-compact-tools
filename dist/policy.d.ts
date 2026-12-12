@@ -4,7 +4,7 @@ export interface ToolPolicy {
     /**
      * compact: title only (1 content line)
      * preview: title + one preview line (2 content lines)
-     * generic: title + first result line (2 content lines)
+     * diff:    title + up to two changed lines (3 content lines)
      * native:  hand the row back to the base renderer
      */
     density: Density;

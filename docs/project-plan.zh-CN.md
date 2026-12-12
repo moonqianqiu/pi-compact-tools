@@ -1,6 +1,6 @@
 # pi-compact-tools 项目规划
 
-> 版本：v0.3.0 已实现（2026-12-12）；历史会话重建待后续
+> 版本：v0.5.0 发布准备中（2026-12-12）；`edit` 默认显示最多两行 diff，显示模式收敛为 compact/preview/diff/native；历史会话恢复（resume / fork / `/tree` / `/reload`）的分组重建已实现
 > 关联文档：[九个插件的对比与实现剖析](pi-compact-tools-comparison.zh-CN.md)
 > 结论先行：做一个 **1k～2k 行、只读公开 API、按工具策略、探索类默认分组** 的中间方案，填补"nicknisi 太素 / nedleeds 太重 / saifymatteo 许可证不友好"之间的空位。
 
@@ -35,7 +35,7 @@
 | 1 | **Render-only** | 只实现 `renderCall/renderResult`，不碰 execute、消息、context | schovest 注入摘要；zhcsyncer 改 schema |
 | 2 | **工具定义零改动** | 不重新注册工具、不加 schema 字段、不重写参数 | zhcsyncer 的 `displaySummary`；MasuRii 的重注册 |
 | 3 | **Public API only** | 只用 `registerToolRenderer`、`registerCommand`、`on(...)` | tidy-ui / nedleeds patch `Container.prototype` |
-| 4 | **渐进披露** | 折叠时一行信息，展开时完整原生 | 一上来就画大卡片 |
+| 4 | **渐进披露** | 折叠时一行信息，展开时成员摘要 + 按需全文 | 一上来就画大卡片 |
 | 5 | **按工具策略** | read / bash / grep / edit 各有最合适的形态 | nicknisi 一刀切两行 |
 | 6 | **默认有序** | 探索类连续调用默认成组，bash/edit 永远独立 | zhcsyncer 默认 aggregate |
 | 7 | **错误永远可见** | 失败至少显示一行，且不被分组吞掉 | 纯 `hidden` 模式 |
@@ -131,9 +131,9 @@
 | 自定义工具兜底 | P0 | 0.1 | 无 renderer 时用参数摘要；含 pi-tiny-better-edit 的 read/edit |
 | 按工具策略配置 | P1 | 0.3 | JSON + `/compact-tools`（v0.3.0 已实现） |
 | 配置热重载 | P1 | 0.3 | 命令触发，不重启（v0.3.0 已实现） |
-| 连续调用分组（head-only） | P0 | 0.2 | 默认开启；仅 read/grep/find/ls，≥2 个才成组（已实现） |
+| 连续调用分组（head-only） | P0 | 0.2 | 默认开启；read/grep/find/ls，≥2 个才成组（已实现） |
 | read/grep/find/ls 计数摘要 | P1 | 0.3 | `read 3 files` 类 |
-| bash 运行中 tail 预览 | P1 | 0.4 | 最后 N 行 |
+| bash 状态行 / 可选 tail 预览 | P1 | 0.4 | 成功 1 行；失败 2 行；tail 需显式 preview |
 | edit 增删行数 / write 大小 | P1 | 0.4 | 从参数/结果计算 |
 | 窄终端裁剪 | P1 | 0.4 | 40 列不溢出 |
 | 主题/preset | P2 | 0.5 | quiet/balanced/verbose |
@@ -170,7 +170,7 @@
 | 场景 | 原生（无 renderer） | nicknisi 包装后 | 期望 |
 |---|---|---|---|
 | edit 运行中 | 5 行，原始 JSON 参数 | 2 行，只有 `▸ edit src/auth.ts` | 标题带 `1 edit`，知道在改什么 |
-| edit 成功 | 9 行，全文 diff | 3 行，预览是 `edited … (-1 +1)`，变更行被藏 | 标题 `+1 -1`，预览 `+ const token = await refresh();` |
+| edit 成功 | 9 行，全文 diff | 3 行，预览是 `edited … (-1 +1)`，变更行被藏 | 标题 `+1 -1`，最多两行 `-` / `+` |
 | edit 展开 | 9 行，无颜色 | 8 行，无颜色 | 彩色 diff，保留原始文本 |
 | read 成功 | 8 行，原始 JSON + 内容 | 3 行，预览 `lines 1-40 of 120` | 可接受，标题可补 `1-40/120` |
 
@@ -205,7 +205,7 @@ pi.registerToolRenderer
         │
         └─ renderResult(result, opts, theme, ctx)
               ├─ expanded → NativeFrame(base)   // 原生壳 + 原渲染器
-              ├─ 运行中   → RunningLine（tail 预览）
+              ├─ 运行中   → RunningLine（状态 / 耗时）
               ├─ 失败     → ErrorLine（首行错误）
               └─ 完成     → PreviewLine（摘要 + 展开提示）
 ```
@@ -217,6 +217,7 @@ pi.registerToolRenderer
 | `src/index.ts` | 注册 resolver、生命周期、命令 | 120 |
 | `src/policy.ts` | 策略类型、默认值、优先级解析 | 120 |
 | `src/config.ts` | 读取/校验/保存配置，`/compact-tools` | 180 |
+| `src/history.ts` | 历史 session entry → 分组计划 | 120 |
 | `src/state.ts` | 行状态、计时器、invalidate 注册表 | 140 |
 | `src/render/line.ts` | `TitleLine` / `PreviewLine` / 宽度缓存 | 160 |
 | `src/render/frame.ts` | 展开时复刻 Pi 默认壳 | 90 |
@@ -235,6 +236,7 @@ pi-compact-tools/
 │  ├─ policy.ts
 │  ├─ config.ts
 │  ├─ config-page.ts
+│  ├─ history.ts
 │  ├─ state.ts
 │  └─ render/
 │     ├─ line.ts
@@ -281,14 +283,15 @@ pi-compact-tools/
 ```json
 {
   "language": "zh-CN",
-  "default": { "mode": "compact", "showDuration": false },
+  "default": { "mode": "preview", "showDuration": false },
   "tools": {
     "read":  { "mode": "compact" },
-    "bash":  { "mode": "preview" },
+    "bash":  { "mode": "compact" },
+    "powershell": { "mode": "compact" },
     "grep":  { "mode": "compact" },
     "find":  { "mode": "compact" },
     "ls":    { "mode": "compact" },
-    "edit":  { "mode": "preview" },
+    "edit":  { "mode": "diff" },
     "write": { "mode": "compact" }
   },
   "grouping": { "enabled": true, "kinds": ["read", "grep", "find", "ls"] },
@@ -299,11 +302,11 @@ pi-compact-tools/
 `mode` 取值：
 
 - `compact`：标题一行，带工具自带的统计，无结果预览；
-- `preview`：标题 + 前 N 行结果；
-- `generic`：标题 + 首行结果；
+- `preview`：标题 + 1 行预览；
+- `diff`：标题 + 最多 2 行改动（第一个变更块的 `-` / `+`）；仅 edit 生效，其他工具等价于 preview；
 - `native`：完全交给原渲染器。
 
-旧配置的 `line` / `count` / `stat` 仍兼容，解析时规范化为 `compact`。
+旧配置的 `line` / `count` / `stat` 仍兼容，解析时规范化为 `compact`；`generic` 规范化为 `preview`。
 
 优先级：**精确工具名 > 子工具键（`mcp:search`）> 内置 kind > `default`**。
 
@@ -342,7 +345,7 @@ v0.3.0 实现 `show / reload / group / preset` 和 `ctx.ui.custom` 配置页；�
 **实现**：
 
 1. **分组注册表**（事件驱动，不遍历 TUI）：
-   - `session_start`：从 `ctx.sessionManager.getBranch()` 重建历史分组；
+   - `session_start` / `session_tree`：从 `ctx.sessionManager.buildContextEntries()` 生成历史计划并 seed；`/reload` 重绑已渲染成员；
    - `message_update`：跟踪流式 assistant 文本，遇到非空文本就封口；
    - `tool_execution_start`：把 `toolCallId` 加入当前组，第一个为 head；
    - `tool_execution_end`：标记完成，`invalidate` head（`queueMicrotask` 合并多次刷新）。
@@ -373,7 +376,7 @@ v0.3.0 实现 `show / reload / group / preset` 和 `ctx.ui.custom` 配置页；�
 1. **无头渲染探针**（已有）：`scripts/probe-render.mjs` 加载扩展、捕获 resolver、用宿主 `ToolExecutionComponent` 真渲染；`scripts/probe-tool.mjs` 针对 `registerTool` 注册的工具，可对比原生与包装后的行。
 2. **快照测试**：`tests/render.test.mjs` 用 `node:test` 断言每种场景的行数组（running/success/error/multiline/image/custom/expanded/narrow）。
 3. **策略测试**：`resolvePolicy` 的优先级、非法配置回退、子工具键。
-4. **分组测试**：0/1/2/5 个成员的组头行数、失败聚合、用户消息/assistant 文本/bash 切组、恢复会话重建、Ctrl+O 展开全部成员的完整输出、图片结果不进组。
+4. **分组测试**：0/1/2/5 个成员的组头行数、失败聚合、用户消息/assistant 文本/bash 切组、恢复会话重建、Ctrl+O 展开全部成员标题、超长成员截断与点击展开、图片结果不进组。
 5. **兼容矩阵**：Pi 1.5.x（最低）与 1.9.x（当前）；Node 22.19+。
 6. **隔离**：所有测试在 `.pi-lab`，`PI_CODING_AGENT_DIR` 指向 `.pi-lab/agent`，不读写 `~/.pi`。
 7. **回归门槛**：任何改动必须让 `probe` 的 6 个场景行数不变或快照更新有说明。
@@ -386,10 +389,10 @@ v0.3.0 实现 `show / reload / group / preset` 和 `ctx.ui.custom` 配置页；�
 |---|---|---|
 | **M0（本次）** | git 仓库、README、规划、对比文档、隔离实验室、探针 | `git log` 有一次初始提交；`pi list` 在实验室内为空；探针可跑 |
 | **v0.1 两行** | resolver 包装、Line/Frame、错误/耗时、无 renderer 工具兜底、快照测试 | 6 个场景通过；tiny-edit 的 edit/read 折叠 ≤3 行；展开输出与 base 一致；不改会话/上下文 |
-| **v0.2 分组** | 事件驱动分组（默认开启）、head-only 组卡、失败/图片/边界处理、无头探针与分组测试 | 连续 5 个成员占 1 行；展开后 5 个成员的完整输出可见；用户消息/文本/bash 切组；图片 detach；40 列可用 |
-| **v0.3 配置与历史** | v0.3.0 配置加载、策略优先级、`/compact-tools show/reload/group/preset`；v0.3.1 历史会话重建 | 改配置后 `reload` 立即生效；非法 JSON 有警告并回退；恢复会话分组正确 |
+| **v0.2 分组** | 事件驱动分组（默认开启）、head-only 组卡、失败/图片/边界处理、无头探针与分组测试 | 连续 5 个成员占 1 行；展开后 5 个成员标题可见；超长成员可点击展开全文；用户消息/文本/bash 切组；图片 detach；40 列可用 |
+| **v0.3 配置与历史** | v0.3.0 配置加载、策略优先级、`/compact-tools show/reload/group/preset`；历史会话恢复的分组重建已实现 | 改配置后 `reload` 立即生效；非法 JSON 有警告并回退；恢复会话分组正确 |
 | **v0.3 摘要** | read/grep/find/ls 计数摘要、失败聚合、组头文案打磨 | 组头能看出读了多少文件、搜了多少模式、是否有失败 |
-| **v0.4 预览** | bash tail、edit/write 统计、窄终端、图片计数 | 40 列不溢出；长输出不撑屏 |
+| **v0.4 预览** | bash 成功 1 行 / 失败 2 行、edit/write 统计、窄终端、图片计数 | 40 列不溢出；bash 不再被末行输出撑高 |
 | **v0.5 打磨** | preset 主题、图片计数、窄终端与展开态细节 | 不新增任何工具定义改动；视觉一致性与窄窗可用性 |
 | **v1.0 发布** | package.json、LICENSE、CHANGELOG、CI、npm 发布 | `pi install npm:@scope/pi-compact-tools` 可用 |
 

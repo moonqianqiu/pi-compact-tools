@@ -18,8 +18,12 @@ beforeEach(() => setConfig(createDefaultConfig()));
 
 test("default policy keeps per-tool densities and grouping on", () => {
 	assert.equal(resolvePolicy("read").density, "compact");
-	assert.equal(resolvePolicy("bash").density, "preview");
+	assert.equal(resolvePolicy("edit").density, "diff");
+	assert.equal(resolvePolicy("bash").density, "compact");
+	assert.equal(resolvePolicy("powershell").density, "compact");
+	assert.equal(resolvePolicy("mystery").density, "preview");
 	assert.equal(isGroupKind("read"), true);
+	assert.equal(isGroupKind("todo"), false);
 	assert.equal(isGroupKind("bash"), false);
 });
 
@@ -47,6 +51,39 @@ test("legacy line/count/stat normalize to compact", () => {
 	assert.equal(resolvePolicy("write").density, "compact");
 });
 
+test("legacy generic normalizes to preview", () => {
+	const dir = mkdtempSync(join(tmpdir(), "pi-compact-generic-"));
+	try {
+		const path = getConfigPath(dir);
+		mkdirSync(join(dir, "extensions", "pi-compact-tools"), { recursive: true });
+		writeFileSync(
+			path,
+			JSON.stringify({
+				default: { mode: "generic" },
+				tools: { read: { mode: "generic" }, edit: { mode: "diff" } },
+			}),
+		);
+		const result = loadConfig(dir);
+		assert.equal(result.warning, undefined);
+		assert.equal(result.config.default.mode, "preview");
+		assert.equal(result.config.tools.read?.mode, "preview");
+		assert.equal(result.config.tools.edit?.mode, "diff");
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("diff outside edit falls back to preview", () => {
+	const config = createDefaultConfig();
+	config.tools.read = { mode: "diff" };
+	config.default = { mode: "diff" };
+	setConfig(config);
+
+	assert.equal(resolvePolicy("read").density, "preview");
+	assert.equal(resolvePolicy("mystery").density, "preview");
+	assert.equal(resolvePolicy("edit").density, "diff");
+});
+
 test("grouping.enabled and kinds are live", () => {
 	const config = createDefaultConfig();
 	config.grouping.enabled = false;
@@ -60,17 +97,20 @@ test("grouping.enabled and kinds are live", () => {
 test("presets map to the expected modes", () => {
 	const quiet = presetConfig("quiet");
 	assert.equal(quiet.tools.read.mode, "compact");
+	assert.equal(quiet.tools.edit.mode, "compact");
 	assert.equal(quiet.tools.bash.mode, "compact");
 	assert.equal(quiet.default.mode, "compact");
 
 	const verbose = presetConfig("verbose");
 	assert.equal(verbose.tools.read.mode, "preview");
+	assert.equal(verbose.tools.edit.mode, "diff");
 	assert.equal(verbose.tools.bash.mode, "preview");
 	assert.equal(verbose.default.mode, "preview");
 
 	const balanced = presetConfig("balanced");
 	assert.equal(balanced.tools.read.mode, "compact");
-	assert.equal(balanced.tools.bash.mode, "preview");
+	assert.equal(balanced.tools.edit.mode, "diff");
+	assert.equal(balanced.tools.bash.mode, "compact");
 });
 
 test("loadConfig reads a real file under an isolated agent dir", () => {
@@ -135,8 +175,9 @@ test("invalid fields are ignored with warnings instead of crashing", () => {
 		const result = loadConfig(dir);
 		assert.ok(result.warning);
 		assert.equal(result.config.language, "zh-CN");
-		assert.equal(result.config.default.mode, "generic");
-		assert.equal(result.config.tools.bash?.mode, "preview");
+		assert.equal(result.config.default.mode, "preview");
+		assert.equal(result.config.tools.edit?.mode, "diff");
+		assert.equal(result.config.tools.bash?.mode, "compact");
 		assert.equal(result.config.grouping.enabled, true);
 		assert.equal(result.config.previewMaxChars, 64 * 1024);
 	} finally {

@@ -1,6 +1,6 @@
 # pi-compact-tools · 设计稿
 
-> 状态：**已确认（2026-12-12）**。v0.1 渲染内核、v0.2 连续读取/搜索合并、v0.3 配置/预设/组开关与交互式配置页、v0.4 模式收敛均已实现；历史会话重建留到后续版本。
+> 状态：**已确认（2026-12-12）**。v0.1 渲染内核、v0.2 连续读取/搜索合并、v0.3 配置/预设/组开关与交互式配置页、v0.4 模式收敛、v0.5 edit 两行 diff，以及恢复历史会话时的分组重建均已实现。
 > 目的：先把"长什么样、什么时候显示什么、哪些不做"定死，避免实现完才发现方向不对。
 > 行数说明：下文说"1 行 / 2 行"均指**内容行**，不含 Pi 在每个工具前固定加的那一个空行。
 
@@ -11,10 +11,11 @@
 | 项目 | 默认 |
 |---|---|
 | read / grep / find / ls / write | 折叠 **1 行**（标题 + 统计），无预览 |
-| bash / edit | 折叠 **2 行**（标题 + 一行预览） |
+| edit | 折叠 **3 行**（标题 + 最多两行 diff；纯增/纯删 2 行） |
+| bash / powershell | 成功 / 运行中 **1 行**（命令 + 状态 + 耗时）；失败 **2 行**（退出码 + 首行错误） |
 | 错误 | 永远 **2 行**（标题 + 首行错误），任何模式下都不隐藏 |
 | 展开 | 点击 / `Ctrl+O`，恢复原渲染器；无 renderer 时用轻量兜底 |
-| 分组 | v0.2 提供，**默认开启**：仅 read/grep/find/ls，连续 ≥2 个才成组；bash/edit 永不分组 |
+| 分组 | v0.2 提供，**默认开启**：read/grep/find/ls，连续 ≥2 个才成组；bash/edit 永不分组 |
 | 配置 | v0.3.0 已实现：`getAgentDir()/extensions/pi-compact-tools/config.json`；`/compact-tools` 配置页 + show/reload/group/preset |
 | 工具定义 | 零改动：不重注册、不加 schema 字段、不改参数 |
 | 主题 | 沿用 Pi 的 `toolPendingBg/toolSuccessBg/toolErrorBg` 与 `toolTitle/toolOutput/muted/error` |
@@ -57,7 +58,7 @@
   <preview>
 ```
 
-- `▸`：折叠态；`✗`：失败；`▾`：展开态（仅标题行）。
+- `▸`：折叠态；`✗`：失败；`▾`：展开态（仅标题行）。`bash` / `powershell` 成功时 `▸` 用 success 色，并在 stats 前加绿色 `✓`。
 - `<tool>`：工具名，`toolTitle` 加粗（`read` / `edit` / `bash` / `grep` / …）。
 - `<target>`：第一主体，`accent` 色。优先取 `path`，其次 `command`、`pattern`、`query`、`url`。
 - `· <stats>`：次要信息，`muted` 色。宽度不够时**先丢 stats**，再截断 target。
@@ -77,12 +78,12 @@
 | 状态 | 标题 | 预览 | 背景 |
 |---|---|---|---|
 | 参数未完整 | `▸ read …` | 无 | pending |
-| 运行中 | 正常标题 + 已耗时 | bash 显示 tail；其它显示 `…` | pending |
-| 成功 | 正常标题 + 统计 | 按工具 | success |
-| 失败 | 标题 + `✗` | 首行错误 | error |
+| 运行中 | 正常标题 + 已耗时；bash 显示 `running <duration>` | bash 不展开 tail；其它显示 `…` | pending |
+| 成功 | 正常标题 + 统计；bash 带绿色 `✓` | 按工具 | success |
+| 失败 | 标题 + `✗` + 退出码 | 首行错误 | error |
 | 展开 | `▾` + 正常标题 | 原生内容 | 同状态 |
 
-> 运行中不强制每秒重绘：只有 bash 有输出或超过 1s 时刷新一次；避免每行一个定时器。
+> 运行中不强制每秒重绘：只有 bash 有输出或超过 1s 时刷新一次；避免每行一个定时器。默认 `compact` 下 bash 运行中只有 1 行，想看实时输出请展开。
 
 ---
 
@@ -104,17 +105,19 @@
 - 展开：标题 + 原生内容（行号/锚点原样）。
 - 图片：`▸ read shot.png · 1 image`；展开显示图片。
 
-### 3.2 edit（2 行）
+### 3.2 edit（3 行；纯增/纯删 2 行）
 
 成功：
 
 ```
 ▸ edit src/auth.ts · +1 -1
+  - const oldToken = read();
   + const token = await refresh();
 ```
 
 - 统计优先 `details.added/removed`；没有则从 `oldText/newText` 或结果首行 `(-N +M)` 解析。
-- 预览取结果 diff 中第一条 `+` 或 `-` 行（跳过 `+++`/`---`/`@@`）。
+- 默认 `diff` 模式：取第一个变更块的首个 `-` 和首个 `+`，最多两行；只有一边时只显示一边。
+- `preview` 模式仍只取一行：优先 `+`，没有则 `-`；`compact` 只留标题。
 - 运行中：
 
   ```
@@ -132,32 +135,26 @@
 
 - 展开：标题 + 完整 diff；`+` 绿、`-` 红、`@@` muted、锚点 `│` 前部分 dim。Pi 内置 diff 用终端反色强调变更词，在部分终端会变成饱和红绿背景块；这里只把反色替换成加粗，保留红绿前景，不改 diff 内容。
 
-### 3.3 bash（2 行）
+### 3.3 bash / powershell（成功 1 行，失败 2 行）
 
 成功：
 
 ```
-▸ bash pnpm test · 1.2s
-  ✓ 42 passed (0 failed)
+▸ bash pnpm test · ✓ 1.2s
 ```
 
-- 预览取**最后一条非空输出行**（测试总结通常在末尾）；纯空输出显示 `(no output)`。
-- 运行中：
-
-  ```
-  ▸ bash pnpm build · 3.4s
-    … bundling 12/40
-  ```
-
-  取 partial 结果的最后一行；没有输出时 `… running`。
+- 成功和运行中都只占 1 行：命令 + 状态 + 耗时。
+- 不再默认显示最后一行输出；输出可能很长、也可能是 `(no output)` 或半截路径，参考价值不稳定。要看全文就点开这一行。
 - 失败：
 
   ```
-  ▸ bash pnpm test · exit 1
+  ✗ bash pnpm test · exit 1
     ✗ FAIL src/auth.test.ts: AssertionError
   ```
 
-- 展开：原生 bash 渲染（完整输出、truncation 提示、full output path）。
+  失败多给一行首行错误；退出码放在标题里，红色背景和 `✗` 同时保留。
+- 预览模式：把 `tools.bash.mode` / `tools.powershell.mode` 设为 `preview` 可恢复旧的“最后一行输出”预览；`verbose` preset 也会这样。
+- 展开：原生 bash 渲染（完整命令、完整输出、truncation 提示、full output path）。
 
 ### 3.4 grep / find / ls（1 行）
 
@@ -194,7 +191,7 @@
 
 ### 3.7 分组（默认开启）
 
-默认只合并"探索类"调用：read / grep / find / ls。bash / edit / write 永远各自成行，不会被吞进组里。
+默认合并"探索类"调用：read / grep / find / ls。bash / edit / write 永远各自成行，不会被吞进组里。
 
 默认开启的实际体验：单独一次 read 仍然是普通的 1 行；连续两次以上探索调用才会合并成一张组卡。比如连续读 3 个文件再搜 2 个模式，5 行变成 1 行；如果中间夹了一句 assistant 文本或一次 bash/edit，组会断开，不会把不相关的动作吞进去。
 
@@ -207,20 +204,24 @@
 有失败时（强制 2 行）：
 
 ```
-▸ 5 calls · 1 failed · 1.4s
+▸ 5 calls · 1 failed · 4 passed · 1.4s
   ✗ grep "foo" · E_REGEX: invalid pattern
 ```
 
-展开（每个成员给完整原生输出，不是只给一行摘要）：
+展开（每个成员默认给标题 + 最多 4 行原生输出；超长成员可按需展开全文）：
 
 ```
 ▾ 5 calls · read 3 · grep 2 · 1.4s
-  ✓ read src/a.ts · 120 lines
-    ...120 行原生 read 输出...
+  ▸ ✓ read src/a.ts · 120 lines
+    src/a.ts · lines 1-120 of 120
+    1|...
+    2|...
+    3|...
+    … 117 more lines · click to expand
   ✓ read src/b.ts · 42 lines
-    ...42 行原生 read 输出...
+    ...42 行以内，直接显示...
   ✓ read src/c.ts · 18 lines
-    ...18 行原生 read 输出...
+    ...18 行以内，直接显示...
   ✓ grep "foo" · 7 matches
     src/a.ts:12: ...
     ...
@@ -232,14 +233,14 @@
 
 - 只合并 `grouping.kinds` 里的工具（默认 read/grep/find/ls），连续 ≥2 个才成组；单个调用保持普通行。
 - 组内第一个调用是 head，只有 head 画卡片；其他成员渲染 0 行，整行消失。
-- 边界：用户消息、custom 消息、非空 assistant 文本；toolResult 与 thinking 不切组。bash/edit/write 不在 kinds 里，天然切组。
+- 边界：用户消息、`custom` / `custom_message`、cache-warming 通知、非空 assistant 文本、compaction/branch summary；toolResult 与 thinking 不切组。bash/edit/write 不在 kinds 里，天然切组。
 - head 的标题计数随成员完成递增；每次 `tool_execution_end` 只刷新一次 head。
 - 组内失败不被隐藏：标题带 `N failed`，折叠态就显示错误行。
-- 展开由宿主 `ctx.expanded` 驱动：Ctrl+O 把 head 设为展开后，head 负责把全部成员的**完整 call/result** 画出来；成员自己仍然是 0 行，避免嵌套组件导致 Ctrl+O 管不到。
-- 不做二级展开：组头展开就是全部内容可见；成员行不单独响应点击，点组头整体展开/收起。这样不会出现"展开了还看不到内容"。
-- 带图片结果的调用不进组：图片由宿主在 renderer 外追加，0 行成员仍会漏出图片，破坏分组。遇到图片结果就把该成员及后续成员切回独立行。
+- 展开由宿主 `ctx.expanded` 驱动：Ctrl+O 把 head 设为展开后，head 负责按当前宽度画全部成员；成员自己仍然是 0 行，避免嵌套组件导致 Ctrl+O 管不到。
+- 不做全员二级折叠：组头展开先保证每个成员至少标题可见；成员正文超过 4 行时默认截断，只有超长成员提供按需全文。点击成员标题或 `… N more lines` 展开该成员，再点标题收起；点组头仍是整体展开/收起。
+- 带图片结果的调用不进组：图片由宿主在 renderer 外追加，0 行成员仍会漏出图片，破坏分组。遇到图片结果时，图片成员单独一行；前面的有效前缀继续成组，后面的连续成员 ≥2 个时重新成组。
 - 组头展开时按当前宽度调用成员的 renderer，不把成员组件嵌套进 TUI 树；避免双重挂载、Ctrl+O 管不到和组件状态互相污染。
-- 实现上组头用一个 `GroupCard` 统一画折叠/展开两态；成员的 `renderCall/renderResult` 把 base 组件存进 state 并返回 `Zero`，`GroupCard.render(width)` 再按当前宽度调用它们。`renderResult` 只更新 state，不重复画组头。
+- 实现上组头用一个 `GroupCard` 统一画折叠/展开两态；成员的 `renderCall/renderResult` 把 base 组件存进 state 并返回 `Zero`，`GroupCard.render(width)` 再按当前宽度调用它们。成员超长时只渲染前 4 行；`GroupCard` 记录可点击行，点击后把该成员的 `bodyExpanded` 置为 true 并请求重绘。`renderResult` 只更新 state，不重复画组头。
 
 ---
 
@@ -249,7 +250,7 @@
 args 流式到达 ──► renderCall（pending）
                       │
                       ▼
-              executionStarted ──► running（计时 / tail）
+              executionStarted ──► running（计时 / status）
                       │
                       ▼
               result 到达 ──► settled（success | error）
@@ -304,12 +305,13 @@ args 流式到达 ──► renderCall（pending）
 {
   "version": 1,
   "language": "zh-CN",
-  "default": { "mode": "compact", "showDuration": false },
+  "default": { "mode": "preview", "showDuration": false },
   "tools": {
     "read":  { "mode": "compact" },
-    "edit":  { "mode": "preview", "showDuration": true },
+    "edit":  { "mode": "diff", "showDuration": true },
     "write": { "mode": "compact", "showDuration": true },
-    "bash":  { "mode": "preview", "previewLines": 1, "previewFrom": "end", "showDuration": true },
+    "bash":  { "mode": "compact", "showDuration": true },
+    "powershell": { "mode": "compact", "showDuration": true },
     "grep":  { "mode": "compact" },
     "find":  { "mode": "compact" },
     "ls":    { "mode": "compact" }
@@ -319,8 +321,7 @@ args 流式到达 ──► renderCall（pending）
 }
 ```
 
-`mode`：`compact` / `preview` / `generic` / `native`。
-旧配置的 `line` / `count` / `stat` 在解析时统一规范化为 `compact`，渲染行为不变。
+`mode`：`compact` / `preview` / `diff` / `native`。`diff` 是 edit 专用：标题 + 第一变更块的首个 `-` 和 `+`；其他工具拿到 `diff` 时按 `preview` 处理。旧配置的 `generic` 规范化为 `preview`，`line` / `count` / `stat` 规范化为 `compact`，渲染行为不变。
 优先级：精确工具名 > 子工具键（`mcp:search`）> 内置 kind > `default`。
 
 ### 6.2 命令
@@ -334,13 +335,13 @@ args 流式到达 ──► renderCall（pending）
 /compact-tools group on|off
 ```
 
-配置页使用 Pi 的 `ctx.ui.custom` + `SettingsList`：语言（中文 / English）、预设、分组开关、默认密度、预览上限和每个工具的密度；`↑/↓` 选择，`Enter` 切换，`Esc` 关闭。页面改动会立即写入 `config.json`；`show/group/preset` 命令仍只改运行时配置。
+配置页使用 Pi 的 `ctx.ui.custom` + `SettingsList`：语言（中文 / English）、预设、分组开关、默认密度、预览上限和每个工具的密度；`diff` 只出现在 `edit` 的模式循环里，其他工具不提供。`↑/↓` 选择，`PgUp/PgDn` 翻页，`Enter/空格` 切换，`Esc/Ctrl+C` 关闭。页面改动会立即写入 `config.json`；`show/group/preset` 命令仍只改运行时配置。配置页只保留顶部一条提示，隐藏 `SettingsList` 自带的重复 footer；默认 20 项以内不启用搜索，工具很多时才出现搜索框。工具缺省 mode 显示实际生效值，不显示内部字符串 `unset`；保存成功不占一行，失败才显示错误。
 
 预设：
 
 - `quiet`：read/grep/find/ls 1 行，bash 1 行无预览，edit 1 行。
-- `balanced`：本文默认。
-- `verbose`：所有工具 2 行 + 预览 2 行。
+- `balanced`：本文默认；edit 使用两行 diff。
+- `verbose`：已知工具 1 行预览；edit 使用两行 diff，bash 也显示最后一行输出。
 
 ---
 
@@ -362,6 +363,7 @@ args 流式到达 ──► renderCall（pending）
 | `src/render/summarize.ts` | 每类工具的标题/统计/预览 | 260 |
 | `src/render/diff.ts` | diff 解析与着色（v0.4） | 150 |
 | `src/render/no-inverse.ts` | 把宿主 diff 的终端反色改成加粗，保留红绿前景 | 30 |
+| `src/history.ts` | 从 `buildContextEntries()` 生成历史分组计划 | 120 |
 | `src/render/group.ts` | 分组注册表、head 判定、卡片 | 240 |
 
 约 1.4k～1.6k 行。
@@ -382,17 +384,27 @@ pi.registerToolRenderer(name, next)
   └─ renderResult(result, opts, theme, ctx)
        ├─ expanded → Frame(base or fallback)
        ├─ error → Line(title, error)  (2 行)
-       ├─ running → Line(title, tail)
-       └─ settled → Line(title, preview)  (1 或 2 行)
+       ├─ running → Line(title, status)
+       └─ settled → Line(title, preview)  (1 到 3 行；bash 成功 1 行、失败 2 行，edit diff 最多 3 行)
 ```
 
 ### 7.3 生命周期
 
-- `session_start`：加载配置；`getAllTools()` 建元数据缓存；从 `sessionManager.getBranch()` 重建历史分组。
-- `tool_execution_start`：登记 toolCallId → 组；标记开始时间。
+- `session_start`：加载配置；从 `sessionManager.buildContextEntries()` 生成历史分组计划并 seed；`/reload` 时把计划重新绑定到 Pi 已经画出的成员，避免重置。
+- `session_tree`：分支切换后、Pi 重新渲染聊天前，按新分支重新 seed。
+- `tool_execution_start`：登记 toolCallId → 组；标记开始时间；历史成员直接复用，不重复建组。
 - `tool_execution_end`：标记完成；`invalidate` head（microtask 合并）。
 - `message_update`：跟踪 assistant 文本，非空则封口当前组。
-- `session_shutdown`：清定时器。
+- `session_shutdown`：清分组状态与定时器。
+
+### 7.4 历史恢复
+
+Pi 恢复旧会话时走 `renderInitialMessages()`，不会重放 `tool_execution_start`，因此不能只靠 live 事件建组。实现拆成两层：
+
+1. `src/history.ts` 的纯函数扫描 `buildContextEntries()`，产出 `HistoricalPlan`：所有可见 toolCallId，以及成员数 ≥2 的完整组。边界与 live 规则对齐：用户消息、`custom` / `custom_message`、cache-warming 通知、`compaction`、`branch_summary`、非空 assistant 文本、非分组工具都断组；`toolResult` 与 thinking 不断组。
+2. `src/grouping.ts` 的 `seedHistoricalGroups()` 预建组和成员，并用 `historicalToolCalls` 标记所有历史调用。`beginTool()` 对已预建成员直接返回；对历史 standalone 调用只封口、不折叠；遇到第一个未知调用才清掉历史标记，交回 live 逻辑。
+
+图片按 Pi 的 `detachFrom()` 语义处理：图片成员单独一行；前面的有效前缀若仍有 ≥2 个则继续成组；后面的成员若仍有 ≥2 个则重新成组。组的时间戳用 session entry 的 `startedAt/endedAt`，避免恢复后组头耗时变成“旧时间到现在”。
 
 ---
 
@@ -430,6 +442,7 @@ pi.registerToolRenderer(name, next)
 
 - 探针：`probe-render.mjs`（renderer 包装）、`probe-tool.mjs`（registerTool 工具）。
 - 快照：`tests/render.test.mjs`，每个场景断言行数组。
+- 历史：`tests/history.test.mjs` 覆盖计划/边界/图片 detach/seeded live 交接/`preserveMembers`；`tests/history-render.test.mjs` 用真实 `ToolExecutionComponent` 断言 `session_start` seed 后首帧组卡。
 - 场景：pending / running / success / error / expanded / 40 列 / 120 列 / 64KB 输出 / 0 结果 / 图片 / 分组 0/1/2/5 / 历史恢复 / tiny-edit。
 - 性能：单行渲染 < 0.5ms（78 列普通结果），64KB 首帧 < 2ms。
 - 隔离：全部在 `.pi-lab`，`PI_CODING_AGENT_DIR` 指向 `.pi-lab/agent`。
@@ -438,11 +451,12 @@ pi.registerToolRenderer(name, next)
 
 ## 10. v0.1 验收清单
 
-- [x] 内置 bash 成功：2 行（标题 + 末行），展开与 base 输出一致。
+- [x] 内置 bash 成功：1 行（命令 + `✓` + 耗时），展开与 base 输出一致。
+- [x] 内置 bash 失败：2 行（退出码 + 首行错误）。
 - [x] 内置 read：1 行，含路径与行数。
-- [x] 内置 edit：2 行，含 `+N -M` 与第一条变更行。
+- [x] 内置 edit：最多 3 行，含 `+N -M`、首个 `-` 和 `+`；纯增/纯删 2 行。
 - [x] 错误：2 行，首行错误可见，任何模式都不隐藏。
-- [x] tiny-edit `edit`：2 行，`+1 -1` + `+ const token…`。
+- [x] tiny-edit `edit`：最多 3 行，`+1 -1` + 首个 `-` / `+`。
 - [x] tiny-edit `read`：1 行，`src/auth.ts · 1-40/120`。
 - [x] 无 renderer 的自定义工具：不出现原始 JSON 参数；标题 + 首行可读。
 - [x] 40 列不溢出、不换行。
@@ -451,19 +465,19 @@ pi.registerToolRenderer(name, next)
 
 分组（v0.2，默认开启）：
 
-- [x] 连续 3 个 read + 2 个 grep：折叠 1 行，展开后 5 个成员的完整输出都可见。
+- [x] 连续 3 个 read + 2 个 grep：折叠 1 行，展开后 5 个成员的标题都可见；超长成员可点击展开全文。
 - [x] 分组展开不是"只多 5 行摘要"：每个成员的原生 read/grep 输出都能看到。
 - [x] 单个 read 不成组，仍是普通 1 行。
 - [x] read → bash → read：不跨 bash 成组，显示 2 个独立 read 行。
 - [x] 组内 1 个失败：折叠 2 行，首行 `1 failed`，第二行错误可见。
-- [ ] Ctrl+O 后组头展开，全部成员可见；再按一次全部收起。**无头探针覆盖 setExpanded；真实 TUI 尚未人工验收。**
-- [ ] 恢复历史会话后分组重建，展开状态回到折叠。**当前 session_start 会重置分组，历史重建尚未实现。**
+- [ ] Ctrl+O 后组头展开，全部成员标题可见；超长成员默认截断，点击成员标题/省略行展开该成员全文，再点收起。**无头探针覆盖截断和点击；真实 TUI 尚未人工验收。**
+- [x] 恢复历史会话后分组重建，展开状态回到折叠。**模块级 + 真实组件首帧测试通过；真实 TUI 的 resume / `/tree` / `/reload` 尚未人工验收。**
 
 ---
 
 ## 11. 已确认的 4 件事
 
-1. **默认密度**：按工具区分——read/grep/find/ls/write 1 行，bash/edit 2 行。已确认。
+1. **默认密度**：按工具区分——read/grep/find/ls/write 1 行，edit 最多 3 行（两行 diff），bash/powershell 成功 1 行、失败 2 行。已确认。
 2. **分组默认**：默认开启，仅对 read/grep/find/ls，连续 ≥2 个才成组。已确认；`group off` 已在 v0.3.0 实现。
 3. **视觉**：保留 Pi 的状态背景色块（pending/success/error）。已确认。
 4. **包名**：`@moonqianqiu/pi-compact-tools`，仓库名保持 `pi-compact-tools`。已确认。

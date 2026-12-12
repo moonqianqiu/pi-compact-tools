@@ -1,7 +1,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { registerCommands, type CommandHost } from "./commands.js";
 import { loadConfig } from "./config.js";
-import { registerGroupingEvents, type GroupingHost } from "./grouping.js";
+import { registerGroupingEvents, seedHistoricalGroups, type GroupingHost } from "./grouping.js";
 import { compactToolsResolver } from "./render/compact.js";
 
 /**
@@ -13,8 +13,19 @@ export default function registerCompactTools(pi: ExtensionAPI): void {
 	registerGroupingEvents(pi as unknown as GroupingHost);
 	registerCommands(pi as unknown as CommandHost);
 
-	pi.on("session_start", (_event, ctx) => {
+	pi.on("session_start", (event, ctx) => {
 		const result = loadConfig();
 		if (result.warning) ctx.ui.notify(`pi-compact-tools 配置：${result.warning}`, "warning");
+
+		// Pi rebuilds the chat before session_start on /reload. The renderers have
+		// already created live members by then, so rebind those members to the
+		// historical plan instead of clearing them.
+		seedHistoricalGroups(ctx.sessionManager.buildContextEntries(), {
+			preserveMembers: event.reason === "reload",
+		});
+	});
+
+	pi.on("session_tree", (_event, ctx) => {
+		seedHistoricalGroups(ctx.sessionManager.buildContextEntries());
 	});
 }

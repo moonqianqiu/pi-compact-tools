@@ -7,7 +7,7 @@ import { Frame } from "./frame.js";
 import { GroupCard } from "./group.js";
 import { CompactLines } from "./line.js";
 import { NoInverse } from "./no-inverse.js";
-import { buildSummary, renderPreviewLine, renderTitleLine } from "./summarize.js";
+import { buildSummary, renderPreviewLines, renderTitleLine } from "./summarize.js";
 import { Zero } from "./zero.js";
 const ZERO = new Zero();
 const COMPACT_MARK = Symbol.for("pi-compact-tools.renderer");
@@ -90,7 +90,7 @@ function createCompactRenderers(toolName, base) {
             if (group) {
                 if (!isGroupHead(member))
                     return ZERO;
-                return new GroupCard(group, theme, context.expanded, context.outputPad);
+                return new GroupCard(group, theme, context.expanded, context.outputPad, () => context.invalidate());
             }
             if (context.expanded) {
                 const baseCall = callBase(base, args, theme, context, state, true, selfShell ? context.outputPad : 0);
@@ -119,10 +119,10 @@ function createCompactRenderers(toolName, base) {
                 const summary = buildSummary({ toolName, args, state, context, policy: policy(), width });
                 const lines = [renderTitleLine(theme, summary, width, false, state.isError)];
                 const dynamicPolicy = policy();
-                if (dynamicPolicy.density === "preview" || dynamicPolicy.density === "generic" || state.isError) {
-                    const preview = renderPreviewLine(theme, summary, width);
-                    if (preview)
+                if (dynamicPolicy.density === "preview" || dynamicPolicy.density === "diff" || state.isError) {
+                    for (const preview of renderPreviewLines(theme, summary, width)) {
                         lines.push(`  ${preview}`);
+                    }
                 }
                 return lines;
             }, paint, context.outputPad);

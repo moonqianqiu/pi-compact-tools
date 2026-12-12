@@ -1,6 +1,6 @@
 import { registerCommands } from "./commands.js";
 import { loadConfig } from "./config.js";
-import { registerGroupingEvents } from "./grouping.js";
+import { registerGroupingEvents, seedHistoricalGroups } from "./grouping.js";
 import { compactToolsResolver } from "./render/compact.js";
 /**
  * Render-only extension: every tool keeps its real execution, schema, arguments and result.
@@ -10,10 +10,19 @@ export default function registerCompactTools(pi) {
     pi.registerToolRenderer(compactToolsResolver);
     registerGroupingEvents(pi);
     registerCommands(pi);
-    pi.on("session_start", (_event, ctx) => {
+    pi.on("session_start", (event, ctx) => {
         const result = loadConfig();
         if (result.warning)
             ctx.ui.notify(`pi-compact-tools 配置：${result.warning}`, "warning");
+        // Pi rebuilds the chat before session_start on /reload. The renderers have
+        // already created live members by then, so rebind those members to the
+        // historical plan instead of clearing them.
+        seedHistoricalGroups(ctx.sessionManager.buildContextEntries(), {
+            preserveMembers: event.reason === "reload",
+        });
+    });
+    pi.on("session_tree", (_event, ctx) => {
+        seedHistoricalGroups(ctx.sessionManager.buildContextEntries());
     });
 }
 //# sourceMappingURL=index.js.map

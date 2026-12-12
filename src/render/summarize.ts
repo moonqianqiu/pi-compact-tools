@@ -23,7 +23,9 @@ export interface Summary {
 	target: string;
 	stats?: string;
 	preview?: string;
+	previewLines?: string[];
 	previewKind?: PreviewKind;
+	status?: "success" | "error" | "pending";
 }
 
 interface SummarizeInput {
@@ -93,6 +95,37 @@ function firstDiffLine(lines: readonly string[]): string | undefined {
 		if (/^-\s|^-\S/.test(text) && !text.startsWith("---")) return text;
 	}
 	return undefined;
+}
+
+/**
+ * Pick the first changed block: one removed line and one added line. Staying
+ * inside the first block avoids pairing a `-` from one hunk with a `+` from
+ * another, which would misrepresent the edit.
+ */
+function diffPreviewLines(lines: readonly string[], max = 2): string[] {
+	const block: string[] = [];
+	for (const raw of lines) {
+		const text = raw.trimStart();
+		if (!text || text.startsWith("+++") || text.startsWith("---")) continue;
+		if (text.startsWith("@@")) {
+			if (block.length > 0) break;
+			continue;
+		}
+		if (text.startsWith("+") || text.startsWith("-")) {
+			block.push(text);
+			const hasRemoved = block.some((line) => line.startsWith("-"));
+			const hasAdded = block.some((line) => line.startsWith("+"));
+			if (hasRemoved && hasAdded) break;
+			continue;
+		}
+		if (block.length > 0) break;
+	}
+	if (block.length === 0) return [];
+	const removed = block.find((line) => line.startsWith("-"));
+	const added = block.find((line) => line.startsWith("+"));
+	return [removed, added]
+		.filter((line): line is string => Boolean(line))
+		.slice(0, Math.max(1, max));
 }
 
 function renderedLines(component: Component | undefined, width: number): string[] {
@@ -211,6 +244,24 @@ function editPreview(args: unknown, state: RowState, lines: readonly string[], w
 	return undefined;
 }
 
+function editDiffPreview(
+	args: unknown,
+	state: RowState,
+	lines: readonly string[],
+	width: number,
+): string[] | undefined {
+	const candidates: string[][] = [];
+	candidates.push(diffPreviewLines(lines));
+	const details = (state.result?.details ?? {}) as Record<string, unknown>;
+	if (typeof details.diff === "string") candidates.push(diffPreviewLines(details.diff.split(/\r?\n/)));
+	candidates.push(diffPreviewLines(renderedLines(state.callBase, width)));
+	for (const candidate of candidates) {
+		if (candidate.length > 0) return candidate;
+	}
+	const fallback = editPreview(args, state, lines, width);
+	return fallback ? [fallback] : undefined;
+}
+
 function writeStats(args: unknown): string | undefined {
 	const content = recordOf(args).content;
 	if (typeof content !== "string") return undefined;
@@ -279,16 +330,22 @@ export function buildSummary(input: SummarizeInput): Summary {
 	const lines = result ? textLines(result, limit) : [];
 	const running = !state.hasResult || context.isPartial;
 	const target = targetOf(toolName, args, context.cwd);
-	const wantsPreview = policy.density === "preview" || policy.density === "generic";
+	const wantsPreview = policy.density === "preview" || policy.density === "diff";
 
 	let stats: string | undefined;
 	let preview: string | undefined;
+	let previewLines: string[] | undefined;
 	let previewKind: PreviewKind = "normal";
+	let status: Summary["status"];
 
 	if (state.isError && result) {
 		preview = lines[0] ?? text.split(/\r?\n/).find(Boolean) ?? "failed";
 		previewKind = "error";
-		return { toolName, target, preview, previewKind };
+		if (toolName === "bash" || toolName === "powershell") {
+			const code = parseExitCode(text);
+			stats = code === undefined ? "failed" : `exit ${code}`;
+		}
+		return { toolName, target, stats, preview, previewKind, status: "error" };
 	}
 
 	switch (toolName) {
@@ -304,24 +361,30 @@ export function buildSummary(input: SummarizeInput): Summary {
 		case "edit": {
 			stats = editStats(args, state, lines);
 			if (running) stats = "editing…";
-			if (wantsPreview) preview = editPreview(args, state, lines, width);
+			if (wantsPreview) {
+				if (policy.density === "diff") {
+					previewLines = editDiffPreview(args, state, lines, width);
+					preview = previewLines?.[0];
+				} else {
+					preview = editPreview(args, state, lines, width);
+				}
+			}
 			previewKind = "diff";
 			break;
 		}
 		case "bash":
 		case "powershell": {
-			if (state.isError) {
-				const code = parseExitCode(text);
-				stats = code === undefined ? "failed" : `exit ${code}`;
-			} else if (running) {
-				const elapsed = state.startedAt ? Date.now() - state.startedAt : undefined;
-				stats = formatDuration(context.durationMs ?? elapsed) ?? "running…";
+			const elapsed = state.startedAt ? Date.now() - state.startedAt : undefined;
+			const duration = formatDuration(context.durationMs ?? elapsed);
+			if (running) {
+				stats = duration ? `running ${duration}` : "running…";
+				previewKind = "muted";
 			} else {
-				const elapsed = state.startedAt ? Date.now() - state.startedAt : undefined;
-				stats = formatDuration(context.durationMs ?? elapsed);
+				stats = duration;
+				status = "success";
+				previewKind = "normal";
 			}
 			preview = bashPreview(text, lines, running);
-			previewKind = running ? "muted" : "success";
 			break;
 		}
 		case "grep":
@@ -363,20 +426,23 @@ export function buildSummary(input: SummarizeInput): Summary {
 		preview = toolName === "edit" ? undefined : "(no output)";
 	}
 
-	return { toolName, target, stats, preview, previewKind };
+	return { toolName, target, stats, preview, previewLines, previewKind, status };
 }
 
-function marker(theme: Theme, expanded: boolean, error: boolean): string {
-	if (error) return theme.fg("error", "✗");
+function marker(theme: Theme, expanded: boolean, error: boolean, status: Summary["status"]): string {
+	if (error || status === "error") return theme.fg("error", "✗");
 	if (expanded) return theme.fg("accent", "▾");
+	if (status === "success") return theme.fg("success", "▸");
 	return theme.fg("dim", "▸");
 }
 
 export function renderTitleLine(theme: Theme, summary: Summary, width: number, expanded: boolean, error: boolean): string {
 	const head =
-		`${marker(theme, expanded, error)} ${theme.fg("toolTitle", theme.bold(summary.toolName))}` +
+		`${marker(theme, expanded, error, summary.status)} ${theme.fg("toolTitle", theme.bold(summary.toolName))}` +
 		(summary.target ? ` ${theme.fg("accent", summary.target)}` : "");
-	const statsText = summary.stats && width >= 50 ? ` ${theme.fg("muted", `· ${summary.stats}`)}` : "";
+	const statusMark = summary.status === "success" ? theme.fg("success", "✓") : "";
+	const statsBody = [statusMark, summary.stats ? theme.fg("muted", summary.stats) : ""].filter(Boolean).join(" ");
+	const statsText = statsBody && width >= 50 ? ` ${theme.fg("muted", "· ")}${statsBody}` : "";
 	if (!statsText) return truncateToWidth(head, width, "…", false);
 	const headWidth = Math.max(1, width - visibleWidth(statsText));
 	return truncateToWidth(`${truncateToWidth(head, headWidth, "…", false)}${statsText}`, width, "…", false);
@@ -395,9 +461,7 @@ export function renderMemberTitle(theme: Theme, summary: Summary, width: number,
 	return truncateToWidth(`${truncateToWidth(head, headWidth, "…", false)}${statsText}`, width, "…", false);
 }
 
-export function renderPreviewLine(theme: Theme, summary: Summary, width: number): string | undefined {
-	if (!summary.preview) return undefined;
-	const text = summary.preview;
+function renderPreviewText(theme: Theme, summary: Summary, text: string, width: number): string {
 	if (summary.previewKind === "error") {
 		return truncateToWidth(`${theme.fg("error", `✗ ${text}`)}`, width, "…", false);
 	}
@@ -413,4 +477,15 @@ export function renderPreviewLine(theme: Theme, summary: Summary, width: number)
 		return truncateToWidth(theme.fg("muted", text), width, "…", false);
 	}
 	return truncateToWidth(theme.fg("toolOutput", text), width, "…", false);
+}
+
+export function renderPreviewLines(theme: Theme, summary: Summary, width: number): string[] {
+	const texts = summary.previewLines ?? (summary.preview ? [summary.preview] : []);
+	return texts
+		.filter((text) => text.length > 0)
+		.map((text) => renderPreviewText(theme, summary, text, width));
+}
+
+export function renderPreviewLine(theme: Theme, summary: Summary, width: number): string | undefined {
+	return renderPreviewLines(theme, summary, width)[0];
 }

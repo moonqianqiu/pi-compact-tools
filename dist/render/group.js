@@ -2,6 +2,7 @@ import { stripTerminalSequences, truncateToWidth } from "@earendil-works/pi-tui"
 import { groupKindOrder, resolvePolicy } from "../policy.js";
 import { buildSummary, renderMemberTitle, } from "./summarize.js";
 import { textOf } from "../util.js";
+const MAX_VISIBLE_BODY_LINES = 4;
 function groupMembers(group) {
     return group.members.filter((member) => !member.detached);
 }
@@ -90,20 +91,24 @@ function groupTitle(theme, group, members, width, expanded) {
     const mark = expanded ? theme.fg("accent", "▾") : theme.fg("dim", "▸");
     const count = members.length;
     const failures = members.filter((member) => member.state.isError).length;
+    const passed = members.filter((member) => member.state.hasResult && !member.state.isError).length;
     const parts = [];
     if (width >= 60) {
         const counts = groupCounts(members);
         if (counts)
-            parts.push(counts);
+            parts.push(theme.fg("accent", theme.bold(counts)));
     }
-    if (failures > 0)
-        parts.push(`${failures} failed`);
+    if (failures > 0) {
+        parts.push(theme.fg("error", `${failures} failed`));
+        if (passed > 0)
+            parts.push(theme.fg("success", `${passed} passed`));
+    }
     const duration = groupDuration(group, members);
     if (duration && width >= 50)
-        parts.push(duration);
+        parts.push(theme.fg("muted", duration));
     let head = `${mark} ${theme.fg("toolTitle", theme.bold(`${count} calls`))}`;
     if (parts.length > 0)
-        head += ` ${theme.fg("muted", `· ${parts.join(" · ")}`)}`;
+        head += ` ${theme.fg("muted", "·")} ${parts.join(theme.fg("muted", " · "))}`;
     return truncateToWidth(head, width, "…", false);
 }
 function groupErrorLine(theme, members, width) {
@@ -122,48 +127,91 @@ function groupBackground(members) {
         return "toolPendingBg";
     return "toolSuccessBg";
 }
+function memberBackground(member) {
+    if (member.state.isError)
+        return "toolErrorBg";
+    if (!member.state.hasResult)
+        return "toolPendingBg";
+    return "toolSuccessBg";
+}
 export class GroupCard {
     group;
     theme;
     expanded;
     pad;
-    constructor(group, theme, expanded, pad = 0) {
+    onInvalidate;
+    rowTargets = new Map();
+    constructor(group, theme, expanded, pad = 0, onInvalidate) {
         this.group = group;
         this.theme = theme;
         this.expanded = expanded;
         this.pad = pad;
+        this.onInvalidate = onInvalidate;
     }
     render(width) {
         const members = groupMembers(this.group);
+        this.rowTargets.clear();
         if (members.length < 2)
             return [];
         const innerWidth = Math.max(1, width - this.pad * 2);
         const prefix = " ".repeat(Math.max(0, this.pad));
-        const painted = (line) => {
+        const groupBg = groupBackground(members);
+        const painted = (line, background) => {
             const content = line === "" ? " ".repeat(innerWidth) : truncateToWidth(line, innerWidth, "…", false);
-            return this.theme.bg(groupBackground(members), `${prefix}${content}`);
+            return this.theme.bg(background, `${prefix}${content}`);
         };
+        const transparent = () => `${prefix}${" ".repeat(innerWidth)}`;
         if (!this.expanded) {
-            const lines = [painted(groupTitle(this.theme, this.group, members, innerWidth, false))];
+            for (const member of members)
+                member.bodyExpanded = false;
+            const lines = [painted(groupTitle(this.theme, this.group, members, innerWidth, false), groupBg)];
             const error = groupErrorLine(this.theme, members, innerWidth);
             if (error)
-                lines.push(painted(`  ${error}`));
+                lines.push(painted(`  ${error}`, groupBg));
             return lines;
         }
-        const lines = [painted(groupTitle(this.theme, this.group, members, innerWidth, true))];
+        const lines = [painted(groupTitle(this.theme, this.group, members, innerWidth, true), groupBg)];
         for (const member of members) {
-            const summary = memberSummary(member, Math.max(1, innerWidth - 2));
-            lines.push(painted(`  ${renderMemberTitle(this.theme, summary, Math.max(1, innerWidth - 2), memberStatus(member))}`));
+            const background = memberBackground(member);
             const body = renderBaseLines(member, this.theme, Math.max(1, innerWidth - 4));
-            for (const line of body) {
-                lines.push(painted(`    ${line}`));
+            const truncated = body.length > MAX_VISIBLE_BODY_LINES;
+            const bodyExpanded = truncated && Boolean(member.bodyExpanded);
+            const marker = truncated ? `${this.theme.fg(bodyExpanded ? "accent" : "dim", bodyExpanded ? "▾" : "▸")} ` : "";
+            const titleWidth = Math.max(1, innerWidth - 2 - (truncated ? 2 : 0));
+            const summary = memberSummary(member, titleWidth);
+            const titleIndex = lines.length;
+            lines.push(painted(`  ${marker}${renderMemberTitle(this.theme, summary, titleWidth, memberStatus(member))}`, background));
+            if (truncated)
+                this.rowTargets.set(titleIndex, member);
+            const visibleBody = truncated && !bodyExpanded ? body.slice(0, MAX_VISIBLE_BODY_LINES) : body;
+            for (const line of visibleBody) {
+                lines.push(painted(`    ${line}`, background));
+            }
+            if (truncated && !bodyExpanded) {
+                const overflowIndex = lines.length;
+                const hidden = body.length - MAX_VISIBLE_BODY_LINES;
+                lines.push(painted(`    ${this.theme.fg("muted", `… ${hidden} more lines · click to expand`)}`, background));
+                this.rowTargets.set(overflowIndex, member);
             }
         }
         // Match the native expanded shell's bottom padding without adding a top blank:
         // Pi already inserts one transparent spacer above every self-rendered row.
-        lines.push(painted(""));
+        // Keep this spacer transparent; painting it with the group error color reads as an empty failed row.
+        lines.push(transparent());
         return lines;
     }
-    invalidate() { }
+    handleMouse(event) {
+        if (event.type !== "click" || event.button !== "left")
+            return undefined;
+        const member = this.rowTargets.get(event.y);
+        if (!member)
+            return undefined;
+        member.bodyExpanded = !member.bodyExpanded;
+        this.onInvalidate?.();
+        return { handled: true };
+    }
+    invalidate() {
+        this.rowTargets.clear();
+    }
 }
 //# sourceMappingURL=group.js.map

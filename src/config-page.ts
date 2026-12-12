@@ -9,6 +9,7 @@ import {
 	Spacer,
 	SettingsList,
 	Text,
+	stripTerminalSequences,
 	type SettingItem,
 	type TUI,
 } from "@earendil-works/pi-tui";
@@ -17,7 +18,6 @@ import {
 	cloneConfig,
 	DISPLAY_MODES,
 	getConfig,
-	getConfigPath,
 	isPresetName,
 	isUiLanguage,
 	normalizeDisplayMode,
@@ -29,6 +29,7 @@ import {
 	type UiLanguage,
 } from "./config.js";
 import { resetGrouping } from "./grouping.js";
+import { resolvePolicy } from "./policy.js";
 
 export interface ConfigPageContext {
 	ui: Pick<ExtensionUIContext, "custom" | "notify">;
@@ -46,6 +47,7 @@ const LANGUAGE_VALUES = ["中文", "English"];
 interface PageText {
 	title: string;
 	hint: string;
+	searchHint: string;
 	languageLabel: string;
 	languageDescription: string;
 	presetLabel: string;
@@ -58,7 +60,6 @@ interface PageText {
 	previewDescription: string;
 	toolLabel: (name: string) => string;
 	toolDescription: (name: string) => string;
-	saved: (path: string) => string;
 	notSaved: (message: string) => string;
 	notify: (message: string) => string;
 }
@@ -66,39 +67,45 @@ interface PageText {
 const PAGE_TEXT: Record<UiLanguage, PageText> = {
 	"zh-CN": {
 		title: "pi-compact-tools · 配置",
-		hint: "↑/↓ 选择 · Enter 切换 · Esc 关闭 · 修改即时保存",
+		hint: "↑/↓ 选择 · PgUp/PgDn 翻页 · Enter/空格 切换 · Esc/Ctrl+C 关闭 · 修改即时保存",
+		searchHint: "输入即搜索",
 		languageLabel: "语言 / Language",
-		languageDescription: "配置页的显示语言；切换后立即生效并保存",
+		languageDescription: "配置页语言；切换后立即保存",
 		presetLabel: "预设",
-		presetDescription: "quiet 全部 1 行；balanced 默认密度；verbose 已知工具带 1 行预览",
+		presetDescription: "精简 / 平衡 / 详细；只改密度，不改分组",
 		groupingLabel: "连续读取/搜索合并",
-		groupingDescription: "连续 2 个以上 read/grep/find/ls 合成一张卡；edit/bash/write 会切断",
-		defaultLabel: "默认密度",
-		defaultDescription: "compact 1 行 · preview 2 行 · generic 首行结果 · native 原生渲染",
+		groupingDescription: "连续 2 个以上 read/grep/find/ls 合成一张卡",
+		defaultLabel: "兜底密度",
+		defaultDescription: "只用于没有内置策略、也没有单独配置的工具",
 		previewLabel: "预览上限",
-		previewDescription: "预览文本最多保留的字符数；可选 16K/64K/256K/1M，精确值改 JSON",
+		previewDescription: "预览最多保留的字符数；16K / 64K / 256K / 1M",
 		toolLabel: (name) => `工具 · ${name}`,
-		toolDescription: (name) => `${name} 的折叠方式；unset 表示使用内置默认`,
-		saved: (path) => `已保存 · ${path}`,
+		toolDescription: (name) =>
+			name === "edit"
+				? "折叠方式；compact=1 行 · preview=2 行 · diff=最多 3 行 · native=原生"
+				: "折叠方式；compact=1 行 · preview=2 行 · native=原生",
 		notSaved: (message) => `未保存：${message}`,
 		notify: (message) => `pi-compact-tools 配置未保存：${message}`,
 	},
 	en: {
 		title: "pi-compact-tools · Settings",
-		hint: "↑/↓ select · Enter change · Esc close · changes save immediately",
+		hint: "↑/↓ select · PgUp/PgDn page · Enter/Space change · Esc/Ctrl+C close · saves immediately",
+		searchHint: "type to search",
 		languageLabel: "Language / 语言",
-		languageDescription: "Language used by this settings page; applied and saved immediately",
+		languageDescription: "Language used by this settings page; saved immediately",
 		presetLabel: "Preset",
-		presetDescription: "quiet: every tool 1 row; balanced: per-tool defaults; verbose: known tools get 1 preview row",
+		presetDescription: "quiet / balanced / verbose; density only, grouping stays",
 		groupingLabel: "Merge consecutive reads",
-		groupingDescription: "Merge 2+ consecutive read/grep/find/ls calls into one card; edit/bash/write break the run",
-		defaultLabel: "Default density",
-		defaultDescription: "compact=1 row · preview=2 rows · generic=first result line · native=native renderer",
+		groupingDescription: "Merge 2+ consecutive read/grep/find/ls calls into one card",
+		defaultLabel: "Fallback density",
+		defaultDescription: "Used only for tools without a built-in policy or override",
 		previewLabel: "Preview limit",
-		previewDescription: "Maximum characters kept for a preview; choose 16K/64K/256K/1M, edit JSON for an exact value",
+		previewDescription: "Maximum characters kept for a preview; 16K / 64K / 256K / 1M",
 		toolLabel: (name) => `Tool · ${name}`,
-		toolDescription: (name) => `Collapse style for ${name}; unset uses the built-in default`,
-		saved: (path) => `Saved · ${path}`,
+		toolDescription: (name) =>
+			name === "edit"
+				? "Collapse style; compact=1 row · preview=2 rows · diff=up to 3 rows · native=native"
+				: "Collapse style; compact=1 row · preview=2 rows · native=native",
 		notSaved: (message) => `Not saved: ${message}`,
 		notify: (message) => `pi-compact-tools settings not saved: ${message}`,
 	},
@@ -108,9 +115,19 @@ function modes(): string[] {
 	return [...DISPLAY_MODES];
 }
 
+function defaultModes(): string[] {
+	return modes().filter((mode) => mode !== "diff");
+}
+
+function toolModes(name: string): string[] {
+	return name === "edit" ? modes() : defaultModes();
+}
+
 function modeOf(config: CompactConfig, name: string): string {
 	const mode = config.tools[name]?.mode;
-	return mode ? (normalizeDisplayMode(mode) ?? "unset") : "unset";
+	const normalized = mode ? normalizeDisplayMode(mode) : undefined;
+	if (!normalized) return resolvePolicy(name).density;
+	return normalized === "diff" && name !== "edit" ? "preview" : normalized;
 }
 
 function presetOf(config: CompactConfig): PresetName | "custom" {
@@ -132,7 +149,8 @@ function currentValue(config: CompactConfig, id: string): string {
 	if (id === "grouping") return config.grouping.enabled ? "on" : "off";
 	if (id === "default") {
 		const mode = config.default.mode;
-		return mode ? (normalizeDisplayMode(mode) ?? "unset") : "unset";
+		const normalized = mode ? normalizeDisplayMode(mode) : undefined;
+		return normalized && normalized !== "diff" ? normalized : "preview";
 	}
 	if (id === "previewMaxChars") return String(config.previewMaxChars);
 	if (id.startsWith(TOOL_PREFIX)) return modeOf(config, id.slice(TOOL_PREFIX.length));
@@ -168,7 +186,7 @@ function buildItems(config: CompactConfig): SettingItem[] {
 			label: text.defaultLabel,
 			currentValue: currentValue(config, "default"),
 			description: text.defaultDescription,
-			values: modes(),
+			values: defaultModes(),
 		},
 		{
 			id: "previewMaxChars",
@@ -185,7 +203,7 @@ function buildItems(config: CompactConfig): SettingItem[] {
 			label: text.toolLabel(name),
 			currentValue: modeOf(config, name),
 			description: text.toolDescription(name),
-			values: modes(),
+			values: toolModes(name),
 		});
 	}
 
@@ -243,6 +261,20 @@ export function applyConfigChange(base: CompactConfig, id: string, value: string
 	throw new Error(`未知配置项：${id}`);
 }
 
+class ConfigSettingsList extends SettingsList {
+	render(width: number): readonly string[] {
+		const lines = [...super.render(width)];
+		const last = lines.at(-1);
+		// SettingsList always appends its own key-hint line. The page already
+		// renders a single localized hint above the list, so drop the duplicate.
+		if (last && /to change.*to cancel/.test(stripTerminalSequences(last))) {
+			lines.pop();
+			if (lines.at(-1) === "") lines.pop();
+		}
+		return lines;
+	}
+}
+
 class ConfigPage extends Container {
 	readonly capturesViewportInput = true;
 	private list!: SettingsList;
@@ -266,26 +298,28 @@ class ConfigPage extends Container {
 		return PAGE_TEXT[this.config.language];
 	}
 
-	private build(selectedId: string, statusLine?: string): void {
+	private build(selectedId: string): void {
 		const text = this.text();
 		this.clear();
 		this.items = buildItems(this.config);
-		this.list = new SettingsList(
+		const enableSearch = this.items.length > 20;
+		this.list = new ConfigSettingsList(
 			this.items,
 			10,
 			getSettingsListTheme(),
 			(id, value) => this.onChange(id, value),
 			() => this.done(undefined),
-			{ enableSearch: true },
+			{ enableSearch },
 		);
 
 		this.addChild(new DynamicBorder((line) => this.theme.fg("borderMuted", line)));
 		this.addChild(new Text(this.theme.fg("accent", this.theme.bold(text.title)), 1, 0));
-		this.addChild(new Text(this.theme.fg("muted", text.hint), 1, 0));
+		const hint = enableSearch ? `${text.hint} · ${text.searchHint}` : text.hint;
+		this.addChild(new Text(this.theme.fg("muted", hint), 1, 0));
 		this.addChild(new Spacer(1));
 		this.addChild(this.list);
 		this.addChild(new Spacer(1));
-		this.status.setText(statusLine ?? this.theme.fg("dim", `config: ${getConfigPath()}`));
+		this.status.setText("");
 		this.addChild(this.status);
 		this.addChild(new DynamicBorder((line) => this.theme.fg("borderMuted", line)));
 
@@ -301,15 +335,15 @@ class ConfigPage extends Container {
 		try {
 			const next = applyConfigChange(this.config, id, value);
 			// Persist first: a failed write must not leave runtime and disk out of sync.
-			const path = saveConfig(next.config);
+			saveConfig(next.config);
 			this.config = next.config;
 			setConfig(next.config);
 			if (next.resetGrouping) resetGrouping();
 			if (id === "language") {
-				this.build("language", this.text().saved(path));
+				this.build("language");
 			} else {
 				this.refreshItems();
-				this.status.setText(this.text().saved(path));
+				this.status.setText("");
 			}
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);

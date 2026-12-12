@@ -1,8 +1,10 @@
+import { messageBreaksGroup, planHistoricalGroups } from "./history.js";
 import { isGroupKind } from "./policy.js";
 const members = new Map();
 const scheduledGroups = new Set();
 let currentGroup;
 let nextGroupId = 1;
+let historicalToolCalls;
 function makeMember(id, toolName, args) {
     return {
         id,
@@ -12,6 +14,51 @@ function makeMember(id, toolName, args) {
         detached: false,
         hasImage: false,
     };
+}
+/**
+ * Seed the registry from the compacted history Pi is about to render. Only
+ * complete runs are materialized; all other historical calls stay standalone
+ * through historicalToolCalls, so beginTool() cannot fold them into a new run.
+ */
+export function seedHistoricalGroups(entries, options = {}) {
+    const plan = planHistoricalGroups(entries);
+    let existing;
+    if (options.preserveMembers) {
+        existing = new Map(members);
+        historicalToolCalls = undefined;
+        currentGroup = undefined;
+        scheduledGroups.clear();
+        for (const member of members.values()) {
+            member.group = undefined;
+            member.detached = false;
+        }
+    }
+    else {
+        resetGrouping();
+    }
+    for (const seed of plan.groups) {
+        const group = {
+            id: nextGroupId++,
+            members: [],
+            startedAt: seed.startedAt,
+            endedAt: seed.endedAt,
+            closed: true,
+        };
+        for (const seedMember of seed.members) {
+            const member = existing?.get(seedMember.id) ?? makeMember(seedMember.id, seedMember.toolName, seedMember.args);
+            member.toolName = seedMember.toolName;
+            member.group = group;
+            member.detached = false;
+            member.args = seedMember.args;
+            group.members.push(member);
+            members.set(member.id, member);
+        }
+    }
+    historicalToolCalls = plan.toolCallIds.size > 0 ? plan.toolCallIds : undefined;
+    if (existing) {
+        for (const member of existing.values())
+            member.invalidate?.();
+    }
 }
 function scheduleInvalidate(member) {
     if (!member?.invalidate)
@@ -44,6 +91,15 @@ export function beginTool(toolCallId, toolName, args) {
         if (args !== undefined)
             existing.args = args;
         return existing;
+    }
+    if (historicalToolCalls) {
+        if (historicalToolCalls.has(toolCallId)) {
+            closeGroup();
+            return undefined;
+        }
+        // The first unknown call means Pi has moved from the restored transcript
+        // to live execution. Do not let old history influence the new run.
+        historicalToolCalls = undefined;
     }
     if (!isGroupKind(toolName)) {
         closeGroup();
@@ -104,8 +160,9 @@ export function noteResult(member, hasImage) {
     const group = member.group;
     if (!group)
         return;
-    if (group.members.every((candidate) => candidate.state.hasResult))
+    if (group.endedAt === undefined && group.members.every((candidate) => candidate.state.hasResult)) {
         group.endedAt = Date.now();
+    }
     requestGroupRender(group);
 }
 export function closeGroup() {
@@ -116,7 +173,8 @@ export function closeGroup() {
 }
 /**
  * Images are appended by the host outside renderers, so a zero-row member could
- * still leak an image. Detach that member and every later member back to standalone rows.
+ * still leak an image. Detach the image member itself, keep a valid prefix, and
+ * let later members form a fresh group when there are at least two of them.
  */
 export function detachFrom(member) {
     const group = member.group;
@@ -125,13 +183,14 @@ export function detachFrom(member) {
     const index = group.members.indexOf(member);
     if (index < 0)
         return;
-    const detached = group.members.splice(index);
-    for (const candidate of detached) {
-        candidate.group = undefined;
-        candidate.detached = true;
-        scheduleInvalidate(candidate);
+    const wasCurrent = currentGroup === group;
+    const tail = group.members.splice(index);
+    const image = tail.shift();
+    if (image) {
+        image.group = undefined;
+        image.detached = true;
+        scheduleInvalidate(image);
     }
-    group.closed = true;
     if (group.members.length < 2) {
         for (const candidate of group.members) {
             candidate.group = undefined;
@@ -139,11 +198,35 @@ export function detachFrom(member) {
             scheduleInvalidate(candidate);
         }
     }
+    group.closed = true;
+    let next;
+    if (tail.length >= 2) {
+        next = {
+            id: nextGroupId++,
+            members: tail,
+            startedAt: group.startedAt,
+            closed: !wasCurrent,
+        };
+        for (const candidate of tail) {
+            candidate.group = next;
+            candidate.detached = false;
+            scheduleInvalidate(candidate);
+        }
+    }
+    else {
+        for (const candidate of tail) {
+            candidate.group = undefined;
+            candidate.detached = true;
+            scheduleInvalidate(candidate);
+        }
+    }
     requestGroupRender(group);
-    if (currentGroup === group)
-        currentGroup = undefined;
+    requestGroupRender(next);
+    if (wasCurrent)
+        currentGroup = next;
 }
 export function resetGrouping() {
+    historicalToolCalls = undefined;
     for (const member of members.values()) {
         member.group = undefined;
         member.detached = true;
@@ -153,27 +236,6 @@ export function resetGrouping() {
     scheduledGroups.clear();
     currentGroup = undefined;
     nextGroupId = 1;
-}
-function messageHasText(message) {
-    if (!message || typeof message !== "object")
-        return false;
-    const record = message;
-    const role = record.role;
-    if (role === "user" || role === "custom")
-        return true;
-    if (role !== "assistant")
-        return false;
-    const content = record.content;
-    if (typeof content === "string")
-        return content.trim().length > 0;
-    if (!Array.isArray(content))
-        return false;
-    return content.some((part) => {
-        if (!part || typeof part !== "object")
-            return false;
-        const block = part;
-        return block.type === "text" && typeof block.text === "string" && block.text.trim().length > 0;
-    });
 }
 /** Public Pi events keep grouping boundaries independent of render order. */
 export function registerGroupingEvents(pi) {
@@ -190,15 +252,14 @@ export function registerGroupingEvents(pi) {
             requestGroupRender(memberOf(event.toolCallId)?.group);
     });
     pi.on("message_start", (event) => {
-        if (messageHasText(event.message))
+        if (messageBreaksGroup(event.message))
             closeGroup();
     });
     pi.on("message_update", (event) => {
-        if (messageHasText(event.message))
+        if (messageBreaksGroup(event.message))
             closeGroup();
     });
     pi.on("turn_end", () => closeGroup());
-    pi.on("session_start", () => resetGrouping());
     pi.on("session_shutdown", () => resetGrouping());
 }
 //# sourceMappingURL=grouping.js.map

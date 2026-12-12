@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
-export const DISPLAY_MODES = ["compact", "preview", "generic", "native"];
+export const DISPLAY_MODES = ["compact", "preview", "diff", "native"];
 export const LEGACY_DISPLAY_MODES = ["line", "count", "stat"];
 export const PRESET_NAMES = ["balanced", "quiet", "verbose"];
 export const UI_LANGUAGES = ["zh-CN", "en"];
@@ -20,6 +20,10 @@ export function isLegacyDisplayMode(value) {
 export function normalizeDisplayMode(value) {
     if (isDisplayMode(value))
         return value;
+    // 0.4 used "generic" as the unknown-tool fallback; preview has the same
+    // effective output for those tools and removes a duplicate mode.
+    if (value === "generic")
+        return "preview";
     if (isLegacyDisplayMode(value))
         return "compact";
     return undefined;
@@ -33,16 +37,16 @@ export function isPresetName(value) {
 export function createDefaultConfig() {
     return {
         language: "zh-CN",
-        default: { mode: "generic" },
+        default: { mode: "preview" },
         tools: {
             read: { mode: "compact" },
             grep: { mode: "compact" },
             find: { mode: "compact" },
             ls: { mode: "compact" },
             write: { mode: "compact" },
-            edit: { mode: "preview" },
-            bash: { mode: "preview" },
-            powershell: { mode: "preview" },
+            edit: { mode: "diff" },
+            bash: { mode: "compact" },
+            powershell: { mode: "compact" },
         },
         grouping: { enabled: true, kinds: [...DEFAULT_GROUP_KINDS] },
         previewMaxChars: DEFAULT_PREVIEW_MAX_CHARS,
@@ -191,8 +195,9 @@ export function presetConfig(name) {
     }
     if (name === "verbose") {
         config.default = { mode: "preview" };
-        for (const key of Object.keys(config.tools))
-            config.tools[key] = { mode: "preview" };
+        for (const key of Object.keys(config.tools)) {
+            config.tools[key] = { mode: key === "edit" ? "diff" : "preview" };
+        }
         return config;
     }
     return config;

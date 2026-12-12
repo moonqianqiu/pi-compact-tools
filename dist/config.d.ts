@@ -1,6 +1,7 @@
-export type DisplayMode = "compact" | "preview" | "generic" | "native";
+export type DisplayMode = "compact" | "preview" | "diff" | "native";
 export type LegacyDisplayMode = "line" | "count" | "stat";
-export type ToolMode = DisplayMode | LegacyDisplayMode;
+export type LegacyAliasMode = "generic";
+export type ToolMode = DisplayMode | LegacyDisplayMode | LegacyAliasMode;
 export type UiLanguage = "zh-CN" | "en";
 export interface ToolConfig {
     mode?: ToolMode;
@@ -17,7 +18,7 @@ export interface CompactConfig {
     previewMaxChars: number;
 }
 export type PresetName = "quiet" | "balanced" | "verbose";
-export declare const DISPLAY_MODES: readonly ["compact", "preview", "generic", "native"];
+export declare const DISPLAY_MODES: readonly ["compact", "preview", "diff", "native"];
 export declare const LEGACY_DISPLAY_MODES: readonly ["line", "count", "stat"];
 export declare const PRESET_NAMES: readonly ["balanced", "quiet", "verbose"];
 export declare const UI_LANGUAGES: readonly ["zh-CN", "en"];

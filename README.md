@@ -4,7 +4,7 @@
 
 默认把工具调用压成 **1 行标题 + 可选 1 行预览**；连续的读取/搜索类调用（`read` / `grep` / `find` / `ls`）会合并成一张组卡。点击或用宿主 `Ctrl+O` 展开后，恢复各工具原本的渲染器（语法高亮、diff、图片都不丢）。
 
-> 当前：v0.4 实现“按工具折叠 + 连续读取/搜索合并 + 配置/预设/组开关 + 交互式配置页（中英文）+ 模式收敛”。历史会话重建在后续版本；设计稿见 [design.md](docs/design.md)，路线见 [项目规划](docs/project-plan.zh-CN.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
+> 当前：v0.5.0 把显示模式收敛为 `compact/preview/diff/native`，`edit` 默认显示最多两行 diff；同时保留 v0.4 的按工具折叠、连续读取/搜索合并、配置/预设/组开关、交互式配置页（中英文），以及历史会话分组重建和图片前后的重新成组。设计稿见 [design.md](docs/design.md)，路线见 [项目规划](docs/project-plan.zh-CN.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
 
 ## 安装
 
@@ -36,13 +36,27 @@ git push origin main --follow-tags
 | `find` | 1 | 标题 + 文件数 |
 | `ls` | 1 | 标题 + 条目数 |
 | `write` | 1 | 标题 + 写入行数、字节数 |
-| `edit` | 2 | 标题 + `+N -M`，预览一行 diff |
-| `bash` / `powershell` | 2 | 标题 + 耗时 / 退出码，预览最后一行输出 |
+| `edit` | 3（纯增/纯删 2） | 标题 + `+N -M`，最多两行 diff：先 `-` 后 `+` |
+| `bash` / `powershell` | 1（失败 2） | 标题 + 成功/耗时；失败带退出码和首行错误；输出点开看 |
 | 错误 | 2 | 标题 + 首行错误；任何模式都不隐藏 |
 | MCP / 无 renderer 工具 | 2 | 标题 + 首行结果；绝不铺开 JSON 参数 |
 | 展开 | 原生 | 有 renderer 走 renderer；无 renderer 用轻量文本 / diff 兜底 |
 
-宽度不足 50 列时，标题里的统计会自动隐藏，避免挤压目标名；40 列下不溢出。
+```text
+▸ edit pi-lab/demo/notes.md · +1 -1
+  -1 not-a-real-regex-content
+  +1 edited-by-compact-tools-test
+```
+
+宽度不足 50 列时，标题里的统计会自动隐藏，避免挤压目标名；40 列下不溢出。`bash` / `powershell` 成功时折叠三角本身是绿色，统计隐藏也能看出成功。
+
+`bash` / `powershell` 默认不再用最后一行的输出占位置：成功只留标题和状态，失败才多给一行首行错误。想看完整输出，点开这一行即可。
+
+```text
+▸ bash pnpm test · ✓ 1.2s
+✗ bash pnpm test · exit 1
+  ✗ FAIL src/auth.test.ts: AssertionError
+```
 
 ## 连续读取/搜索合并
 
@@ -53,17 +67,28 @@ git push origin main --follow-tags
 ```
 
 - 单个 `read` 仍是普通的一行，不会为了分组而单独成组。
-- `bash` / `edit` / `write`、用户消息、`custom` 消息、非空 assistant 文本都会切断当前组；`toolResult` 和 thinking 不切组。
+- `bash` / `edit` / `write`、用户消息、`custom` 消息/条目、cache-warming 通知、非空 assistant 文本都会切断当前组；`toolResult` 和 thinking 不切组。
 - 有失败时折叠为 2 行，错误不会被吞掉：
 
 ```text
-▸ 5 calls · read 4 · grep 1 · 1 failed
+▸ 5 calls · read 4 · grep 1 · 1 failed · 4 passed
   ✗ grep "foo" · E_REGEX: invalid pattern
 ```
 
-- 展开组头会列出每个成员的完整原生输出；组内成员自己不再画行，点组头整体展开/收起。
-- 图片结果不进入组：宿主会在 renderer 之外追加图片，0 行成员可能漏出图片，因此检测到图片后把该成员及后续成员切回独立行。
+- 展开组头会列出每个成员；成员正文默认最多显示 4 行，超长时折成 `… N more lines · click to expand`。点击成员标题或省略行可展开该成员全文，再点标题收起；成员自己不再画行，点组头仍整体展开/收起。
+- 图片结果不进入组：宿主会在 renderer 之外追加图片，0 行成员可能漏出图片。检测到图片后，该图片成员单独一行；前面的有效前缀继续成组，后面的成员若仍有连续 ≥2 个则重新成组。
 - 组本身不维护“打开”状态，只读取宿主传入的 `ctx.expanded`；`Ctrl+O` 和点击仍由 Pi 的 `ToolExecutionComponent` 处理。
+
+## 恢复历史会话
+
+打开旧会话、恢复分支或 `/tree` 切分支时，Pi 会重新构建整段聊天，而不是重放 `tool_execution_start`。扩展在 `session_start` / `session_tree` 里读取 Pi 实际要渲染的 `sessionManager.buildContextEntries()`，按当前 `grouping.kinds` 和“至少 2 个”的规则算出历史中哪些连续探索调用应该成组，再让现有渲染注册表复用这些成员。
+
+- `resume` / `fork` / 普通启动：在 Pi 画聊天之前 seed，第一个历史成员的首帧就是组卡。
+- `/tree`：事件触发时新分支已经装好，随后 Pi 会 `renderInitialMessages()`，所以同样在渲染前 seed。
+- `/reload`：Pi 在 `session_start` 之前就重绘了聊天；扩展不重置已画好的组件，而是把历史计划重新绑定到这些成员上，避免重绘后分组丢失。
+- 历史中的 `custom` / `custom_message` / `compaction` / `branch_summary` / cache-warming 通知、用户消息、非空 assistant 文本和非分组工具都会切断组；`toolResult` 与 thinking 不切。
+- 图片结果沿用 live 规则：图片成员单独一行；前面的有效前缀继续成组，后面的连续成员 ≥2 个时重新成组。
+- 历史计划只读会话条目，不执行工具、不读文件、不访问网络；分组仍只影响 renderer 返回几行，不改消息、结果或工具定义。
 
 ## 配置
 
@@ -72,11 +97,12 @@ git push origin main --follow-tags
 ```json
 {
   "language": "zh-CN",
-  "default": { "mode": "generic" },
+  "default": { "mode": "preview" },
   "tools": {
     "read": { "mode": "compact" },
-    "bash": { "mode": "preview" },
-    "edit": { "mode": "preview" },
+    "bash": { "mode": "compact" },
+    "powershell": { "mode": "compact" },
+    "edit": { "mode": "diff" },
     "grep": { "mode": "compact" }
   },
   "grouping": { "enabled": true, "kinds": ["read", "grep", "find", "ls"] },
@@ -88,10 +114,12 @@ git push origin main --follow-tags
 
 - `compact`：标题一行，带工具自带的统计，无预览；
 - `preview`：标题 + 1 行预览；
-- `generic`：标题 + 首行结果；
+- `diff`：标题 + 最多 2 行改动，先 `-` 后 `+`；只对 `edit` 生效，其他工具等价于 `preview`；
 - `native`：该工具完全交回原生 renderer，不做折叠。
 
-旧配置里的 `line` / `count` / `stat` 仍可读取，统一规范化为 `compact`，显示效果不变；配置页只展示新的四个模式。
+旧配置里的 `line` / `count` / `stat` 仍可读取，统一规范化为 `compact`；`generic` 规范化为 `preview`，显示效果不变。配置页只展示新的四个模式。
+
+`bash` / `powershell` 默认是 `compact`：成功只显示命令和状态，失败才追加首行错误。想要旧版的“最后一行输出”预览，把对应工具设为 `preview` 即可。
 
 优先级：**精确工具名 > 子工具前缀（如 `mcp`）> 内置工具默认 > `default`**。配置写错不会崩：非法 JSON 或非法字段会回退默认值并给出 warning。
 
@@ -106,13 +134,13 @@ git push origin main --follow-tags
 /compact-tools preset quiet|balanced|verbose
 ```
 
-配置页支持：语言（中文 / English）、预设、连续读取/搜索合并开关、默认密度、预览上限，以及每个工具的密度。`↑/↓` 选择，`Enter` 切换，`Esc` 关闭；修改会立即写入 `config.json`。
+配置页支持：语言（中文 / English）、预设、连续读取/搜索合并开关、默认密度、预览上限，以及每个工具的密度。`↑/↓` 选择，`PgUp/PgDn` 翻页，`Enter/空格` 切换，`Esc/Ctrl+C` 关闭；修改会立即写入 `config.json`。默认 20 项以内不显示搜索框；缺失的工具 mode 直接显示实际生效值，不再出现 `unset`。保存成功不额外占一行，只有失败时显示错误。
 
 预设只改折叠密度，不改分组开关：
 
-- `quiet`：所有工具 1 行，`bash/edit` 不再显示预览；
-- `balanced`：默认按工具密度；
-- `verbose`：所有已知工具都带 1 行预览。
+- `quiet`：所有工具 1 行，`edit` 也不显示预览；
+- `balanced`：默认按工具密度；`bash` 成功 1 行，`edit` 显示两行 diff；
+- `verbose`：除 `edit` 外所有已知工具都带 1 行预览，`edit` 显示两行 diff；`bash` 也显示最后一行输出。
 
 `show`、`group` 和 `preset` 命令仍只改运行时配置；配置页和直接编辑 `config.json` 会持久化。错误行始终可见，不受 preset 影响。
 
@@ -151,7 +179,7 @@ node --import "file:///D:/WindLight/Documents/Code/GitHub/pi-tiny-better-edit/no
   ..\scripts\probe-tool.mjs .\plugins\tiny-edit\index.ts read ..\dist\index.js
 ```
 
-`scripts/probe-render.mjs` 覆盖 bash 的成功 / 运行中 / 错误 / 展开场景；`scripts/probe-builtins.mjs` 覆盖内置工具、40 列、edit 展开和无 renderer 工具；`scripts/probe-group.mjs` 覆盖单行、2/5 成员组、失败组、bash 边界、图片 detach、40 列和关闭后的历史组。
+`scripts/probe-render.mjs` 覆盖 bash 的成功 / 运行中 / 错误 / 展开场景；`scripts/probe-builtins.mjs` 覆盖内置工具、40 列、edit 展开和无 renderer 工具；`scripts/probe-group.mjs` 覆盖单行、2/5 成员组、失败组、bash 边界、图片 detach、40 列和关闭后的历史组。`tests/history.test.mjs` 与 `tests/history-render.test.mjs` 覆盖历史计划、边界、图片 detach、`session_start` seed 和真实 `ToolExecutionComponent` 首帧。
 
 ## 目录
 
@@ -160,6 +188,7 @@ src/           扩展源码
   policy.ts    按工具的折叠密度与分组 kinds
   state.ts     每个 ToolExecutionComponent 共享的 RowState
   grouping.ts  事件驱动分组注册表与边界
+  history.ts   恢复会话时的历史分组计划（只读 session entries）
   render/      CompactLines、Frame、summary、GroupCard、wrapper
 scripts/       无头渲染探针
 tests/         渲染与分组断言（node:test）

@@ -5,31 +5,36 @@ const BUILTIN_POLICY = {
     find: { density: "compact" },
     ls: { density: "compact" },
     write: { density: "compact" },
-    edit: { density: "preview" },
-    bash: { density: "preview" },
-    powershell: { density: "preview" },
+    edit: { density: "diff" },
+    bash: { density: "compact" },
+    powershell: { density: "compact" },
 };
 const DEFAULT_GROUP_KINDS = ["read", "grep", "find", "ls"];
-function fromToolConfig(config) {
+function fromToolConfig(config, toolName) {
     if (!config?.mode)
         return undefined;
-    return { density: normalizeDisplayMode(config.mode) ?? "compact" };
+    const density = normalizeDisplayMode(config.mode) ?? "compact";
+    // diff is an edit-specific preview: one removed line plus one added line.
+    // Other tools keep their normal one-line preview if an old/hand-written
+    // config assigns diff to them.
+    return { density: density === "diff" && toolName !== "edit" ? "preview" : density };
 }
 export function resolvePolicy(toolName) {
     const config = getConfig();
-    const exact = fromToolConfig(config.tools[toolName]);
+    const exact = fromToolConfig(config.tools[toolName], toolName);
     if (exact)
         return exact;
     const colon = toolName.indexOf(":");
     if (colon > 0) {
-        const subTool = fromToolConfig(config.tools[toolName.slice(0, colon)]);
+        const subTool = fromToolConfig(config.tools[toolName.slice(0, colon)], toolName);
         if (subTool)
             return subTool;
     }
     const builtin = BUILTIN_POLICY[toolName];
     if (builtin)
         return builtin;
-    return { density: normalizeDisplayMode(config.default.mode ?? "generic") ?? "generic" };
+    const density = normalizeDisplayMode(config.default.mode ?? "preview") ?? "preview";
+    return { density: density === "diff" ? "preview" : density };
 }
 export function isCompactKind(toolName) {
     const config = getConfig();

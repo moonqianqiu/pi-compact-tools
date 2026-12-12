@@ -80,13 +80,45 @@ test("read collapses to one content row with range stats", () => {
 	assert.match(plain(lines)[1], /^▸ read src\/auth\.ts · 1-40\/120$/);
 });
 
-test("bash collapses to title plus last output line", () => {
+test("successful bash collapses to one status row", () => {
 	const lines = render("bash", { command: "pnpm test" }, {
 		content: [{ type: "text", text: "Test run started\nall good" }],
 	}, { base: createBashToolDefinition(cwd) });
+	assert.equal(lines.length, 2);
+	assert.match(plain(lines)[1], /^▸ bash pnpm test · ✓/);
+});
+
+test("running bash stays one status row", () => {
+	const lines = render("bash", { command: "pnpm build" }, undefined, {
+		base: createBashToolDefinition(cwd),
+	});
+	assert.equal(lines.length, 2);
+	assert.match(plain(lines)[1], /^▸ bash pnpm build · running/);
+});
+
+test("failed bash keeps the exit code and first error line", () => {
+	const lines = render("bash", { command: "pnpm test" }, {
+		content: [{ type: "text", text: "FAIL src/auth.test.ts: AssertionError\nCommand exited with code 1" }],
+	}, { base: createBashToolDefinition(cwd), error: true });
 	assert.equal(lines.length, 3);
-	assert.match(plain(lines)[1], /^▸ bash pnpm test/);
-	assert.match(plain(lines)[2], /^✓ all good$/);
+	assert.match(plain(lines)[1], /^✗ bash pnpm test · exit 1$/);
+	assert.match(plain(lines)[2], /^✗ FAIL src\/auth\.test\.ts/);
+});
+
+test("bash preview mode still shows the last output line", () => {
+	const config = createDefaultConfig();
+	config.tools.bash = { mode: "preview" };
+	setConfig(config);
+	try {
+		const lines = render("bash", { command: "pnpm test" }, {
+			content: [{ type: "text", text: "Test run started\nall good" }],
+		}, { base: createBashToolDefinition(cwd) });
+		assert.equal(lines.length, 3);
+		assert.match(plain(lines)[1], /^▸ bash pnpm test · ✓/);
+		assert.match(plain(lines)[2], /^all good$/);
+	} finally {
+		setConfig(createDefaultConfig());
+	}
 });
 
 test("errors keep title plus first error line", () => {
@@ -109,15 +141,60 @@ test("tool with no renderer never dumps JSON arguments", () => {
 	assert.match(plain(lines)[2], /^\{"rows":\[1,2,3\]\}$/);
 });
 
-test("edit shows added/removed and a diff preview", () => {
-	const diff = "@@ -1,1 +1,1 @@\n-a\n+b";
+test("edit diff shows both removed and added lines", () => {
+	const diff = "@@ -1,1 +1,1 @@\n-1 not-a-real-regex-content\n+1 edited-by-compact-tools-test";
 	const lines = render("edit", { path: "src/a.ts", edits: [{ oldText: "a", newText: "b" }] }, {
 		content: [{ type: "text", text: "edited src/a.ts (+1 -1)" }],
 		details: { diff, firstChangedLine: 1 },
 	}, { base: createEditToolDefinition(cwd) });
-	assert.equal(lines.length, 3);
+	assert.equal(lines.length, 4);
 	assert.match(plain(lines)[1], /^▸ edit src\/a\.ts · \+1 -1$/);
-	assert.match(plain(lines)[2], /^\+b$/);
+	assert.match(plain(lines)[2], /^-1 not-a-real-regex-content$/);
+	assert.match(plain(lines)[3], /^\+1 edited-by-compact-tools-test$/);
+});
+
+test("edit diff only shows one side when the change is pure add or remove", () => {
+	const added = plain(render("edit", { path: "src/a.ts" }, {
+		content: [{ type: "text", text: "edited src/a.ts (+1 -0)" }],
+		details: { diff: "@@ -0,0 +1,1 @@\n+b" },
+	}, { base: createEditToolDefinition(cwd) }));
+	assert.equal(added.length, 3);
+	assert.match(added[2], /^\+b$/);
+
+	const removed = plain(render("edit", { path: "src/a.ts" }, {
+		content: [{ type: "text", text: "edited src/a.ts (+0 -1)" }],
+		details: { diff: "@@ -1,1 +0,0 @@\n-a" },
+	}, { base: createEditToolDefinition(cwd) }));
+	assert.equal(removed.length, 3);
+	assert.match(removed[2], /^-a$/);
+});
+
+test("edit diff stays inside the first changed block", () => {
+	const diff = "@@ -1,1 +1,1 @@\n-a\n+b\n@@ -10,1 +10,1 @@\n-c\n+d";
+	const lines = plain(render("edit", { path: "src/a.ts" }, {
+		content: [{ type: "text", text: "edited src/a.ts (+2 -2)" }],
+		details: { diff },
+	}, { base: createEditToolDefinition(cwd) }));
+	assert.equal(lines.length, 4);
+	assert.match(lines[2], /^-a$/);
+	assert.match(lines[3], /^\+b$/);
+	assert.ok(!lines.some((line) => line === "-c" || line === "+d"));
+});
+
+test("edit preview mode keeps a single diff line", () => {
+	const config = createDefaultConfig();
+	config.tools.edit = { mode: "preview" };
+	setConfig(config);
+	try {
+		const lines = plain(render("edit", { path: "src/a.ts" }, {
+			content: [{ type: "text", text: "edited src/a.ts (+1 -1)" }],
+			details: { diff: "@@ -1,1 +1,1 @@\n-a\n+b" },
+		}, { base: createEditToolDefinition(cwd) }));
+		assert.equal(lines.length, 3);
+		assert.match(lines[2], /^\+b$/);
+	} finally {
+		setConfig(createDefaultConfig());
+	}
 });
 
 test("expanded edit strips reverse video even without self shell", () => {
@@ -231,6 +308,14 @@ test("40 columns never overflow", () => {
 	for (const line of lines) {
 		assert.ok(visibleWidth(stripTerminalSequences(line)) <= 40, `overflow: ${JSON.stringify(line)}`);
 	}
+
+	const edit = render("edit", { path: "src/a.ts" }, {
+		content: [{ type: "text", text: "edited src/a.ts (+1 -1)" }],
+		details: { diff: "@@ -1,1 +1,1 @@\n-1 " + "x".repeat(100) + "\n+1 " + "y".repeat(100) },
+	}, { base: createEditToolDefinition(cwd), width: 40 });
+	for (const line of edit) {
+		assert.ok(visibleWidth(stripTerminalSequences(line)) <= 40, `overflow: ${JSON.stringify(line)}`);
+	}
 });
 
 test("consecutive reads collapse into a group card and expand all members", async () => {
@@ -259,7 +344,7 @@ test("consecutive reads collapse into a group card and expand all members", asyn
 	assert.ok(expanded.some((line) => line.includes("src/a.ts · lines 1-40 of 120")));
 });
 
-test("a failed group shows the failure line while collapsed", async () => {
+test("a failed group shows failure and success counts while collapsed", async () => {
 	resetGrouping();
 	const read = createComponent("read", { path: "src/a.ts" }, {
 		content: [{ type: "text", text: "src/a.ts · lines 1-1 of 1" }],
@@ -274,7 +359,62 @@ test("a failed group shows the failure line while collapsed", async () => {
 	const lines = plain(read.render(78));
 	assert.equal(lines.length, 3);
 	assert.match(lines[1], /^▸ 2 calls · read 1 · grep 1 · 1 failed/);
+	assert.match(lines[1], /· 1 passed/);
 	assert.match(lines[2], /^✗ grep "foo" · E_REGEX/);
+
+	read.setExpanded(true);
+	const bottom = read.render(78).at(-1);
+	assert.ok(bottom && !bottom.includes("\x1b["), `bottom spacer must be transparent: ${JSON.stringify(bottom)}`);
+});
+
+test("expanded groups cap long bodies and open one member on click", async () => {
+	resetGrouping();
+	const definition = resolver("read", () => createReadToolDefinition(cwd));
+	const longText = [
+		"big.txt · lines 1-120 of 120",
+		...Array.from({ length: 120 }, (_, index) => `${index + 1}|line ${index + 1}`),
+	].join("\n");
+	const big = createComponent("read", { path: "big.txt", offset: 1, limit: 120 }, {
+		content: [{ type: "text", text: longText }],
+		details: {},
+	}, { definition });
+	const small = createComponent("read", { path: "small.txt" }, {
+		content: [{ type: "text", text: "small.txt · lines 1-1 of 1\n1|small" }],
+		details: {},
+	}, { definition });
+	await tick();
+
+	big.setExpanded(true);
+	const collapsedBody = plain(big.render(78));
+	assert.ok(collapsedBody.some((line) => line.includes("read small.txt")), "sibling title must stay visible");
+	assert.ok(collapsedBody.some((line) => line.includes("more lines · click to expand")));
+	assert.equal(collapsedBody.filter((line) => /\|line \d+/.test(line)).length, 3);
+
+	const titleRow = collapsedBody.findIndex((line) => line.trim().startsWith("▸ ✓ read big.txt"));
+	const overflowRow = collapsedBody.findIndex((line) => line.includes("more lines · click to expand"));
+	assert.ok(titleRow > 0);
+	assert.ok(overflowRow > titleRow);
+	const mouse = {
+		type: "click",
+		button: "left",
+		x: 1,
+		y: titleRow,
+		screenX: 1,
+		screenY: titleRow,
+		width: 78,
+		height: collapsedBody.length,
+		shift: false,
+		alt: false,
+		ctrl: false,
+	};
+	assert.equal(big.handleMouse({ ...mouse, y: overflowRow })?.handled, true);
+
+	const fullBody = plain(big.render(78));
+	assert.ok(fullBody.some((line) => line.trim().startsWith("▾ ✓ read big.txt")));
+	assert.equal(fullBody.filter((line) => /\|line \d+/.test(line)).length, 120);
+
+	assert.equal(big.handleMouse(mouse)?.handled, true);
+	assert.equal(plain(big.render(78)).filter((line) => /\|line \d+/.test(line)).length, 3);
 });
 
 test("bash breaks the exploration run", async () => {

@@ -8,7 +8,9 @@ export interface Summary {
     target: string;
     stats?: string;
     preview?: string;
+    previewLines?: string[];
     previewKind?: PreviewKind;
+    status?: "success" | "error" | "pending";
 }
 interface SummarizeInput {
     toolName: string;
@@ -22,6 +24,7 @@ export declare function buildSummary(input: SummarizeInput): Summary;
 export declare function renderTitleLine(theme: Theme, summary: Summary, width: number, expanded: boolean, error: boolean): string;
 export type MemberStatus = "success" | "error" | "pending";
 export declare function renderMemberTitle(theme: Theme, summary: Summary, width: number, status: MemberStatus): string;
+export declare function renderPreviewLines(theme: Theme, summary: Summary, width: number): string[];
 export declare function renderPreviewLine(theme: Theme, summary: Summary, width: number): string | undefined;
 export {};
 //# sourceMappingURL=summarize.d.ts.map

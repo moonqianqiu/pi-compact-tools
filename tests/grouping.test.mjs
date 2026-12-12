@@ -101,7 +101,7 @@ test("result changes invalidate the group head once", async () => {
 	assert.equal(invalidations, 1);
 });
 
-test("an image result detaches itself and later members, leaving a valid group", async () => {
+test("an image detaches itself and leaves a single later member standalone", async () => {
 	resetGrouping();
 	const first = beginTool("a", "read", {});
 	const second = beginTool("b", "read", {});
@@ -116,6 +116,25 @@ test("an image result detaches itself and later members, leaving a valid group",
 	const next = beginTool("d", "read", {});
 	assert.ok(next?.group);
 	assert.notEqual(next?.group, first?.group);
+});
+
+test("an image result leaves later members grouped when at least two remain", async () => {
+	resetGrouping();
+	const first = beginTool("a", "read", {});
+	const second = beginTool("b", "read", {});
+	const third = beginTool("c", "read", {});
+	const fourth = beginTool("d", "read", {});
+	noteResult(second, true);
+	await tick();
+
+	assert.equal(first?.group, undefined);
+	assert.equal(second?.group, undefined);
+	assert.equal(activeGroup(third)?.members.map((member) => member.id).join(","), "c,d");
+	assert.equal(activeGroup(fourth), activeGroup(third));
+
+	const next = beginTool("e", "read", {});
+	assert.equal(next?.group, activeGroup(third));
+	assert.equal(activeGroup(third)?.members.length, 3);
 });
 
 test("close preserves the historical group for its head", () => {

@@ -1,0 +1,98 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { stripTerminalSequences } from "@earendil-works/pi-tui";
+import {
+	ToolExecutionComponent,
+	createReadToolDefinition,
+	initTheme,
+} from "@earendil-works/pi-coding-agent";
+
+import extension from "../dist/index.js";
+import { createDefaultConfig, setConfig } from "../dist/config.js";
+import { resetGrouping } from "../dist/grouping.js";
+
+initTheme("dark", false);
+
+const cwd = process.cwd();
+const ui = { requestRender() {} };
+const plain = (lines) => lines.map((line) => stripTerminalSequences(line).trim());
+
+function makeResolver() {
+	let resolver;
+	const handlers = new Map();
+	const pi = new Proxy(
+		{
+			registerToolRenderer(fn) {
+				resolver = fn;
+			},
+			registerCommand() {},
+			on(event, handler) {
+				handlers.set(event, handler);
+			},
+		},
+		{ get(target, prop) { return prop in target ? target[prop] : () => undefined; } },
+	);
+	extension(pi);
+	return { resolver, handlers };
+}
+
+function historyEntries() {
+	return [
+		{
+			type: "message",
+			id: "e1",
+			parentId: null,
+			timestamp: "2026-12-12T00:00:00.000Z",
+			message: {
+				role: "assistant",
+				content: [
+					{ type: "toolCall", id: "a", name: "read", arguments: { path: "a.ts" } },
+					{ type: "toolCall", id: "b", name: "read", arguments: { path: "b.ts" } },
+				],
+				api: "openai-completions",
+				provider: "test",
+				model: "test",
+				usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+				stopReason: "toolUse",
+				timestamp: Date.parse("2026-12-12T00:00:00.000Z"),
+			},
+		},
+	];
+}
+
+test("session_start seeds historical members that render as a group", () => {
+	setConfig(createDefaultConfig());
+	resetGrouping();
+
+	const agentDir = mkdtempSync(join(tmpdir(), "pi-compact-tools-history-"));
+	const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
+	process.env.PI_CODING_AGENT_DIR = agentDir;
+	try {
+		const { resolver, handlers } = makeResolver();
+		const sessionStart = handlers.get("session_start");
+		assert.equal(typeof sessionStart, "function");
+		sessionStart(
+			{ reason: "resume" },
+			{ ui: { notify() {} }, sessionManager: { buildContextEntries: historyEntries } },
+		);
+
+		const base = createReadToolDefinition(cwd);
+		const definition = resolver("read", () => base);
+		const head = new ToolExecutionComponent("read", "a", { path: "a.ts" }, {}, definition, ui, cwd);
+		const hidden = new ToolExecutionComponent("read", "b", { path: "b.ts" }, {}, definition, ui, cwd);
+		const result = { content: [{ type: "text", text: "ok" }], details: {} };
+
+		head.updateResult(result, false);
+		hidden.updateResult(result, false);
+
+		assert.match(plain(head.render(78))[1], /^▸ 2 calls/);
+		assert.equal(hidden.render(78).length, 0);
+	} finally {
+		if (previousAgentDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
+		else process.env.PI_CODING_AGENT_DIR = previousAgentDir;
+		rmSync(agentDir, { recursive: true, force: true });
+	}
+});
