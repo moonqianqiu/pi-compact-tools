@@ -138,6 +138,37 @@
 | 主题/preset | P2 | 0.5 | quiet/balanced/verbose |
 | aggregate 账本 | P2 | 不承诺 | 需要深 patch，单独评估 |
 
+### 4.1 什么是「可选 intent」
+
+指**由模型在工具调用里顺带写一句面向人的意图**，显示在折叠行上，例如：
+
+```
+▸ 正在验证 auth 改动：跑 API 测试
+   $ pnpm --filter @app/api test -- --runInBand
+```
+
+机制（zhcsyncer 的做法）：
+
+1. 给白名单工具的 `parameters` 加一个必填字符串字段（`displaySummary`），描述写成"用一句现在进行时说明这次调用要做什么"；
+2. 模型正常发起工具调用时顺便产出这句话，**不需要第二次推理**；
+3. `prepareArguments` 先取出该字段、剥离后再交给 `execute`，所以工具本身看不到它；
+4. `renderCall` 用剥离后的参数渲染，避免把字段当普通参数显示；展开时仍展示原始命令，保证可核对。
+
+它解决的是"`bash pnpm --filter @app/api test -- --runInBand` 这行字看不出意图"的问题。默认的**推断式摘要**（命令 → "Run tests"、路径 → "Read auth.ts"）零成本但只能猜；intent 是模型自己声明的，准确率高，但有三类代价：
+
+| 代价 | 说明 |
+|---|---|
+| 模型输入变化 | 工具 schema 每个请求都会带，多一个字段就多一份 token；prompt cache 能缓解、不能消除 |
+| 兼容性 | 必填字段会被严格 schema 校验、参数审计、其它重注册工具的扩展挑刺；可选字段又会被模型经常省略 |
+| 架构冲突 | `registerToolRenderer` 改不了 schema，**必须重新注册白名单工具**——这违反本项目的"不重新注册工具"原则 |
+
+因此本项目的处理是：
+
+- **默认关闭**，只在 `intent.tools` 白名单里生效；
+- 只对 bash/read/grep 这类"意图价值高、schema 简单"的工具开放；
+- 实现隔离在 `src/intent.ts`，并在文档里明确它会重新注册工具、与工具所有权检测共用一套逻辑；
+- 如果到 v0.5 评估后认为收益不抵复杂度，就**只保留推断式摘要，砍掉 intent**——核心包的 render-only 属性优先级更高。
+
 ---
 
 ## 5. 架构
