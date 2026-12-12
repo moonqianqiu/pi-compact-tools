@@ -5,10 +5,12 @@ import {
 	ToolExecutionComponent,
 	createBashToolDefinition,
 	createEditToolDefinition,
+	createGrepToolDefinition,
 	createReadToolDefinition,
 	initTheme,
 } from "@earendil-works/pi-coding-agent";
 import extension from "../dist/index.js";
+import { resetGrouping } from "../dist/grouping.js";
 
 initTheme("dark", false);
 
@@ -42,15 +44,22 @@ function render(toolName, args, result, { base, expanded = false, error = false,
 }
 
 function renderWith(toolName, args, result, { definition, expanded = false, error = false, width = 78 } = {}) {
+	const component = createComponent(toolName, args, result, { definition, error });
+	if (expanded) component.setExpanded(true);
+	return component.render(width);
+}
+
+function createComponent(toolName, args, result, { definition, error = false } = {}) {
 	const component = new ToolExecutionComponent(toolName, `id-${toolName}-${Math.random()}`, args, {}, definition, ui, cwd);
 	if (result) {
 		component.markExecutionStarted();
 		component.setArgsComplete();
 		component.updateResult({ ...result, isError: error }, false);
 	}
-	if (expanded) component.setExpanded(true);
-	return component.render(width);
+	return component;
 }
+
+const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 const plain = (lines) => lines.map((line) => stripTerminalSequences(line).trim());
 
@@ -126,4 +135,67 @@ test("40 columns never overflow", () => {
 	for (const line of lines) {
 		assert.ok(visibleWidth(stripTerminalSequences(line)) <= 40, `overflow: ${JSON.stringify(line)}`);
 	}
+});
+
+test("consecutive reads collapse into a group card and expand all members", async () => {
+	resetGrouping();
+	const definition = resolver("read", () => createReadToolDefinition(cwd));
+	const a = createComponent("read", { path: "src/a.ts", offset: 1, limit: 40 }, {
+		content: [{ type: "text", text: "src/a.ts · lines 1-40 of 120\n  1|a1b|a" }],
+		details: {},
+	}, { definition });
+	const b = createComponent("read", { path: "src/b.ts", offset: 1, limit: 40 }, {
+		content: [{ type: "text", text: "src/b.ts · lines 1-40 of 42\n  1|k3f|b" }],
+		details: {},
+	}, { definition });
+	await tick();
+
+	const collapsed = plain(a.render(78));
+	assert.equal(collapsed.length, 2);
+	assert.match(collapsed[1], /^▸ 2 calls · read 2/);
+	assert.equal(b.render(78).length, 0, "hidden member must render zero rows");
+
+	a.setExpanded(true);
+	const expanded = plain(a.render(78));
+	assert.match(expanded[1], /^▾ 2 calls · read 2/);
+	assert.ok(expanded.some((line) => /^✓ read src\/a\.ts/.test(line)));
+	assert.ok(expanded.some((line) => /^✓ read src\/b\.ts/.test(line)));
+	assert.ok(expanded.some((line) => line.includes("src/a.ts · lines 1-40 of 120")));
+});
+
+test("a failed group shows the failure line while collapsed", async () => {
+	resetGrouping();
+	const read = createComponent("read", { path: "src/a.ts" }, {
+		content: [{ type: "text", text: "src/a.ts · lines 1-1 of 1" }],
+		details: {},
+	}, { definition: resolver("read", () => createReadToolDefinition(cwd)) });
+	const grep = createComponent("grep", { pattern: "foo" }, {
+		content: [{ type: "text", text: "E_REGEX: invalid pattern" }],
+		details: {},
+	}, { definition: resolver("grep", () => createGrepToolDefinition(cwd)), error: true });
+	await tick();
+
+	const lines = plain(read.render(78));
+	assert.equal(lines.length, 3);
+	assert.match(lines[1], /^▸ 2 calls · read 1 · grep 1 · 1 failed/);
+	assert.match(lines[2], /^✗ grep "foo" · E_REGEX/);
+});
+
+test("bash breaks the exploration run", async () => {
+	resetGrouping();
+	const before = createComponent("read", { path: "src/before.ts" }, {
+		content: [{ type: "text", text: "src/before.ts · lines 1-1 of 1" }],
+		details: {},
+	}, { definition: resolver("read", () => createReadToolDefinition(cwd)) });
+	createComponent("bash", { command: "echo hi" }, {
+		content: [{ type: "text", text: "hi" }],
+	}, { definition: resolver("bash", () => createBashToolDefinition(cwd)) });
+	const after = createComponent("read", { path: "src/after.ts" }, {
+		content: [{ type: "text", text: "src/after.ts · lines 1-1 of 1" }],
+		details: {},
+	}, { definition: resolver("read", () => createReadToolDefinition(cwd)) });
+	await tick();
+
+	assert.match(plain(before.render(78))[1], /^▸ read src\/before\.ts/);
+	assert.match(plain(after.render(78))[1], /^▸ read src\/after\.ts/);
 });
