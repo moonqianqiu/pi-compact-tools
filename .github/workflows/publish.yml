@@ -65,6 +65,11 @@ jobs:
           fi
 
       - run: npm ci --no-audit --no-fund
+
+      # The release must be checked against the same "latest Pi" contract as CI.
+      - name: Install the latest published Pi
+        run: npm install --no-save @earendil-works/pi-coding-agent@latest @earendil-works/pi-tui@latest
+
       - run: npm run typecheck
       - run: npm test
       - run: npm pack --dry-run

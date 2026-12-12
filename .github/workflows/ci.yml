@@ -15,7 +15,13 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
@@ -24,6 +30,13 @@ jobs:
           node-version: "24.x"
           cache: npm
       - run: npm ci --no-audit --no-fund
+
+      # The compatibility promise is "latest Pi", so CI must not only test the
+      # version pinned in package-lock.json. Install the current npm latest in
+      # both OS jobs before typechecking and running the suite.
+      - name: Install the latest published Pi
+        run: npm install --no-save @earendil-works/pi-coding-agent@latest @earendil-works/pi-tui@latest
+
       - run: npm run typecheck
       - run: npm test
       - run: npm pack --dry-run
