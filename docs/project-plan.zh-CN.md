@@ -1,6 +1,6 @@
 # pi-compact-tools 项目规划
 
-> 版本：v0.6.1（2026-12-12）；v0.6.0 只兼容 Pi `>=1.10.0`，CI 默认安装最新版 Pi，并增加 Windows runner、组头唯一目标摘要、shell 中间截断、测试、CHANGELOG 与 README 演示；v0.6.1 修复路径目标中的 ANSI/控制字符污染。v0.5.1 修复 live 分组在 `turn_end` 处提前关闭的问题，v0.5.2 在组从 1 个成员增长时重绘整组，避免第一个 `read` 留在组外；`edit` 默认显示最多两行 diff，显示模式收敛为 compact/preview/diff/native；历史会话恢复（resume / fork / `/tree` / `/reload`）的分组重建已实现。
+> 版本：v0.7.0（2026-12-12）；v0.7.0 增加 `grep` / `find` 搜索范围、limit / truncation 标记和组头 running 状态。v0.6.0 只兼容 Pi `>=1.10.0`，CI 默认安装最新版 Pi，并增加 Windows runner、组头唯一目标摘要、shell 中间截断、测试、CHANGELOG 与 README 演示；v0.6.1 修复路径目标中的 ANSI/控制字符污染。v0.5.1 修复 live 分组在 `turn_end` 处提前关闭的问题，v0.5.2 在组从 1 个成员增长时重绘整组，避免第一个 `read` 留在组外；`edit` 默认显示最多两行 diff，显示模式收敛为 compact/preview/diff/native；历史会话恢复（resume / fork / `/tree` / `/reload`）的分组重建已实现。
 > 关联文档：[九个插件的对比与实现剖析](pi-compact-tools-comparison.zh-CN.md)
 > 结论先行：做一个 **1k～2k 行、只读公开 API、按工具策略、探索类默认分组** 的中间方案，填补"nicknisi 太素 / nedleeds 太重 / saifymatteo 许可证不友好"之间的空位。
 
@@ -377,7 +377,7 @@ v0.3.0 实现 `show / reload / group / preset` 和 `ctx.ui.custom` 配置页；�
 2. **快照测试**：`tests/compact.test.mjs` 用 `node:test` 断言每种场景的行数组（running/success/error/multiline/image/custom/expanded/narrow），并用 `tests/util.test.mjs`、`tests/summarize.test.mjs` 覆盖底层边界。
 3. **策略测试**：`resolvePolicy` 的优先级、非法配置回退、子工具键。
 4. **分组测试**：0/1/2/5 个成员的组头行数、失败聚合、用户消息/assistant 文本/bash 切组、恢复会话重建、Ctrl+O 展开全部成员标题、超长成员截断与点击展开、图片结果不进组。
-5. **兼容矩阵**：Pi 1.9.x（最低与当前）；Node 22.19+。
+5. **兼容矩阵**：Pi `>=1.10.0`（CI 安装 npm `@latest`）；Node 22.19+。
 6. **隔离**：所有测试在 `.pi-lab`，`PI_CODING_AGENT_DIR` 指向 `.pi-lab/agent`，不读写 `~/.pi`。
 7. **回归门槛**：任何改动必须让 `probe` 的 6 个场景行数不变或快照更新有说明。
 
@@ -394,7 +394,8 @@ v0.3.0 实现 `show / reload / group / preset` 和 `ctx.ui.custom` 配置页；�
 | **v0.3 摘要** | read/grep/find/ls 计数摘要、失败聚合、组头文案打磨 | 组头能看出读了多少文件、搜了多少模式、是否有失败 |
 | **v0.4 预览** | bash 成功 1 行 / 失败 2 行、edit/write 统计、窄终端、图片计数 | 40 列不溢出；bash 不再被末行输出撑高 |
 | **v0.5 打磨** | preset 主题、图片计数、窄终端与展开态细节；v0.5.1/0.5.2 修复 live 分组与整组重绘 | 不新增任何工具定义改动；视觉一致性与窄窗可用性 |
-| **Unreleased 工程加固** | 只兼容最新 Pi（`>=1.10.0`）、CI 安装 npm `@latest`、Ubuntu + Windows、补齐 powershell/write/路径/CJK/light theme 测试、组头目标摘要、shell 中间截断、CHANGELOG、README 演示 | `npm run check` 通过；CI 两个 runner 均绿；README 有 before/after 图 |
+| **v0.6 工程加固** | 只兼容最新 Pi（`>=1.10.0`）、CI 安装 npm `@latest`、Ubuntu + Windows、补齐 powershell/write/路径/CJK/light theme 测试、组头目标摘要、shell 中间截断、CHANGELOG、README 演示；v0.6.1 修复路径 ANSI/控制字符污染 | `npm run check` 通过；CI 两个 runner 均绿；README 有 before/after 图 |
+| **v0.7 信息完整性** | `grep` / `find` 搜索范围、`grep` / `find` / `ls` 的 limit / truncation 标记、组头 running 状态与宽度分档 | 截断不再伪装成完整结果；live 组能看出剩余成员；历史 closed 组不误报 running |
 | **v1.0 发布** | 已提前完成 npm 发布链路、GitHub Releases、CHANGELOG 和 CI；剩余是稳定 API 与 1.0 语义 | `pi install npm:@moonqianqiu/pi-compact-tools` 可用；发布流程可重复 |
 
 ---
@@ -422,7 +423,7 @@ v0.3.0 实现 `show / reload / group / preset` 和 `ctx.ui.custom` 配置页；�
 ```json
 {
   "name": "@moonqianqiu/pi-compact-tools",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "type": "module",
   "license": "MPL-2.0",
   "peerDependencies": {

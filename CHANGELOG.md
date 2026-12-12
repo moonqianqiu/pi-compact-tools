@@ -2,6 +2,24 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.7.0] - 2026-12-12
+
+### Added
+
+- `grep` / `find` 标题在搜索路径不是当前目录时显示 `in <path>`，例如 `grep "foo" in src`；默认 cwd、空 path 和 `.` 不增加长度。
+- `grep` / `find` / `ls` 的结果被 limit 或 byte truncation 截断时，在可见计数后显示 `+`；`grep` 的 `linesTruncated` 追加 `· lines truncated`。
+- 组头在 live 且组未关闭时显示 running：全部成员 pending 用 `running…`，部分 pending 用 `N running`；running 期间不显示耗时，组结束后再显示最终耗时。
+
+### Changed
+
+- 组头宽度规则按信息优先级分档：工具计数 `≥60`，失败/通过/running `≥50`，唯一目标 `≥70`，耗时 `≥50`；40 列只保留 `▸ N calls`。
+- 组头 parts 顺序固定为 counts → failures → passed → running → unique targets → duration。
+- 恢复历史会话时，已关闭的组即使没有结果也不显示 running。
+
+### Tests
+
+- 覆盖搜索范围（默认 cwd、`.`、绝对 cwd、子目录）、limit / byte truncation、`linesTruncated`、running（全部/部分/失败+pending/历史 closed）和 40/52/62/72/78/120 列宽度。
+
 ## [0.6.1] - 2026-12-12
 
 ### Fixed

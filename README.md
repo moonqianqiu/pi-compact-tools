@@ -4,7 +4,7 @@
 
 默认把工具调用压成 **1 行标题 + 可选 1 行预览**；连续的读取/搜索类调用（`read` / `grep` / `find` / `ls`）会合并成一张组卡。点击或用宿主 `Ctrl+O` 展开后，恢复各工具原本的渲染器（语法高亮、diff、图片都不丢）。
 
-> 当前：v0.6.1 修复路径目标中的 ANSI/控制字符污染，`displayPath()` 统一走 `sanitizeLabel()`。v0.6.0 只承诺最新 Pi（`>=1.10.0`），CI 在 Ubuntu + Windows 上安装 npm `@latest` 后跑全套测试；组头增加唯一目标摘要，`bash` / `powershell` 超长命令改为中间截断。v0.5.2 继续加固 live 分组：`turn_end` 不再切组，且组从 1 个成员增长时重绘整组，避免第一个 `read` 留在组外、后面 4 个才成组；v0.5.1 已修复只有 `/reload` 后才成组的问题。显示模式仍为 `compact/preview/diff/native`，`edit` 默认显示最多两行 diff；同时保留 v0.4 的按工具折叠、连续读取/搜索合并、配置/预设/组开关、交互式配置页（中英文），以及历史会话分组重建和图片前后的重新成组。设计稿见 [design.md](docs/design.md)，路线见 [项目规划](docs/project-plan.zh-CN.md)，待评估项见 [Backlog](docs/backlog.zh-CN.md)，版本记录见 [CHANGELOG](CHANGELOG.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
+> 当前：v0.7.0 增加 `grep` / `find` 搜索范围、结果截断的 `+` / `lines truncated` 标记，以及组头 running 状态。v0.6.1 修复路径目标中的 ANSI/控制字符污染；v0.6.0 只承诺最新 Pi（`>=1.10.0`），CI 在 Ubuntu + Windows 上安装 npm `@latest` 后跑全套测试，并增加组头唯一目标摘要与 shell 中间截断。显示模式仍为 `compact/preview/diff/native`，`edit` 默认显示最多两行 diff；同时保留按工具折叠、连续读取/搜索合并、配置/预设/组开关、交互式配置页（中英文），以及历史会话分组重建和图片前后的重新成组。设计稿见 [design.md](docs/design.md)，路线见 [项目规划](docs/project-plan.zh-CN.md)，待评估项见 [Backlog](docs/backlog.zh-CN.md)，版本记录见 [CHANGELOG](CHANGELOG.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
 
 ## 效果
 
@@ -48,9 +48,9 @@ CI 在 Ubuntu 和 Windows 两个 runner 上跑同一套测试，并在测试前�
 | 工具 | 折叠内容行 | 说明 |
 |---|---:|---|
 | `read` | 1 | 标题 + 行号范围 / 总行数 |
-| `grep` | 1 | 标题 + 匹配数、文件数 |
-| `find` | 1 | 标题 + 文件数 |
-| `ls` | 1 | 标题 + 条目数 |
+| `grep` | 1 | 标题 + 匹配数、文件数；非默认路径显示 `in <path>`；截断计数带 `+` |
+| `find` | 1 | 标题 + 文件数；非默认路径显示 `in <path>`；截断计数带 `+` |
+| `ls` | 1 | 标题 + 条目数；截断计数带 `+` |
 | `write` | 1 | 标题 + 写入行数、字节数 |
 | `edit` | 3（纯增/纯删 2） | 标题 + `+N -M`，最多两行 diff：先 `-` 后 `+` |
 | `bash` / `powershell` | 1（失败 2） | 标题 + 成功/耗时；失败带退出码和首行错误；输出点开看 |
@@ -64,7 +64,14 @@ CI 在 Ubuntu 和 Windows 两个 runner 上跑同一套测试，并在测试前�
   +1 edited-by-compact-tools-test
 ```
 
-宽度不足 50 列时，标题里的统计会自动隐藏，避免挤压目标名；40 列下不溢出。`bash` / `powershell` 成功时折叠三角本身是绿色，统计隐藏也能看出成功。
+搜索类工具在非默认目录下会把范围放进标题，例如 `grep "foo" in src`；默认 cwd、空 `path` 和 `.` 不会额外显示。结果被工具 limit 或 byte truncation 截断时，计数后缀 `+`，`grep` 还会追加 `lines truncated`：
+
+```text
+▸ grep "foo" in src · 7+ matches · 3 files · lines truncated
+▸ find "*.ts" in packages · 23+ files
+```
+
+普通工具行宽度不足 50 列时，标题里的统计会自动隐藏，避免挤压目标名；40 列下不溢出。组头按信息优先级分档：工具计数 ≥60 列，失败/通过/running ≥50 列，唯一目标 ≥70 列，耗时 ≥50 列；40 列只保留 `▸ N calls`。`bash` / `powershell` 成功时折叠三角本身是绿色，统计隐藏也能看出成功。
 
 `bash` / `powershell` 默认不再用最后一行的输出占位置：成功只留标题和状态，失败才多给一行首行错误。想看完整输出，点开这一行即可。超长命令会从中间截断，保留开头的命令名和结尾的路径/参数，不再只剩半截开头。
 
@@ -80,11 +87,14 @@ CI 在 Ubuntu 和 Windows 两个 runner 上跑同一套测试，并在测试前�
 
 ```text
 ▸ 5 calls · read 3 · grep 2 · src/a.ts +4 · 1.4s
+▸ 3 calls · read 3 · running…
+▸ 4 calls · read 4 · 1 failed · 2 passed · 1 running · src/a.ts +3
 ```
 
-宽度 ≥70 列时，组头会在状态后补一个唯一目标摘要：第一个目标 + 其余唯一目标数（如 `src/a.ts +4`）；只有 1 个唯一目标时直接显示该目标。40 列下只保留 `▸ 5 calls`，不抢空间。
+组头信息按固定顺序拼接：工具计数 → 失败数 → 通过数 → running → 唯一目标 → 耗时。宽度 ≥70 列时，组头会在状态后补一个唯一目标摘要：第一个目标 + 其余唯一目标数（如 `src/a.ts +4`）；只有 1 个唯一目标时直接显示该目标。40 列下只保留 `▸ 5 calls`，不抢空间。
 
 - 单个 `read` 仍是普通的一行，不会为了分组而单独成组。
+- 组头只在 live 且组未关闭时显示 running：全部成员还没结果时是 `running…`，只有部分 pending 时是 `N running`。running 期间不显示耗时，组结束后再显示最终耗时；恢复历史会话时，已关闭的组即使没有结果也不显示 running。
 - `bash` / `edit` / `write`、用户消息、`custom` 消息/条目、cache-warming 通知、非空 assistant 文本都会切断当前组；`turn_end`、`toolResult` 和 thinking 不切组。
 - 有失败时折叠为 2 行，错误不会被吞掉：
 

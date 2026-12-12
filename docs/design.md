@@ -1,6 +1,6 @@
 # pi-compact-tools · 设计稿
 
-> 状态：**已确认（2026-12-12）**。v0.1 渲染内核、v0.2 连续读取/搜索合并、v0.3 配置/预设/组开关与交互式配置页、v0.4 模式收敛、v0.5 edit 两行 diff，以及恢复历史会话时的分组重建均已实现；v0.5.1 修复 `turn_end` 提前切组，v0.5.2 在组首次增长时重绘整组，确保第一个成员不会留在组外。v0.6.0 只兼容 Pi `>=1.10.0`，增加组头唯一目标摘要、shell 中间截断、Windows CI 与最新版 Pi 测试；v0.6.1 修复路径目标中的 ANSI/控制字符污染。
+> 状态：**已确认（2026-12-12）**。v0.1 渲染内核、v0.2 连续读取/搜索合并、v0.3 配置/预设/组开关与交互式配置页、v0.4 模式收敛、v0.5 edit 两行 diff，以及恢复历史会话时的分组重建均已实现；v0.5.1 修复 `turn_end` 提前切组，v0.5.2 在组首次增长时重绘整组，确保第一个成员不会留在组外。v0.6.0 只兼容 Pi `>=1.10.0`，增加组头唯一目标摘要、shell 中间截断、Windows CI 与最新版 Pi 测试；v0.6.1 修复路径目标中的 ANSI/控制字符污染；v0.7.0 增加 `grep` / `find` 搜索范围、limit / truncation 标记和组头 running 状态。
 > 目的：先把"长什么样、什么时候显示什么、哪些不做"定死，避免实现完才发现方向不对。
 > 行数说明：下文说"1 行 / 2 行"均指**内容行**，不含 Pi 在每个工具前固定加的那一个空行。
 
@@ -78,7 +78,7 @@
 | 状态 | 标题 | 预览 | 背景 |
 |---|---|---|---|
 | 参数未完整 | `▸ read …` | 无 | pending |
-| 运行中 | 正常标题 + 已耗时；bash 显示 `running <duration>` | bash 不展开 tail；其它显示 `…` | pending |
+| 运行中 | 正常标题 + 运行状态；`bash` 显示 `running <duration>`；组头显示 `running…` 或 `N running`，不显示耗时 | `bash` 不展开 tail；其它显示 `…` | pending |
 | 成功 | 正常标题 + 统计；bash 带绿色 `✓` | 按工具 | success |
 | 失败 | 标题 + `✗` + 退出码 | 首行错误 | error |
 | 展开 | `▾` + 正常标题 | 原生内容 | 同状态 |
@@ -160,12 +160,15 @@
 ### 3.4 grep / find / ls（1 行）
 
 ```
-▸ grep "registerToolRenderer" · 7 matches · 3 files
-▸ find "**/*.ts" · 23 files
+▸ grep "registerToolRenderer" in src · 7 matches · 3 files
+▸ grep "foo" in src · 7+ matches · 3 files · lines truncated
+▸ find "**/*.ts" in packages · 23+ files
 ▸ ls src/ · 12 entries
 ```
 
+- `grep` / `find` 的 `path` 不是默认 cwd、不是空值且不是 `.` 时，标题显示 `in <相对路径>`；默认 cwd 不额外变长。`glob` 第一版不进入标题，展开仍能看到原始参数。
 - 统计从结果文本数（`path:` 行数 / 路径行数 / 条目行数），上限 999+。
+- 结果被 `matchLimitReached` / `resultLimitReached` / `entryLimitReached` 或 `truncation.truncated` 截断时，在可见计数后加 `+`，表示这是下界而不是精确总数；`grep` 的 `linesTruncated` 追加 `· lines truncated`。
 - 0 结果：`0 matches` / `0 files` / `0 entries`。
 - 失败：标题 + 错误行（2 行）。
 
@@ -200,9 +203,14 @@
 
 ```
 ▸ 5 calls · read 3 · grep 2 · src/a.ts +4 · 1.4s
+▸ 3 calls · read 3 · running…
+▸ 4 calls · read 4 · 1 failed · 2 passed · 1 running · src/a.ts +3
 ```
 
-- 宽度 ≥70 列时，组头在失败/通过统计之后追加唯一目标摘要：第一个唯一目标 + 其余唯一目标数；只有一个唯一目标时直接显示目标。40 列下只保留 `▸ 5 calls`。
+- 组头 parts 顺序固定为：工具计数 → 失败数 → 通过数 → running → 唯一目标 → 耗时。
+- 宽度 ≥70 列时，组头在状态之后追加唯一目标摘要：第一个唯一目标 + 其余唯一目标数；只有一个唯一目标时直接显示目标。40 列下只保留 `▸ 5 calls`。
+- 组头宽度按信息优先级分档：工具计数 `≥60`，失败/通过/running `≥50`，唯一目标 `≥70`，耗时 `≥50`。running 期间不显示耗时，组结束后再显示最终耗时。
+- running 只在 live 且组未关闭时显示：全部成员 pending 用 `running…`，部分 pending 用 `N running`；恢复历史会话时，已关闭的组即使没有结果也不显示 running。
 - 唯一目标从每个成员的 `targetOf()` 结果去重；`src/a.ts +4` 表示还有 4 个不同的目标，不是还有 4 个调用。
 
 有失败时（强制 2 行）：
@@ -364,7 +372,7 @@ args 流式到达 ──► renderCall（pending）
 | `src/state.ts` | RowState、计时器、invalidate 注册表 | 140 |
 | `src/render/line.ts` | 画背景、截断、补宽、缓存 | 160 |
 | `src/render/frame.ts` | 展开壳（Box + outputPad + 空行） | 90 |
-| `src/render/summarize.ts` | 每类工具的标题/统计/预览 | 260 |
+| `src/render/summarize.ts` | 每类工具的标题/统计/预览 | 540 |
 | `src/render/diff.ts` | diff 解析与着色（v0.4） | 150 |
 | `src/render/no-inverse.ts` | 把宿主 diff 的终端反色改成加粗，保留红绿前景 | 30 |
 | `src/history.ts` | 从 `buildContextEntries()` 生成历史分组计划 | 120 |
@@ -447,7 +455,7 @@ Pi 恢复旧会话时走 `renderInitialMessages()`，不会重放 `tool_executio
 - 探针：`probe-render.mjs`（renderer 包装）、`probe-tool.mjs`（registerTool 工具）、`probe-group.mjs`（分组/图片/窄宽度）。
 - 快照：`tests/compact.test.mjs`，每个场景断言行数组；`tests/util.test.mjs` 和 `tests/summarize.test.mjs` 覆盖工具函数与摘要边界。
 - 历史：`tests/history.test.mjs` 覆盖计划/边界/图片 detach/seeded live 交接/`preserveMembers`；`tests/history-render.test.mjs` 用真实 `ToolExecutionComponent` 断言 `session_start` seed 后首帧组卡。
-- 场景：pending / running / success / error / expanded / 40 列 / 120 列 / 64KB 输出 / 0 结果 / 图片 / 分组 0/1/2/5 / 历史恢复 / tiny-edit / powershell / write / Windows 路径 / CJK+emoji / light theme。
+- 场景：pending / running / success / error / expanded / 40/52/62/72/78/120 列 / 64KB 输出 / 0 结果 / 图片 / 分组 0/1/2/5 / 历史恢复 / tiny-edit / powershell / write / Windows 路径 / CJK+emoji / light theme / 搜索范围 / limit+truncation / 历史 closed 组不显示 running。
 - CI：Ubuntu + Windows，Node 24.x；测试前安装 npm `@latest` 的 Pi，保持对最新版兼容。
 - 性能：单行渲染 < 0.5ms（78 列普通结果），64KB 首帧 < 2ms。
 - 隔离：全部在 `.pi-lab`，`PI_CODING_AGENT_DIR` 指向 `.pi-lab/agent`。
