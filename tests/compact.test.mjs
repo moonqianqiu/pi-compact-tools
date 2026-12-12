@@ -344,6 +344,27 @@ test("consecutive reads collapse into a group card and expand all members", asyn
 	assert.ok(expanded.some((line) => line.includes("src/a.ts · lines 1-40 of 120")));
 });
 
+test("an already-painted first read upgrades to the five-call group", async () => {
+	resetGrouping();
+	const definition = resolver("read", () => createReadToolDefinition(cwd));
+	const result = {
+		content: [{ type: "text", text: "probe.txt · 8 lines\nabc|L1" }],
+		details: { lines: 8 },
+	};
+
+	const first = createComponent("read", { path: "probe.txt" }, result, { definition });
+	assert.match(plain(first.render(78))[1], /^▸ read probe\.txt · 8 lines$/, "first row starts standalone");
+
+	const rest = [];
+	for (let index = 0; index < 4; index++) {
+		rest.push(createComponent("read", { path: "probe.txt" }, result, { definition }));
+	}
+	await tick();
+
+	assert.match(plain(first.render(78))[1], /^▸ 5 calls · read 5/);
+	for (const member of rest) assert.equal(member.render(78).length, 0);
+});
+
 test("a failed group shows failure and success counts while collapsed", async () => {
 	resetGrouping();
 	const read = createComponent("read", { path: "src/a.ts" }, {

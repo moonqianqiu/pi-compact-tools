@@ -102,6 +102,30 @@ test("turn_end does not break a run; a user message still does", () => {
 	assert.notEqual(g?.group, memberOf("d")?.group);
 });
 
+test("a first read stays in the run when four more reads arrive after turn_end", () => {
+	resetGrouping();
+	const handlers = new Map();
+	registerGroupingEvents({
+		on(event, handler) {
+			handlers.set(event, handler);
+			return () => undefined;
+		},
+	});
+
+	const first = beginTool("r1", "read", { path: "probe.txt" });
+	handlers.get("turn_end")?.();
+	for (const id of ["r2", "r3", "r4", "r5"]) {
+		beginTool(id, "read", { path: "probe.txt" });
+		handlers.get("turn_end")?.();
+	}
+
+	const group = activeGroup(first);
+	assert.ok(group);
+	assert.equal(group.members.map((member) => member.id).join(","), "r1,r2,r3,r4,r5");
+	assert.equal(isGroupHead(first), true);
+	assert.equal(group.closed, false);
+});
+
 test("result changes invalidate the group head once", async () => {
 	resetGrouping();
 	const first = beginTool("a", "read", {});

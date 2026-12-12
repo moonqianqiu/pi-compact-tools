@@ -133,9 +133,28 @@ function scheduleInvalidate(member: GroupMember | undefined): void {
 	});
 }
 
+/**
+ * A group can grow after its head was already painted as a standalone row. Pi
+ * keeps one component per tool call, so the head's component must repaint when
+ * the first sibling arrives; later members are only hidden by their own zero-row
+ * renderers. Invalidate every attached member, not just the head: this also
+ * repairs a row whose head component was replaced or whose membership changed
+ * after an image detach. Hidden members stay at zero rows.
+ */
 function requestGroupRender(group: ToolGroup | undefined): void {
 	if (!group || group.members.length < 2) return;
-	scheduleInvalidate(group.members[0]);
+	scheduleGroupInvalidate(group);
+}
+
+function scheduleGroupInvalidate(group: ToolGroup): void {
+	if (scheduledGroups.has(group)) return;
+	scheduledGroups.add(group);
+	queueMicrotask(() => {
+		scheduledGroups.delete(group);
+		for (const member of group.members) {
+			if (member.group === group) member.invalidate?.();
+		}
+	});
 }
 
 /**
@@ -323,5 +342,9 @@ export function registerGroupingEvents(pi: GroupingHost): void {
 	pi.on("message_update", (event) => {
 		if (messageBreaksGroup(event.message)) closeGroup();
 	});
+	// turn_end is deliberately not a boundary. Consecutive exploration calls can
+	// span several assistant turns; only visible user/assistant text, custom
+	// messages, and non-group tools close the run. Closing here made the first
+	// read render alone while the following reads formed a new group.
 	pi.on("session_shutdown", () => resetGrouping());
 }

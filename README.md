@@ -4,7 +4,7 @@
 
 默认把工具调用压成 **1 行标题 + 可选 1 行预览**；连续的读取/搜索类调用（`read` / `grep` / `find` / `ls`）会合并成一张组卡。点击或用宿主 `Ctrl+O` 展开后，恢复各工具原本的渲染器（语法高亮、diff、图片都不丢）。
 
-> 当前：v0.5.1 修复 live 分组在 `turn_end` 处提前关闭、导致只有 `/reload` 后才成组的问题；显示模式仍为 `compact/preview/diff/native`，`edit` 默认显示最多两行 diff；同时保留 v0.4 的按工具折叠、连续读取/搜索合并、配置/预设/组开关、交互式配置页（中英文），以及历史会话分组重建和图片前后的重新成组。设计稿见 [design.md](docs/design.md)，路线见 [项目规划](docs/project-plan.zh-CN.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
+> 当前：v0.5.2 继续加固 live 分组：`turn_end` 不再切组，且组从 1 个成员增长时重绘整组，避免第一个 `read` 留在组外、后面 4 个才成组；v0.5.1 已修复只有 `/reload` 后才成组的问题。显示模式仍为 `compact/preview/diff/native`，`edit` 默认显示最多两行 diff；同时保留 v0.4 的按工具折叠、连续读取/搜索合并、配置/预设/组开关、交互式配置页（中英文），以及历史会话分组重建和图片前后的重新成组。设计稿见 [design.md](docs/design.md)，路线见 [项目规划](docs/project-plan.zh-CN.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
 
 ## 安装
 

@@ -1,6 +1,6 @@
 # pi-compact-tools 项目规划
 
-> 版本：v0.5.1 修复准备中（2026-12-12）；修复 live 分组在 `turn_end` 处提前关闭的问题，使实时分组与 `/reload` 历史重建一致；`edit` 默认显示最多两行 diff，显示模式收敛为 compact/preview/diff/native；历史会话恢复（resume / fork / `/tree` / `/reload`）的分组重建已实现
+> 版本：v0.5.2（2026-12-12）；v0.5.1 修复 live 分组在 `turn_end` 处提前关闭的问题，v0.5.2 在组从 1 个成员增长时重绘整组，避免第一个 `read` 留在组外；`edit` 默认显示最多两行 diff，显示模式收敛为 compact/preview/diff/native；历史会话恢复（resume / fork / `/tree` / `/reload`）的分组重建已实现
 > 关联文档：[九个插件的对比与实现剖析](pi-compact-tools-comparison.zh-CN.md)
 > 结论先行：做一个 **1k～2k 行、只读公开 API、按工具策略、探索类默认分组** 的中间方案，填补"nicknisi 太素 / nedleeds 太重 / saifymatteo 许可证不友好"之间的空位。
 
