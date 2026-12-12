@@ -4,7 +4,7 @@
 
 默认把每个工具调用压成两行：标题 + 一行结果预览；`Ctrl+O` 或点击展开后，恢复该工具原本的渲染器（语法高亮、diff、图片都不丢）。
 
-> 状态：M0（仓库与实验室搭建完成，v0.1 尚未实现）。设计与路线见 [项目规划](docs/project-plan.zh-CN.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)。
+> 状态：M0（仓库与实验室搭建完成，v0.1 尚未实现）。设计与路线见 [项目规划](docs/project-plan.zh-CN.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
 
 ## 目标
 
@@ -19,7 +19,6 @@
 - 不做全量 TUI 接管（输入框、footer、主题）。
 - 不向工具 schema 注入字段，不重新注册工具，不改工具调用参数。
 - 不往 assistant 消息里注入展示文本。
-- 不重新注册内置工具。
 
 ## 开发
 
@@ -32,6 +31,9 @@ pwsh scripts/setup-lab.ps1
 # 无头渲染探针：加载扩展并打印真实行输出
 cd .pi-lab
 node ..\scripts\probe-render.mjs "@nicknisi/pi-compact-tools"
+
+# 针对 registerTool 注册的工具（如 pi-tiny-better-edit），可对比原生与包装后的行
+node --experimental-transform-types ..\scripts\probe-tool.mjs ".\plugins\tiny-edit\index.ts" edit "@nicknisi/pi-compact-tools"
 ```
 
 ## 目录

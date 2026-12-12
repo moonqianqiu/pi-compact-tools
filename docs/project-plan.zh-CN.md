@@ -128,7 +128,7 @@
 | 错误行始终可见 | P0 | 0.1 | `Error:` / `failed:` |
 | 耗时显示 | P0 | 0.1 | 用宿主 `durationMs`，运行中本地计时 |
 | `outputPad` / 背景色 | P0 | 0.1 | self shell 自己负责 |
-| 自定义工具兜底 | P0 | 0.1 | 无 renderer 时用参数摘要 |
+| 自定义工具兜底 | P0 | 0.1 | 无 renderer 时用参数摘要；含 pi-tiny-better-edit 的 read/edit |
 | 按工具策略配置 | P1 | 0.2 | JSON + `/compact-tools` |
 | 配置热重载 | P1 | 0.2 | 命令触发，不重启 |
 | 连续调用分组（head-only） | P1 | 0.3 | 默认关闭 |
@@ -160,6 +160,32 @@
 - `grep` 的命中行数 → 从结果文本数
 
 零 schema 改动、零额外 token、不依赖模型配合；代价是偶尔猜得不准，但展开就能看到原始调用，信息不会丢。
+
+### 4.2 第三方工具兼容：以 pi-tiny-better-edit 为验收样本
+
+`pi-tiny-better-edit` 用 `pi.registerTool` 接管了 `read` / `edit` 两个名字，但**没有提供 `renderCall/renderResult`**。这是最典型的"第三方工具接管内置名"场景，必须支持，否则折叠层只能拿到 Pi 的通用兜底。
+
+实测（Pi 1.9.1，78 列，探针 `scripts/probe-tool.mjs`）：
+
+| 场景 | 原生（无 renderer） | nicknisi 包装后 | 期望 |
+|---|---|---|---|
+| edit 运行中 | 5 行，原始 JSON 参数 | 2 行，只有 `▸ edit src/auth.ts` | 标题带 `1 edit`，知道在改什么 |
+| edit 成功 | 9 行，全文 diff | 3 行，预览是 `edited … (-1 +1)`，变更行被藏 | 标题 `+1 -1`，预览 `+ const token = await refresh();` |
+| edit 展开 | 9 行，无颜色 | 8 行，无颜色 | 彩色 diff，保留原始文本 |
+| read 成功 | 8 行，原始 JSON + 内容 | 3 行，预览 `lines 1-40 of 120` | 可接受，标题可补 `1-40/120` |
+
+**根因**：nicknisi 的预览取"原渲染器输出的第一行"。工具没有 renderer 时，第一行是 `edited …` 这种回执头，真正有用的 `+/-` 行在第二行之后；标题也只有工具名和路径。
+
+**支持方式（仍然是 render-only）**：
+
+1. **标题从参数推导**：`path` 取 basename；`edits` 是数组就显示 `N edits`；`offset`/`limit` 显示行范围。
+2. **统计优先读 `details`**：`details.added` / `details.removed` 直接可用（tiny-edit 和内置 edit 都给），不要只依赖 `oldText/newText`。
+3. **预览跳过回执头**：如果结果首行与标题重复（`edited <path> (...)`、`<path> · lines ...`），跳到下一条有意义的内容；edit 类优先取第一条 `+` / `-` 行。
+4. **展开时没有 base renderer**：用轻量 diff 着色（`+` 绿、`-` 红、`@@` muted）渲染原始文本，不伪造内容。
+5. **不按包名写死**：用 schema 签名识别同类工具（`edits[].from` 且没有 `oldText` → anchor edit；`anchors` 参数 → hashline read），这样 `pi-hashline-edit` 等同类工具也能受益。
+6. 如果 tiny-edit 以后自己加了 renderer，包装层会自动用上（`innerContext` 已处理 `lastComponent`），不需要改 compact。
+
+**v0.1 验收**：把 tiny-edit 的 `edit` / `read` 加入探针 fixture，折叠行数 ≤3、标题含 `+N -M` 或行范围、预览含实际变更行、展开可见完整 diff。
 
 ---
 
@@ -342,7 +368,7 @@ v0.2 只实现 `show / reload / preset`；`set` 放 v0.3。
 
 ## 10. 测试策略
 
-1. **无头渲染探针**（已有）：`scripts/probe-render.mjs` 加载扩展、捕获 resolver、用宿主 `ToolExecutionComponent` 真渲染。
+1. **无头渲染探针**（已有）：`scripts/probe-render.mjs` 加载扩展、捕获 resolver、用宿主 `ToolExecutionComponent` 真渲染；`scripts/probe-tool.mjs` 针对 `registerTool` 注册的工具，可对比原生与包装后的行。
 2. **快照测试**：`tests/render.test.mjs` 用 `node:test` 断言每种场景的行数组（running/success/error/multiline/image/custom/expanded/narrow）。
 3. **策略测试**：`resolvePolicy` 的优先级、非法配置回退、子工具键。
 4. **兼容矩阵**：Pi 1.5.x（最低）与 1.9.x（当前）；Node 22.19+。
@@ -356,7 +382,7 @@ v0.2 只实现 `show / reload / preset`；`set` 放 v0.3。
 | 阶段 | 内容 | 验收 |
 |---|---|---|
 | **M0（本次）** | git 仓库、README、规划、对比文档、隔离实验室、探针 | `git log` 有一次初始提交；`pi list` 在实验室内为空；探针可跑 |
-| **v0.1 两行** | resolver 包装、Line/Frame、错误/耗时、兜底、快照测试 | 5 个场景通过；展开输出与 base 一致；不改会话/上下文 |
+| **v0.1 两行** | resolver 包装、Line/Frame、错误/耗时、无 renderer 工具兜底、快照测试 | 6 个场景通过；tiny-edit 的 edit/read 折叠 ≤3 行；展开输出与 base 一致；不改会话/上下文 |
 | **v0.2 可控** | 配置加载、策略优先级、`/compact-tools show/reload/preset` | 改配置后 `reload` 立即生效；非法 JSON 有警告并回退 |
 | **v0.3 分组** | 事件驱动分组、head 卡片、计数摘要、失败聚合 | 连续 5 个 read 占 1 行；展开逐个可见；用户消息切组 |
 | **v0.4 预览** | bash tail、edit/write 统计、窄终端、图片计数 | 40 列不溢出；长输出不撑屏 |
