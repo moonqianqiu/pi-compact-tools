@@ -1,0 +1,372 @@
+import { stripTerminalSequences, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { displayPath, firstStringArg, formatBytes, formatDuration, lineCount, sanitizeLabel, textLines, textOf, } from "../util.js";
+function recordOf(args) {
+    return args && typeof args === "object" ? args : {};
+}
+function numeric(value) {
+    return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+function capCount(count) {
+    return count >= 1000 ? "999+" : String(count);
+}
+function plural(count, one, many) {
+    return count === 1 ? one : many;
+}
+function pathOf(args, cwd) {
+    const record = recordOf(args);
+    return displayPath(record.file_path ?? record.path, cwd);
+}
+function quoted(value) {
+    try {
+        return JSON.stringify(value);
+    }
+    catch {
+        return `"${sanitizeLabel(value)}"`;
+    }
+}
+function parseExitCode(text) {
+    const match = text.match(/\b(?:exit(?:ed)?(?: with)? code|exit)\s*[:=]?\s*(-?\d+)\b/i);
+    if (!match)
+        return undefined;
+    const value = Number(match[1]);
+    return Number.isFinite(value) ? value : undefined;
+}
+function countDiff(text) {
+    let added = 0;
+    let removed = 0;
+    for (const raw of text.split(/\r?\n/)) {
+        const line = raw.trimEnd();
+        if (line.startsWith("+++") || line.startsWith("---"))
+            continue;
+        if (line.startsWith("+"))
+            added++;
+        else if (line.startsWith("-"))
+            removed++;
+    }
+    return { added, removed };
+}
+function firstDiffLine(lines) {
+    for (const line of lines) {
+        const text = line.trimStart();
+        if (/^\+\s|^\+\S/.test(text) && !text.startsWith("+++"))
+            return text;
+    }
+    for (const line of lines) {
+        const text = line.trimStart();
+        if (/^-\s|^-\S/.test(text) && !text.startsWith("---"))
+            return text;
+    }
+    return undefined;
+}
+function renderedLines(component, width) {
+    if (!component)
+        return [];
+    try {
+        return component
+            .render(Math.max(1, width))
+            .map((line) => sanitizeLabel(stripTerminalSequences(line)))
+            .filter(Boolean);
+    }
+    catch {
+        return [];
+    }
+}
+function readStatsWithTotal(args, total, lines) {
+    const record = recordOf(args);
+    const offset = numeric(record.offset) ?? 1;
+    const limit = numeric(record.limit);
+    const totalLines = total ?? (lines.length > 1 ? lines.length - 1 : undefined);
+    if (totalLines && totalLines > 0) {
+        if (limit && limit > 0) {
+            const end = Math.min(totalLines, offset + limit - 1);
+            return `${offset}-${end}/${totalLines}`;
+        }
+        return `${totalLines} lines`;
+    }
+    if (limit && limit > 0)
+        return `${offset}-${offset + limit - 1}`;
+    return undefined;
+}
+function editStats(args, state, lines) {
+    const details = (state.result?.details ?? {});
+    const added = numeric(details.added);
+    const removed = numeric(details.removed);
+    if (added !== undefined || removed !== undefined) {
+        return `+${added ?? 0} -${removed ?? 0}`;
+    }
+    const diff = typeof details.diff === "string" ? details.diff : lines.join("\n");
+    const counts = countDiff(diff);
+    if (counts.added || counts.removed)
+        return `+${counts.added} -${counts.removed}`;
+    for (const line of lines) {
+        const match = line.match(/\(([+-]?\d+)\s+([+-]?\d+)\)/);
+        if (match) {
+            let plus = 0;
+            let minus = 0;
+            for (const token of [match[1], match[2]]) {
+                const value = Math.abs(Number(token));
+                if (token?.startsWith("-"))
+                    minus += value;
+                else
+                    plus += value;
+            }
+            if (plus || minus)
+                return `+${plus} -${minus}`;
+        }
+    }
+    const record = recordOf(args);
+    const editCount = Array.isArray(record.edits) ? record.edits.length : 0;
+    if (editCount > 0)
+        return `${editCount} ${plural(editCount, "edit", "edits")}`;
+    if (typeof record.oldText === "string" && typeof record.newText === "string")
+        return "1 edit";
+    return undefined;
+}
+function grepStats(text, lines) {
+    if (/no matches/i.test(text))
+        return "0 matches";
+    const files = new Set();
+    let matches = 0;
+    for (const line of lines) {
+        if (line.startsWith("...") || line.startsWith("[Truncated"))
+            continue;
+        const match = line.match(/^(.+?):(\d+)(?::\d+)?:/);
+        if (match) {
+            matches++;
+            files.add(match[1] ?? "");
+        }
+    }
+    if (matches === 0)
+        return "0 matches";
+    const fileSuffix = files.size > 0 ? ` · ${capCount(files.size)} ${plural(files.size, "file", "files")}` : "";
+    return `${capCount(matches)} ${plural(matches, "match", "matches")}${fileSuffix}`;
+}
+function plainCount(text, lines, singular, pluralWord) {
+    if (/no (?:files|entries|results)/i.test(text))
+        return `0 ${pluralWord}`;
+    const visible = lines.filter((line) => !line.startsWith("...") && !line.startsWith("[Truncated"));
+    const count = visible.length;
+    return `${capCount(count)} ${plural(count, singular, pluralWord)}`;
+}
+function bashPreview(text, lines, running) {
+    if (running)
+        return lines[lines.length - 1] ?? "… running";
+    return lines[lines.length - 1] ?? "(no output)";
+}
+function editPreview(args, state, lines, width) {
+    const fromResult = firstDiffLine(lines);
+    if (fromResult)
+        return fromResult;
+    const details = (state.result?.details ?? {});
+    if (typeof details.diff === "string") {
+        const fromDetails = firstDiffLine(details.diff.split(/\r?\n/));
+        if (fromDetails)
+            return fromDetails;
+    }
+    const fromBase = firstDiffLine(renderedLines(state.callBase, width));
+    if (fromBase)
+        return fromBase;
+    const record = recordOf(args);
+    const edits = Array.isArray(record.edits) ? record.edits : [];
+    const first = edits[0];
+    if (first && typeof first === "object") {
+        const edit = first;
+        const from = edit.from;
+        const text = edit.text;
+        if (typeof from === "string" && from.trim()) {
+            if (typeof text === "string") {
+                const count = lineCount(text);
+                return `${from} → ${count} ${plural(count, "line", "lines")}`;
+            }
+            return `${from} → ${edits.length} ${plural(edits.length, "edit", "edits")}`;
+        }
+    }
+    if (edits.length > 0)
+        return `${edits.length} ${plural(edits.length, "edit", "edits")}`;
+    return undefined;
+}
+function writeStats(args) {
+    const content = recordOf(args).content;
+    if (typeof content !== "string")
+        return undefined;
+    return `+${lineCount(content)} ${plural(lineCount(content), "line", "lines")} · ${formatBytes(Buffer.byteLength(content, "utf8"))}`;
+}
+function runningStats(toolName, state, context) {
+    if (state.hasResult && !context.isPartial)
+        return undefined;
+    switch (toolName) {
+        case "read":
+            return "reading…";
+        case "grep":
+        case "find":
+            return "searching…";
+        case "ls":
+            return "listing…";
+        case "write":
+            return "writing…";
+        case "bash":
+        case "powershell": {
+            const elapsed = state.startedAt ? Date.now() - state.startedAt : undefined;
+            return formatDuration(context.durationMs ?? elapsed) ?? "running…";
+        }
+        case "edit": {
+            return "editing…";
+        }
+        default:
+            return undefined;
+    }
+}
+function targetOf(toolName, args, cwd) {
+    const record = recordOf(args);
+    switch (toolName) {
+        case "read":
+        case "write":
+        case "edit":
+            return pathOf(args, cwd);
+        case "bash":
+        case "powershell": {
+            const command = sanitizeLabel(record.command);
+            return command || "";
+        }
+        case "grep": {
+            const pattern = sanitizeLabel(record.pattern);
+            return pattern ? quoted(pattern) : "";
+        }
+        case "find": {
+            const pattern = sanitizeLabel(record.pattern);
+            return pattern ? quoted(pattern) : "";
+        }
+        case "ls":
+            return displayPath(record.path, cwd) || ".";
+        default: {
+            const value = firstStringArg(args);
+            return value ? sanitizeLabel(value) : "";
+        }
+    }
+}
+export function buildSummary(input) {
+    const { toolName, args, state, context, width } = input;
+    const result = state.result;
+    const text = result ? textOf(result) : "";
+    const lines = result ? textLines(result) : [];
+    const running = !state.hasResult || context.isPartial;
+    const target = targetOf(toolName, args, context.cwd);
+    let stats;
+    let preview;
+    let previewKind = "normal";
+    if (state.isError && result) {
+        preview = lines[0] ?? text.split(/\r?\n/).find(Boolean) ?? "failed";
+        previewKind = "error";
+        return { toolName, target, preview, previewKind };
+    }
+    switch (toolName) {
+        case "read": {
+            const details = (result?.details ?? {});
+            const detailLines = numeric(details.lines);
+            const headerTotal = lines[0]?.match(/\bof\s+(\d+)\b/)?.[1];
+            stats = readStatsWithTotal(args, detailLines ?? (headerTotal ? Number(headerTotal) : undefined), lines);
+            if (running)
+                stats = "reading…";
+            break;
+        }
+        case "edit": {
+            stats = editStats(args, state, lines);
+            if (running)
+                stats = "editing…";
+            if (input.policy.density === "preview")
+                preview = editPreview(args, state, lines, width);
+            previewKind = "diff";
+            break;
+        }
+        case "bash":
+        case "powershell": {
+            if (state.isError) {
+                const code = parseExitCode(text);
+                stats = code === undefined ? "failed" : `exit ${code}`;
+            }
+            else if (running) {
+                const elapsed = state.startedAt ? Date.now() - state.startedAt : undefined;
+                stats = formatDuration(context.durationMs ?? elapsed) ?? "running…";
+            }
+            else {
+                const elapsed = state.startedAt ? Date.now() - state.startedAt : undefined;
+                stats = formatDuration(context.durationMs ?? elapsed);
+            }
+            preview = bashPreview(text, lines, running);
+            previewKind = running ? "muted" : "success";
+            break;
+        }
+        case "grep":
+            stats = running ? "searching…" : grepStats(text, lines);
+            break;
+        case "find":
+            stats = running ? "searching…" : plainCount(text, lines, "file", "files");
+            break;
+        case "ls":
+            stats = running ? "listing…" : plainCount(text, lines, "entry", "entries");
+            break;
+        case "write": {
+            stats = running ? "writing…" : writeStats(args);
+            break;
+        }
+        default: {
+            preview = lines[0] ?? (result ? "[no output]" : undefined);
+            if (result) {
+                const images = result.content.filter((part) => part.type === "image").length;
+                if (!preview && images > 0)
+                    preview = `[${images} ${plural(images, "image", "images")}]`;
+            }
+            previewKind = "normal";
+            break;
+        }
+    }
+    if (running && !stats)
+        stats = runningStats(toolName, state, context);
+    if (running && input.policy.density === "preview" && preview === undefined) {
+        preview = toolName === "edit" ? "editing…" : "… running";
+    }
+    if (!running && input.policy.density === "preview" && preview === undefined) {
+        preview = toolName === "edit" ? undefined : "(no output)";
+    }
+    return { toolName, target, stats, preview, previewKind };
+}
+function marker(theme, expanded, error) {
+    if (error)
+        return theme.fg("error", "✗");
+    if (expanded)
+        return theme.fg("accent", "▾");
+    return theme.fg("dim", "▸");
+}
+export function renderTitleLine(theme, summary, width, expanded, error) {
+    const head = `${marker(theme, expanded, error)} ${theme.fg("toolTitle", theme.bold(summary.toolName))}` +
+        (summary.target ? ` ${theme.fg("accent", summary.target)}` : "");
+    const statsText = summary.stats && width >= 50 ? ` ${theme.fg("muted", `· ${summary.stats}`)}` : "";
+    if (!statsText)
+        return truncateToWidth(head, width, "…", false);
+    const headWidth = Math.max(1, width - visibleWidth(statsText));
+    return truncateToWidth(`${truncateToWidth(head, headWidth, "…", false)}${statsText}`, width, "…", false);
+}
+export function renderPreviewLine(theme, summary, width) {
+    if (!summary.preview)
+        return undefined;
+    const text = summary.preview;
+    if (summary.previewKind === "error") {
+        return truncateToWidth(`${theme.fg("error", `✗ ${text}`)}`, width, "…", false);
+    }
+    if (summary.previewKind === "diff") {
+        if (text.startsWith("+"))
+            return truncateToWidth(theme.fg("toolDiffAdded", text), width, "…", false);
+        if (text.startsWith("-"))
+            return truncateToWidth(theme.fg("toolDiffRemoved", text), width, "…", false);
+        if (text.startsWith("@@"))
+            return truncateToWidth(theme.fg("toolDiffContext", text), width, "…", false);
+    }
+    if (summary.previewKind === "success") {
+        return truncateToWidth(theme.fg("success", `✓ ${text}`), width, "…", false);
+    }
+    if (summary.previewKind === "muted") {
+        return truncateToWidth(theme.fg("muted", text), width, "…", false);
+    }
+    return truncateToWidth(theme.fg("toolOutput", text), width, "…", false);
+}
+//# sourceMappingURL=summarize.js.map

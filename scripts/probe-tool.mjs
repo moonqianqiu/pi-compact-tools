@@ -64,7 +64,7 @@ function fakePi(onTool) {
 
 const tools = new Map();
 const targetMod = await import(moduleUrl(target));
-const factory = targetMod.default ?? targetMod.compactTools;
+const factory = targetMod.default?.default ?? targetMod.default ?? targetMod.compactTools;
 if (typeof factory !== "function") throw new Error("target has no default export");
 await factory(fakePi((def) => tools.set(def.name, def)));
 

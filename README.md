@@ -2,49 +2,74 @@
 
 一个只改显示、不改执行的 [Pi](https://pi.dev) 工具行渲染扩展。
 
-默认把每个工具调用压成两行：标题 + 一行结果预览；`Ctrl+O` 或点击展开后，恢复该工具原本的渲染器（语法高亮、diff、图片都不丢）。
+默认把工具调用压成 **1 行标题 + 可选 1 行预览**；点击结果区域或按 `Ctrl+O` 展开后，恢复该工具原本的渲染器（语法高亮、diff、图片都不丢）。
 
-> 状态：M0（仓库与实验室搭建完成，v0.1 尚未实现）。设计稿见 [design.md](docs/design.md)（待确认），路线见 [项目规划](docs/project-plan.zh-CN.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
+> 当前：v0.1 渲染内核已实现（per-tool 密度、展开无损、无 renderer 工具兜底）。分组与配置在 v0.2 / v0.3 规划中。设计稿见 [design.md](docs/design.md)，路线见 [项目规划](docs/project-plan.zh-CN.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
 
-## 目标
+## 折叠形态
 
-- **Render-only**：不改工具执行、不改会话记录、不改模型上下文。
-- **Public API only**：只依赖 `pi.registerToolRenderer()` 等公开接口，不 patch `Container` / `InteractiveMode`。
-- **按工具策略**：read 一行、bash 预览两行、grep 只报数量、edit 报增删行数，而不是一刀切。
-- **渐进披露**：折叠时安静，展开时是原生体验。
-- **可测试**：无头渲染探针，不启动 TUI 也能看到真实行输出。
+| 工具 | 折叠内容行 | 说明 |
+|---|---:|---|
+| `read` | 1 | 标题 + 行号范围 / 总行数 |
+| `grep` | 1 | 标题 + 匹配数、文件数 |
+| `find` | 1 | 标题 + 文件数 |
+| `ls` | 1 | 标题 + 条目数 |
+| `write` | 1 | 标题 + 写入行数、字节数 |
+| `edit` | 2 | 标题 + `+N -M`，预览一行 diff |
+| `bash` / `powershell` | 2 | 标题 + 耗时 / 退出码，预览最后一行输出 |
+| 错误 | 2 | 标题 + 首行错误；任何模式都不隐藏 |
+| MCP / 无 renderer 工具 | 2 | 标题 + 首行结果；绝不铺开 JSON 参数 |
+| 展开 | 原生 | 有 renderer 走 renderer；无 renderer 用轻量文本 / diff 兜底 |
 
-## 非目标
+宽度不足 50 列时，标题里的统计会自动隐藏，避免挤压目标名；40 列下不溢出。
 
-- 不做全量 TUI 接管（输入框、footer、主题）。
-- 不向工具 schema 注入字段，不重新注册工具，不改工具调用参数。
-- 不往 assistant 消息里注入展示文本。
+## 不做什么
+
+- 不重新注册工具，不改 schema、参数、`prepareArguments`。
+- 不改工具执行、不往 assistant 消息注入展示文本、不改会话记录。
+- 不 patch `Container` / `InteractiveMode` / `AssistantMessageComponent`。
+- 不接管 `Ctrl+O`。展开状态只读宿主传入的 `ctx.expanded`，点击仍由 Pi 的 `ToolExecutionComponent` 处理。
+
+## 设计约束
+
+- **Render-only**：只通过公开的 `pi.registerToolRenderer()` 包装 `next()`。
+- **单一事实来源**：折叠行不缓存结果，每次 `render(width)` 读取共享的 `RowState`；`renderResult` 先记录状态，宿主随后渲染时标题统计立即更新。
+- **展开无损**：内置 `edit` 是 `renderShell: "self"`，展开时直接复用它的原生组件，避免二次包框；默认 shell 的工具用 `Frame` 复刻 Pi 的 `contentBox` 上下留白与背景。
+- **无 renderer 兜底**：第三方工具（如 `pi-tiny-better-edit` 的 `read` / `edit`）只显示标题、统计和一行结果，不把参数 JSON 当正文。
 
 ## 开发
 
 仓库内的 `.pi-lab/` 是隔离实验室：独立 `PI_CODING_AGENT_DIR`，不会读写系统 `~/.pi`。
 
 ```powershell
-# 初始化实验室（本地安装 Pi 宿主，隔离 agent 目录）
-pwsh scripts/setup-lab.ps1
+npm install
+npm run build
+npm test
 
-# 无头渲染探针：加载扩展并打印真实行输出
+# 无头探针：加载构建产物，打印真实行输出
 cd .pi-lab
-node ..\scripts\probe-render.mjs "@nicknisi/pi-compact-tools"
+node ..\scripts\probe-builtins.mjs ..\dist\index.js
+node ..\scripts\probe-render.mjs ..\dist\index.js
 
-# 针对 registerTool 注册的工具（如 pi-tiny-better-edit），可对比原生与包装后的行
-node --experimental-transform-types ..\scripts\probe-tool.mjs ".\plugins\tiny-edit\index.ts" edit "@nicknisi/pi-compact-tools"
+# 对比 pi-tiny-better-edit 的原生/包装行（需要 jiti 加载 TS）
+node --import "file:///D:/WindLight/Documents/Code/GitHub/pi-tiny-better-edit/node_modules/jiti/lib/jiti-register.mjs" `
+  ..\scripts\probe-tool.mjs .\plugins\tiny-edit\index.ts read ..\dist\index.js
 ```
+
+`scripts/probe-render.mjs` 只覆盖 bash 的成功 / 运行中 / 错误 / 展开场景；`scripts/probe-builtins.mjs` 覆盖内置工具、40 列、edit 展开和无 renderer 工具。
 
 ## 目录
 
 ```
-docs/        设计与对比文档
-scripts/     实验室初始化、无头渲染探针
-src/         （v0.1 起）扩展源码
-tests/       （v0.1 起）渲染快照与策略测试
+src/           扩展源码
+  policy.ts    按工具的折叠密度
+  state.ts     每个 ToolExecutionComponent 共享的 RowState
+  render/      CompactLines、Frame、summary、wrapper
+scripts/       无头渲染探针
+tests/         渲染断言（node:test）
+docs/          设计与对比文档
 ```
 
 ## License
 
-MIT（待添加 LICENSE 文件）。
+MIT。第三方包只做架构对比，未复制源码；见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

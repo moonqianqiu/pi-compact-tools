@@ -1,0 +1,17 @@
+import type { Component } from "@earendil-works/pi-tui";
+/**
+ * Structural subset of Pi's ToolRenderContext that this extension reads. Keeping it local avoids
+ * importing a host-internal module path; component callbacks are always called by Pi itself.
+ */
+export interface ToolRenderContext {
+    cwd: string;
+    isPartial: boolean;
+    isError: boolean;
+    durationMs?: number;
+    expanded: boolean;
+    outputPad: number;
+    state: unknown;
+    lastComponent?: Component;
+    invalidate?: () => void;
+}
+//# sourceMappingURL=context.d.ts.map

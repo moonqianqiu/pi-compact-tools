@@ -1,0 +1,195 @@
+import type {
+	AgentToolResult,
+	Theme,
+	ThemeBg,
+	ToolRendererResolver,
+	ToolRenderers,
+	ToolRenderResultOptions,
+} from "@earendil-works/pi-coding-agent";
+import type { Component } from "@earendil-works/pi-tui";
+import { Text } from "@earendil-works/pi-tui";
+import { resolvePolicy } from "../policy.js";
+import { rowState, type RowState } from "../state.js";
+import { textOf } from "../util.js";
+import type { ToolRenderContext } from "./context.js";
+import { Frame } from "./frame.js";
+import { CompactLines } from "./line.js";
+import { buildSummary, renderPreviewLine, renderTitleLine } from "./summarize.js";
+import { Zero } from "./zero.js";
+
+const ZERO = new Zero();
+const COMPACT_MARK = Symbol.for("pi-compact-tools.renderer");
+
+function isCompactRenderer(base: ToolRenderers | undefined): boolean {
+	return Boolean(base && (base as ToolRenderers & { [COMPACT_MARK]?: boolean })[COMPACT_MARK]);
+}
+
+function backgroundToken(context: ToolRenderContext, state: RowState): ThemeBg {
+	if (context.isError || state.isError) return "toolErrorBg";
+	if (context.isPartial || !state.hasResult) return "toolPendingBg";
+	return "toolSuccessBg";
+}
+
+function innerContext(
+	context: ToolRenderContext,
+	expanded: boolean,
+	lastComponent: Component | undefined,
+	outputPad = 0,
+): ToolRenderContext {
+	return {
+		...context,
+		expanded,
+		outputPad,
+		lastComponent,
+	};
+}
+
+function callBase(
+	base: ToolRenderers | undefined,
+	args: unknown,
+	theme: Theme,
+	context: ToolRenderContext,
+	state: RowState,
+	expanded: boolean,
+	outputPad = 0,
+): Component | undefined {
+	if (!base?.renderCall) return undefined;
+	try {
+		return base.renderCall(args as never, theme, innerContext(context, expanded, state.callBase, outputPad) as never);
+	} catch {
+		return undefined;
+	}
+}
+
+function resultBase(
+	base: ToolRenderers | undefined,
+	result: AgentToolResult<unknown>,
+	options: ToolRenderResultOptions,
+	theme: Theme,
+	context: ToolRenderContext,
+	state: RowState,
+	outputPad = 0,
+): Component | undefined {
+	if (!base?.renderResult) return undefined;
+	try {
+		return base.renderResult(
+			result as never,
+			{ ...options, expanded: true },
+			theme,
+			innerContext(context, true, state.resultBase, outputPad) as never,
+		);
+	} catch {
+		return undefined;
+	}
+}
+
+function fallbackResult(result: AgentToolResult<unknown>, theme: Theme): Component {
+	const text = textOf(result);
+	const images = result.content.filter((part) => part.type === "image").length;
+	if (!text.trim() && images === 0) {
+		return new Text(theme.fg("muted", "(no output)"), 0, 0);
+	}
+	const lines = text
+		.split(/\r?\n/)
+		.map((line) => {
+			if (line.startsWith("+++") || line.startsWith("---") || line.startsWith("@@")) {
+				return theme.fg("toolDiffContext", line);
+			}
+			if (line.startsWith("+")) return theme.fg("toolDiffAdded", line);
+			if (line.startsWith("-")) return theme.fg("toolDiffRemoved", line);
+			return theme.fg("toolOutput", line);
+		});
+	if (images > 0) lines.push(theme.fg("muted", `[${images} ${images === 1 ? "image" : "images"}]`));
+	return new Text(lines.join("\n"), 0, 0);
+}
+
+function createCompactRenderers(toolName: string, base: ToolRenderers | undefined): ToolRenderers {
+	const policy = resolvePolicy(toolName);
+	const selfShell = base?.renderShell === "self";
+	const renderers: ToolRenderers = {
+		renderShell: "self",
+		renderCall(args, theme, context) {
+			const state = rowState(context);
+			state.startedAt ??= Date.now();
+
+			if (context.expanded) {
+				const baseCall = callBase(base, args, theme, context, state, true, selfShell ? context.outputPad : 0);
+				state.callBase = baseCall;
+				// The built-in edit renderer is self-framed: it already owns padding and background.
+				// Reusing it verbatim keeps expanded output pixel-identical to native Pi.
+				if (selfShell && baseCall) return baseCall;
+				const inner =
+					baseCall ??
+					new CompactLines(
+						(width) => {
+							const summary = buildSummary({ toolName, args, state, context, policy, width });
+							return [renderTitleLine(theme, summary, width, true, state.isError)];
+						},
+						(text) => text,
+						0,
+					);
+				return new Frame(
+					inner,
+					(text) => theme.bg(backgroundToken(context, state), text),
+					true,
+					() => !state.hasResult,
+					context.outputPad,
+				);
+			}
+
+			// The built-in edit renderer computes its diff preview asynchronously. Keep its
+			// component alive even while collapsed so that preview can appear without a result.
+			if (toolName === "edit" && base?.renderCall) {
+				state.callBase = callBase(base, args, theme, context, state, false) ?? state.callBase;
+			}
+
+			const paint = (text: string) => theme.bg(backgroundToken(context, state), text);
+			return new CompactLines(
+				(width) => {
+					const summary = buildSummary({ toolName, args, state, context, policy, width });
+					const lines = [renderTitleLine(theme, summary, width, false, state.isError)];
+					if (policy.density === "preview" || policy.density === "generic" || state.isError) {
+						const preview = renderPreviewLine(theme, summary, width);
+						if (preview) lines.push(`  ${preview}`);
+					}
+					return lines;
+				},
+				paint,
+				context.outputPad,
+			);
+		},
+		renderResult(result, options, theme, context) {
+			const state = rowState(context);
+			state.hasResult = true;
+			state.isError = context.isError;
+			state.result = result;
+
+			if (context.expanded) {
+				const inner =
+					resultBase(base, result, options, theme, context, state, selfShell ? context.outputPad : 0) ??
+					fallbackResult(result, theme);
+				state.resultBase = inner;
+				if (selfShell && base?.renderResult) return inner;
+				return new Frame(
+					inner,
+					(text) => theme.bg(backgroundToken(context, state), text),
+					false,
+					() => true,
+					context.outputPad,
+				);
+			}
+
+			// Collapsed rows are rendered entirely by renderCall's CompactLines. The result
+			// component only records state, so a 1-line tool never grows a second empty line.
+			return ZERO;
+		},
+	};
+	Object.defineProperty(renderers, COMPACT_MARK, { value: true });
+	return renderers;
+}
+
+export const compactToolsResolver: ToolRendererResolver = (toolName, next) => {
+	const base = next();
+	if (isCompactRenderer(base)) return base;
+	return createCompactRenderers(toolName, base);
+};
