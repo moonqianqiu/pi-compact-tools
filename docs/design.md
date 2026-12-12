@@ -1,6 +1,6 @@
 # pi-compact-tools · 设计稿
 
-> 状态：**已确认（2026-12-12）**。v0.1 渲染内核、v0.2 连续探索分组、v0.3.0 配置/预设/组开关均已实现；历史会话重建留到后续版本。
+> 状态：**已确认（2026-12-12）**。v0.1 渲染内核、v0.2 连续读取/搜索合并、v0.3.0 配置/预设/组开关均已实现；历史会话重建留到后续版本。
 > 目的：先把"长什么样、什么时候显示什么、哪些不做"定死，避免实现完才发现方向不对。
 > 行数说明：下文说"1 行 / 2 行"均指**内容行**，不含 Pi 在每个工具前固定加的那一个空行。
 
@@ -303,6 +303,7 @@ args 流式到达 ──► renderCall（pending）
 ```json
 {
   "version": 1,
+  "language": "zh-CN",
   "default": { "mode": "line", "showDuration": false },
   "tools": {
     "read":  { "mode": "line" },
@@ -319,6 +320,7 @@ args 流式到达 ──► renderCall（pending）
 ```
 
 `mode`：`line` / `preview` / `count` / `stat` / `generic` / `native`（`hidden` 暂缓到后续版本）。
+`line` / `count` / `stat` 目前渲染等价，都是 1 行标题 + 工具自带统计；保留三个名字是为了配置语义。`preview` / `generic` 为 2 行，`native` 交回宿主。
 优先级：精确工具名 > 子工具键（`mcp:search`）> 内置 kind > `default`。
 
 ### 6.2 命令
@@ -332,7 +334,7 @@ args 流式到达 ──► renderCall（pending）
 /compact-tools group on|off
 ```
 
-配置页使用 Pi 的 `ctx.ui.custom` + `SettingsList`：预设、分组开关、默认密度、预览上限和每个工具的密度；`↑/↓` 选择，`Enter` 切换，`Esc` 关闭。页面改动会立即写入 `config.json`；`show/group/preset` 命令仍只改运行时配置。
+配置页使用 Pi 的 `ctx.ui.custom` + `SettingsList`：语言（中文 / English）、预设、分组开关、默认密度、预览上限和每个工具的密度；`↑/↓` 选择，`Enter` 切换，`Esc` 关闭。页面改动会立即写入 `config.json`；`show/group/preset` 命令仍只改运行时配置。
 
 预设：
 

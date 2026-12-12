@@ -2,9 +2,9 @@
 
 一个只改显示、不改执行的 [Pi](https://pi.dev) 工具行渲染扩展。
 
-默认把工具调用压成 **1 行标题 + 可选 1 行预览**；连续的探索类调用（`read` / `grep` / `find` / `ls`）会合并成一张组卡。点击或用宿主 `Ctrl+O` 展开后，恢复各工具原本的渲染器（语法高亮、diff、图片都不丢）。
+默认把工具调用压成 **1 行标题 + 可选 1 行预览**；连续的读取/搜索类调用（`read` / `grep` / `find` / `ls`）会合并成一张组卡。点击或用宿主 `Ctrl+O` 展开后，恢复各工具原本的渲染器（语法高亮、diff、图片都不丢）。
 
-> 当前：v0.3 实现“按工具折叠 + 连续探索分组 + 配置/预设/组开关 + 交互式配置页”。历史会话重建在后续版本；设计稿见 [design.md](docs/design.md)，路线见 [项目规划](docs/project-plan.zh-CN.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
+> 当前：v0.3 实现“按工具折叠 + 连续读取/搜索合并 + 配置/预设/组开关 + 交互式配置页（中英文）”。历史会话重建在后续版本；设计稿见 [design.md](docs/design.md)，路线见 [项目规划](docs/project-plan.zh-CN.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
 
 ## 安装
 
@@ -44,7 +44,7 @@ git push origin main --follow-tags
 
 宽度不足 50 列时，标题里的统计会自动隐藏，避免挤压目标名；40 列下不溢出。
 
-## 连续探索分组
+## 连续读取/搜索合并
 
 只有**连续**的 `read` / `grep` / `find` / `ls` 会成组，且至少 2 个调用：
 
@@ -71,6 +71,7 @@ git push origin main --follow-tags
 
 ```json
 {
+  "language": "zh-CN",
   "default": { "mode": "generic" },
   "tools": {
     "read": { "mode": "line" },
@@ -92,6 +93,8 @@ git push origin main --follow-tags
 - `generic`：标题 + 首行结果；
 - `native`：该工具完全交回原生 renderer，不做折叠。
 
+注意：目前 `line` / `count` / `stat` 的渲染结果等价，都是 1 行标题 + 该工具自带的统计；三个名字暂时只是语义标签。真正改变行数的是 `preview` / `generic`（2 行）和 `native`（交回宿主）。
+
 优先级：**精确工具名 > 子工具前缀（如 `mcp`）> 内置工具默认 > `default`**。配置写错不会崩：非法 JSON 或非法字段会回退默认值并给出 warning。
 
 命令：
@@ -105,7 +108,7 @@ git push origin main --follow-tags
 /compact-tools preset quiet|balanced|verbose
 ```
 
-配置页支持：预设、连续探索分组开关、默认密度、预览上限，以及每个工具的密度。`↑/↓` 选择，`Enter` 切换，`Esc` 关闭；修改会立即写入 `config.json`。
+配置页支持：语言（中文 / English）、预设、连续读取/搜索合并开关、默认密度、预览上限，以及每个工具的密度。`↑/↓` 选择，`Enter` 切换，`Esc` 关闭；修改会立即写入 `config.json`。
 
 预设只改折叠密度，不改分组开关：
 

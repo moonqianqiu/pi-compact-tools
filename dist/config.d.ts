@@ -1,4 +1,5 @@
 export type DisplayMode = "line" | "preview" | "count" | "stat" | "generic" | "native";
+export type UiLanguage = "zh-CN" | "en";
 export interface ToolConfig {
     mode?: DisplayMode;
 }
@@ -7,6 +8,7 @@ export interface GroupingConfig {
     kinds: string[];
 }
 export interface CompactConfig {
+    language: UiLanguage;
     default: ToolConfig;
     tools: Record<string, ToolConfig>;
     grouping: GroupingConfig;
@@ -15,7 +17,9 @@ export interface CompactConfig {
 export type PresetName = "quiet" | "balanced" | "verbose";
 export declare const DISPLAY_MODES: readonly ["line", "preview", "count", "stat", "generic", "native"];
 export declare const PRESET_NAMES: readonly ["balanced", "quiet", "verbose"];
+export declare const UI_LANGUAGES: readonly ["zh-CN", "en"];
 export declare function isDisplayMode(value: string): value is DisplayMode;
+export declare function isUiLanguage(value: string): value is UiLanguage;
 export declare function isPresetName(value: string): value is PresetName;
 export declare function createDefaultConfig(): CompactConfig;
 export declare function cloneConfig(config: CompactConfig): CompactConfig;

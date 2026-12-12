@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 
 export type DisplayMode = "line" | "preview" | "count" | "stat" | "generic" | "native";
+export type UiLanguage = "zh-CN" | "en";
 
 export interface ToolConfig {
 	mode?: DisplayMode;
@@ -14,6 +15,7 @@ export interface GroupingConfig {
 }
 
 export interface CompactConfig {
+	language: UiLanguage;
 	default: ToolConfig;
 	tools: Record<string, ToolConfig>;
 	grouping: GroupingConfig;
@@ -24,13 +26,19 @@ export type PresetName = "quiet" | "balanced" | "verbose";
 
 export const DISPLAY_MODES = ["line", "preview", "count", "stat", "generic", "native"] as const satisfies readonly DisplayMode[];
 export const PRESET_NAMES = ["balanced", "quiet", "verbose"] as const satisfies readonly PresetName[];
+export const UI_LANGUAGES = ["zh-CN", "en"] as const satisfies readonly UiLanguage[];
 
 const DISPLAY_MODE_SET = new Set<DisplayMode>(DISPLAY_MODES);
+const UI_LANGUAGE_SET = new Set<UiLanguage>(UI_LANGUAGES);
 const DEFAULT_GROUP_KINDS = ["read", "grep", "find", "ls"];
 const DEFAULT_PREVIEW_MAX_CHARS = 64 * 1024;
 
 export function isDisplayMode(value: string): value is DisplayMode {
 	return DISPLAY_MODE_SET.has(value as DisplayMode);
+}
+
+export function isUiLanguage(value: string): value is UiLanguage {
+	return UI_LANGUAGE_SET.has(value as UiLanguage);
 }
 
 export function isPresetName(value: string): value is PresetName {
@@ -39,6 +47,7 @@ export function isPresetName(value: string): value is PresetName {
 
 export function createDefaultConfig(): CompactConfig {
 	return {
+		language: "zh-CN",
 		default: { mode: "generic" },
 		tools: {
 			read: { mode: "line" },
@@ -88,6 +97,12 @@ function parseConfig(raw: unknown): { config: CompactConfig; warnings: string[] 
 	const warnings: string[] = [];
 	if (!isRecord(raw)) {
 		return { config, warnings: ["config 顶层必须是对象，已回退默认值"] };
+	}
+
+	const language = raw.language;
+	if (language !== undefined) {
+		if (typeof language === "string" && isUiLanguage(language)) config.language = language;
+		else warnings.push(`language 无效：${String(language)}`);
 	}
 
 	const defaultConfig = raw.default;
@@ -210,6 +225,7 @@ export function presetConfig(name: PresetName): CompactConfig {
  */
 export function applyPresetConfig(config: CompactConfig, name: PresetName): CompactConfig {
 	const next = presetConfig(name);
+	next.language = config.language;
 	next.grouping = { ...config.grouping };
 	next.previewMaxChars = config.previewMaxChars;
 	// Presets only define the known built-in tools; do not discard custom entries.

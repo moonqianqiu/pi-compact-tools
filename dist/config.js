@@ -3,17 +3,23 @@ import { dirname, join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 export const DISPLAY_MODES = ["line", "preview", "count", "stat", "generic", "native"];
 export const PRESET_NAMES = ["balanced", "quiet", "verbose"];
+export const UI_LANGUAGES = ["zh-CN", "en"];
 const DISPLAY_MODE_SET = new Set(DISPLAY_MODES);
+const UI_LANGUAGE_SET = new Set(UI_LANGUAGES);
 const DEFAULT_GROUP_KINDS = ["read", "grep", "find", "ls"];
 const DEFAULT_PREVIEW_MAX_CHARS = 64 * 1024;
 export function isDisplayMode(value) {
     return DISPLAY_MODE_SET.has(value);
+}
+export function isUiLanguage(value) {
+    return UI_LANGUAGE_SET.has(value);
 }
 export function isPresetName(value) {
     return PRESET_NAMES.includes(value);
 }
 export function createDefaultConfig() {
     return {
+        language: "zh-CN",
         default: { mode: "generic" },
         tools: {
             read: { mode: "line" },
@@ -50,6 +56,13 @@ function parseConfig(raw) {
     const warnings = [];
     if (!isRecord(raw)) {
         return { config, warnings: ["config 顶层必须是对象，已回退默认值"] };
+    }
+    const language = raw.language;
+    if (language !== undefined) {
+        if (typeof language === "string" && isUiLanguage(language))
+            config.language = language;
+        else
+            warnings.push(`language 无效：${String(language)}`);
     }
     const defaultConfig = raw.default;
     if (isRecord(defaultConfig)) {
@@ -175,6 +188,7 @@ export function presetConfig(name) {
  */
 export function applyPresetConfig(config, name) {
     const next = presetConfig(name);
+    next.language = config.language;
     next.grouping = { ...config.grouping };
     next.previewMaxChars = config.previewMaxChars;
     // Presets only define the known built-in tools; do not discard custom entries.

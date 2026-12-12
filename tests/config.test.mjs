@@ -69,6 +69,7 @@ test("loadConfig reads a real file under an isolated agent dir", () => {
 		writeFileSync(
 			path,
 			JSON.stringify({
+				language: "en",
 				default: { mode: "line" },
 				tools: { bash: { mode: "count" }, read: { mode: "native" } },
 				grouping: { enabled: false, kinds: ["read"] },
@@ -77,6 +78,7 @@ test("loadConfig reads a real file under an isolated agent dir", () => {
 		);
 		const result = loadConfig(dir);
 		assert.equal(result.warning, undefined);
+		assert.equal(result.config.language, "en");
 		assert.equal(result.config.default.mode, "line");
 		assert.equal(result.config.tools.bash?.mode, "count");
 		assert.equal(result.config.tools.read?.mode, "native");
@@ -111,6 +113,7 @@ test("invalid fields are ignored with warnings instead of crashing", () => {
 		writeFileSync(
 			path,
 			JSON.stringify({
+				language: "fr",
 				default: { mode: "wat" },
 				tools: { bash: { mode: "nope" } },
 				grouping: { enabled: "yes", kinds: [] },
@@ -119,6 +122,7 @@ test("invalid fields are ignored with warnings instead of crashing", () => {
 		);
 		const result = loadConfig(dir);
 		assert.ok(result.warning);
+		assert.equal(result.config.language, "zh-CN");
 		assert.equal(result.config.default.mode, "generic");
 		assert.equal(result.config.tools.bash?.mode, "preview");
 		assert.equal(result.config.grouping.enabled, true);

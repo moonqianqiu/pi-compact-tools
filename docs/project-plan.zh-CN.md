@@ -323,7 +323,7 @@ v0.3.0 实现 `show / reload / group / preset` 和 `ctx.ui.custom` 配置页；�
 
 ## 8. 分组设计（v0.3）
 
-**目标**：同一段连续探索（read/grep/find/ls）折叠成一行，例如：
+**目标**：同一段连续读取/搜索（read/grep/find/ls）折叠成一行，例如：
 
 ```
 ▸ Explored 3 files, searched 2 patterns        (click to expand)

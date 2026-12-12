@@ -31,14 +31,25 @@ test("config page renders and Enter applies a preset", async () => {
 		await openConfigPage(ctx);
 		const lines = component.render(80);
 		assert.ok(lines.some((line) => line.includes("pi-compact-tools · 配置")));
+		assert.ok(lines.some((line) => line.includes("语言 / Language")));
 		assert.ok(lines.some((line) => line.includes("预设")));
-		assert.ok(lines.some((line) => line.includes("连续探索分组")));
+		assert.ok(lines.some((line) => line.includes("连续读取/搜索合并")));
 
-		// The selected first item is preset=balanced; Enter cycles to quiet.
+		// The selected item starts at preset=balanced; Enter cycles to quiet.
 		component.handleInput("\r");
-		const written = JSON.parse(readFileSync(getConfigPath(dir), "utf8"));
+		let written = JSON.parse(readFileSync(getConfigPath(dir), "utf8"));
 		assert.equal(written.default.mode, "line");
 		assert.equal(written.tools.read.mode, "line");
+		assert.equal(written.language, "zh-CN");
+
+		// Move up to Language and cycle 中文 -> English.
+		component.handleInput("\x1b[A");
+		component.handleInput("\r");
+		const englishLines = component.render(80);
+		assert.ok(englishLines.some((line) => line.includes("pi-compact-tools · Settings")));
+		assert.ok(englishLines.some((line) => line.includes("Merge consecutive reads")));
+		written = JSON.parse(readFileSync(getConfigPath(dir), "utf8"));
+		assert.equal(written.language, "en");
 	} finally {
 		if (previous === undefined) delete process.env.PI_CODING_AGENT_DIR;
 		else process.env.PI_CODING_AGENT_DIR = previous;

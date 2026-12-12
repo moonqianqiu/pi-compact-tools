@@ -12,8 +12,9 @@ import {
 	saveConfig,
 } from "../dist/config.js";
 
-test("config page preset keeps grouping, preview limit and custom tools", () => {
+test("config page preset keeps grouping, preview limit, language and custom tools", () => {
 	const base = createDefaultConfig();
+	base.language = "en";
 	base.grouping.enabled = false;
 	base.previewMaxChars = 128;
 	base.tools.custom = { mode: "native" };
@@ -21,10 +22,19 @@ test("config page preset keeps grouping, preview limit and custom tools", () => 
 	const next = applyConfigChange(base, "preset", "verbose");
 	assert.equal(next.config.tools.read.mode, "preview");
 	assert.equal(next.config.tools.bash.mode, "preview");
+	assert.equal(next.config.language, "en");
 	assert.equal(next.config.grouping.enabled, false);
 	assert.equal(next.config.previewMaxChars, 128);
 	assert.equal(next.config.tools.custom.mode, "native");
 	assert.equal(next.resetGrouping, false);
+});
+
+test("config page can switch the page language", () => {
+	const english = applyConfigChange(createDefaultConfig(), "language", "English");
+	assert.equal(english.config.language, "en");
+	const chinese = applyConfigChange(english.config, "language", "中文");
+	assert.equal(chinese.config.language, "zh-CN");
+	assert.throws(() => applyConfigChange(createDefaultConfig(), "language", "fr"));
 });
 
 test("config page grouping off asks for a reset", () => {
