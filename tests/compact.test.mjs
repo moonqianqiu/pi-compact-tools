@@ -10,6 +10,7 @@ import {
 	initTheme,
 } from "@earendil-works/pi-coding-agent";
 import extension from "../dist/index.js";
+import { createDefaultConfig, presetConfig, setConfig } from "../dist/config.js";
 import { resetGrouping } from "../dist/grouping.js";
 
 initTheme("dark", false);
@@ -24,6 +25,9 @@ function makeResolver() {
 		},
 		registerTool() {
 			calls.push("registerTool");
+		},
+		registerCommand(name) {
+			calls.push(`registerCommand:${name}`);
 		},
 		getFlag() { return undefined; },
 		getAllTools() { return []; },
@@ -64,7 +68,7 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
 const plain = (lines) => lines.map((line) => stripTerminalSequences(line).trim());
 
 test("render-only: never registers or replaces a tool", () => {
-	assert.deepEqual(calls, ["registerToolRenderer"]);
+	assert.deepEqual(calls, ["registerToolRenderer", "registerCommand:compact-tools"]);
 });
 
 test("read collapses to one content row with range stats", () => {
@@ -134,7 +138,81 @@ test("expanded edit strips reverse video even without self shell", () => {
 	assert.ok(!lines.some((line) => line.includes("\x1b[7m")));
 });
 
+test("quiet preset collapses bash and edit to one content line", () => {
+	setConfig(presetConfig("quiet"));
+	try {
+		const bash = plain(render("bash", { command: "pnpm test" }, {
+			content: [{ type: "text", text: "Test run started\nall good" }],
+		}, { base: createBashToolDefinition(cwd) }));
+		assert.equal(bash.length, 2);
+		assert.match(bash[1], /^▸ bash pnpm test/);
+
+		const edit = plain(render("edit", { path: "src/a.ts", edits: [{ oldText: "a", newText: "b" }] }, {
+			content: [{ type: "text", text: "edited src/a.ts (+1 -1)" }],
+			details: { diff: "@@ -1,1 +1,1 @@\n-a\n+b", firstChangedLine: 1 },
+		}, { base: createEditToolDefinition(cwd) }));
+		assert.equal(edit.length, 2);
+	} finally {
+		setConfig(createDefaultConfig());
+	}
+});
+
+test("group off renders consecutive reads as independent rows", async () => {
+	const config = createDefaultConfig();
+	config.grouping.enabled = false;
+	setConfig(config);
+	resetGrouping();
+	try {
+		const definition = resolver("read", () => createReadToolDefinition(cwd));
+		const a = createComponent("read", { path: "src/a.ts", offset: 1, limit: 40 }, {
+			content: [{ type: "text", text: "src/a.ts · lines 1-1 of 1\n  1|a1b|a" }],
+			details: {},
+		}, { definition });
+		const b = createComponent("read", { path: "src/b.ts", offset: 1, limit: 40 }, {
+			content: [{ type: "text", text: "src/b.ts · lines 1-1 of 1\n  1|k3f|b" }],
+			details: {},
+		}, { definition });
+		await tick();
+		const first = plain(a.render(78));
+		const second = plain(b.render(78));
+		assert.match(first[1], /^▸ read src\/a\.ts/);
+		assert.match(second[1], /^▸ read src\/b\.ts/);
+		assert.equal(second.length, 2);
+	} finally {
+		setConfig(createDefaultConfig());
+		resetGrouping();
+	}
+});
+
+test("verbose preset gives read a preview line", () => {
+	setConfig(presetConfig("verbose"));
+	try {
+		const lines = plain(render("read", { path: "src/auth.ts", offset: 1, limit: 40 }, {
+			content: [{ type: "text", text: "src/auth.ts · lines 1-1 of 1\n  1|a1b|import x" }],
+			details: {},
+		}, { base: createReadToolDefinition(cwd) }));
+		assert.equal(lines.length, 3);
+		assert.match(lines[2], /1\|a1b\|import x/);
+	} finally {
+		setConfig(createDefaultConfig());
+		resetGrouping();
+	}
+});
+
+test("native mode hands the tool back to its base renderer", () => {
+	const config = createDefaultConfig();
+	config.tools.read = { mode: "native" };
+	setConfig(config);
+	try {
+		const base = createReadToolDefinition(cwd);
+		assert.equal(resolver("read", () => base), base);
+	} finally {
+		setConfig(createDefaultConfig());
+	}
+});
+
 test("expanded read is pixel-identical to native Pi", () => {
+	resetGrouping();
 	const args = { path: "src/auth.ts", offset: 1, limit: 40 };
 	const result = {
 		content: [{ type: "text", text: "src/auth.ts · lines 1-40 of 120\n  1|a1b|import x\n  2|k3f|export y" }],

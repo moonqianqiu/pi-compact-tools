@@ -1,6 +1,7 @@
 import type { AgentToolResult, Theme } from "@earendil-works/pi-coding-agent";
 import type { Component } from "@earendil-works/pi-tui";
 import { stripTerminalSequences, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { getConfig } from "../config.js";
 import type { ToolPolicy } from "../policy.js";
 import type { RowState } from "../state.js";
 import type { ToolRenderContext } from "./context.js";
@@ -271,12 +272,14 @@ function targetOf(toolName: string, args: unknown, cwd: string): string {
 }
 
 export function buildSummary(input: SummarizeInput): Summary {
-	const { toolName, args, state, context, width } = input;
+	const { toolName, args, state, context, width, policy } = input;
 	const result = state.result;
-	const text = result ? textOf(result) : "";
-	const lines = result ? textLines(result) : [];
+	const limit = getConfig().previewMaxChars;
+	const text = result ? textOf(result, limit) : "";
+	const lines = result ? textLines(result, limit) : [];
 	const running = !state.hasResult || context.isPartial;
 	const target = targetOf(toolName, args, context.cwd);
+	const wantsPreview = policy.density === "preview" || policy.density === "generic";
 
 	let stats: string | undefined;
 	let preview: string | undefined;
@@ -295,12 +298,13 @@ export function buildSummary(input: SummarizeInput): Summary {
 			const headerTotal = lines[0]?.match(/\bof\s+(\d+)\b/)?.[1];
 			stats = readStatsWithTotal(args, detailLines ?? (headerTotal ? Number(headerTotal) : undefined), lines);
 			if (running) stats = "reading…";
+			if (wantsPreview) preview = lines[1] ?? lines[0];
 			break;
 		}
 		case "edit": {
 			stats = editStats(args, state, lines);
 			if (running) stats = "editing…";
-			if (input.policy.density === "preview") preview = editPreview(args, state, lines, width);
+			if (wantsPreview) preview = editPreview(args, state, lines, width);
 			previewKind = "diff";
 			break;
 		}
@@ -322,15 +326,22 @@ export function buildSummary(input: SummarizeInput): Summary {
 		}
 		case "grep":
 			stats = running ? "searching…" : grepStats(text, lines);
+			if (wantsPreview) preview = lines.find((line) => /^.+?:\d+(?::\d+)?:/.test(line)) ?? lines[0];
 			break;
 		case "find":
 			stats = running ? "searching…" : plainCount(text, lines, "file", "files");
+			if (wantsPreview) preview = lines[0];
 			break;
 		case "ls":
 			stats = running ? "listing…" : plainCount(text, lines, "entry", "entries");
+			if (wantsPreview) preview = lines[0];
 			break;
 		case "write": {
 			stats = running ? "writing…" : writeStats(args);
+			if (wantsPreview) {
+				const content = recordOf(args).content;
+				preview = typeof content === "string" ? content.split(/\r?\n/)[0] : lines[0];
+			}
 			break;
 		}
 		default: {
@@ -345,10 +356,10 @@ export function buildSummary(input: SummarizeInput): Summary {
 	}
 
 	if (running && !stats) stats = runningStats(toolName, state, context);
-	if (running && input.policy.density === "preview" && preview === undefined) {
+	if (running && wantsPreview && preview === undefined) {
 		preview = toolName === "edit" ? "editing…" : "… running";
 	}
-	if (!running && input.policy.density === "preview" && preview === undefined) {
+	if (!running && wantsPreview && preview === undefined) {
 		preview = toolName === "edit" ? undefined : "(no output)";
 	}
 

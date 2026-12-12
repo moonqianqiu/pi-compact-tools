@@ -16,6 +16,7 @@
 | 2026-12-12 | 不强制全局折叠，只让自己的行默认折叠 | `session_start` 调 `setToolsExpanded(false)`（nicknisi 的做法） | Pi 提供按行/按扩展的折叠 API；否则尊重用户的 Ctrl+O 状态 |
 | 2026-12-12 | 不接管 Ctrl+O，使用宿主 `app.tools.expand`；不注册快捷键、不替换 editor、不 patch InteractiveMode | 自定义 editor 拦截按键；让用户把 `app.tools.expand` 改到别的键后抢 `ctrl+o`；patch `setToolsExpanded` | Pi 开放 per-row 展开 API，或取消 `app.tools.expand` 的 reserved 限制；否则不翻案 |
 | 2026-12-12 | edit diff 的变更词强调从终端反色改为加粗，保留红/绿前景，不出现红绿背景块 | 保留 Pi 原生反色；完全去掉变更词强调 | Pi 的 `renderDiff` 提供关闭 intra-line 反色的公开选项，或终端反色不再产生整块背景 |
+| 2026-12-12 | v0.3.0 的 `group/preset` 命令只改运行时配置，不写 `config.json` | 命令直接改写用户文件；每条命令都做文件合并 | 用户明确要求命令持久化，或配置文件格式支持无损写回 |
 | 2026-12-11 | 不复制 AGPL/GPL 代码；MIT 代码可借鉴但保留声明 | 直接复用 saifymatteo / schovest 的实现 | 永不翻案（法律约束，不是偏好） |
 | 2026-12-12 | 许可证采用 MPL-2.0；保留文件级 copyleft 与 MIT/Apache 代码的兼容空间 | 继续使用本地原 MIT | 出现必须整库 relicensing 的合并或法律要求，或主要贡献者明确要求 MIT/Apache |
 

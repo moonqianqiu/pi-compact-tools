@@ -1,6 +1,6 @@
 # pi-compact-tools · 设计稿
 
-> 状态：**已确认（2026-12-12）**。v0.1 渲染内核、v0.2 连续探索分组均已实现；配置、组开关和历史会话重建留到后续版本。
+> 状态：**已确认（2026-12-12）**。v0.1 渲染内核、v0.2 连续探索分组、v0.3.0 配置/预设/组开关均已实现；历史会话重建留到后续版本。
 > 目的：先把"长什么样、什么时候显示什么、哪些不做"定死，避免实现完才发现方向不对。
 > 行数说明：下文说"1 行 / 2 行"均指**内容行**，不含 Pi 在每个工具前固定加的那一个空行。
 
@@ -15,7 +15,7 @@
 | 错误 | 永远 **2 行**（标题 + 首行错误），任何模式下都不隐藏 |
 | 展开 | 点击 / `Ctrl+O`，恢复原渲染器；无 renderer 时用轻量兜底 |
 | 分组 | v0.2 提供，**默认开启**：仅 read/grep/find/ls，连续 ≥2 个才成组；bash/edit 永不分组 |
-| 配置 | 后续版本：`getAgentDir()/extensions/pi-compact-tools/config.json`；`/compact-tools` 查看/重载/preset |
+| 配置 | v0.3.0 已实现：`getAgentDir()/extensions/pi-compact-tools/config.json`；`/compact-tools` 查看/重载/group/preset |
 | 工具定义 | 零改动：不重注册、不加 schema 字段、不改参数 |
 | 主题 | 沿用 Pi 的 `toolPendingBg/toolSuccessBg/toolErrorBg` 与 `toolTitle/toolOutput/muted/error` |
 
@@ -318,7 +318,7 @@ args 流式到达 ──► renderCall（pending）
 }
 ```
 
-`mode`：`line` / `preview` / `count` / `stat` / `hidden` / `native`。
+`mode`：`line` / `preview` / `count` / `stat` / `generic` / `native`（`hidden` 暂缓到后续版本）。
 优先级：精确工具名 > 子工具键（`mcp:search`）> 内置 kind > `default`。
 
 ### 6.2 命令
@@ -347,7 +347,8 @@ args 流式到达 ──► renderCall（pending）
 |---|---|---|
 | `src/index.ts` | 注册 resolver、生命周期、命令 | 130 |
 | `src/policy.ts` | 模式类型、默认表、优先级解析 | 120 |
-| `src/config.ts` | 读取/校验/保存、preset | 180 |
+| `src/config.ts` | 读取/校验、config 路径、preset | 180 |
+| `src/commands.ts` | `/compact-tools` show/reload/group/preset | 120 |
 | `src/registry.ts` | `getAllTools()` 元数据缓存、schema profile（anchor edit / hashline read） | 100 |
 | `src/state.ts` | RowState、计时器、invalidate 注册表 | 140 |
 | `src/render/line.ts` | 画背景、截断、补宽、缓存 | 160 |
@@ -457,7 +458,7 @@ pi.registerToolRenderer(name, next)
 ## 11. 已确认的 4 件事
 
 1. **默认密度**：按工具区分——read/grep/find/ls/write 1 行，bash/edit 2 行。已确认。
-2. **分组默认**：默认开启，仅对 read/grep/find/ls，连续 ≥2 个才成组。已确认；组开关（`group off`）随配置命令在后续版本补上。
+2. **分组默认**：默认开启，仅对 read/grep/find/ls，连续 ≥2 个才成组。已确认；`group off` 已在 v0.3.0 实现。
 3. **视觉**：保留 Pi 的状态背景色块（pending/success/error）。已确认。
 4. **包名**：`@moonqianqiu/pi-compact-tools`，仓库名保持 `pi-compact-tools`。已确认。
 

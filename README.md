@@ -4,7 +4,7 @@
 
 默认把工具调用压成 **1 行标题 + 可选 1 行预览**；连续的探索类调用（`read` / `grep` / `find` / `ls`）会合并成一张组卡。点击或用宿主 `Ctrl+O` 展开后，恢复各工具原本的渲染器（语法高亮、diff、图片都不丢）。
 
-> 当前：v0.2 已实现“按工具折叠 + 连续探索分组”。配置、组开关和历史会话重建在后续版本；设计稿见 [design.md](docs/design.md)，路线见 [项目规划](docs/project-plan.zh-CN.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
+> 当前：v0.3 实现“按工具折叠 + 连续探索分组 + 配置/预设/组开关”。历史会话重建在后续版本；设计稿见 [design.md](docs/design.md)，路线见 [项目规划](docs/project-plan.zh-CN.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
 
 ## 安装
 
@@ -64,6 +64,53 @@ git push origin main --follow-tags
 - 展开组头会列出每个成员的完整原生输出；组内成员自己不再画行，点组头整体展开/收起。
 - 图片结果不进入组：宿主会在 renderer 之外追加图片，0 行成员可能漏出图片，因此检测到图片后把该成员及后续成员切回独立行。
 - 组本身不维护“打开”状态，只读取宿主传入的 `ctx.expanded`；`Ctrl+O` 和点击仍由 Pi 的 `ToolExecutionComponent` 处理。
+
+## 配置
+
+配置文件：`<agentDir>/extensions/pi-compact-tools/config.json`。`agentDir` 默认是 `~/.pi/agent`，也尊重 `PI_CODING_AGENT_DIR` 和 `--agent-dir`。
+
+```json
+{
+  "default": { "mode": "generic" },
+  "tools": {
+    "read": { "mode": "line" },
+    "bash": { "mode": "preview" },
+    "edit": { "mode": "preview" },
+    "grep": { "mode": "count" }
+  },
+  "grouping": { "enabled": true, "kinds": ["read", "grep", "find", "ls"] },
+  "previewMaxChars": 65536
+}
+```
+
+`mode` 可选：
+
+- `line`：标题一行，无结果预览；
+- `preview`：标题 + 1 行预览；
+- `count`：标题 + 数量统计；
+- `stat`：标题 + 变更统计；
+- `generic`：标题 + 首行结果；
+- `native`：该工具完全交回原生 renderer，不做折叠。
+
+优先级：**精确工具名 > 子工具前缀（如 `mcp`）> 内置工具默认 > `default`**。配置写错不会崩：非法 JSON 或非法字段会回退默认值并给出 warning。
+
+命令：
+
+```text
+/compact-tools                 查看当前配置
+/compact-tools show            同上
+/compact-tools reload          重新读取 config.json
+/compact-tools group on|off    运行时开关分组
+/compact-tools preset quiet|balanced|verbose
+```
+
+预设只改折叠密度，不改分组开关：
+
+- `quiet`：所有工具 1 行，`bash/edit` 不再显示预览；
+- `balanced`：默认按工具密度；
+- `verbose`：所有已知工具都带 1 行预览。
+
+`group` 和 `preset` 是运行时生效；要持久化请直接改 `config.json`。错误行始终可见，不受 preset 影响。
 
 ## 不做什么
 

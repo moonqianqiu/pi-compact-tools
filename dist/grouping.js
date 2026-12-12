@@ -147,6 +147,7 @@ export function resetGrouping() {
     for (const member of members.values()) {
         member.group = undefined;
         member.detached = true;
+        member.invalidate?.();
     }
     members.clear();
     scheduledGroups.clear();

@@ -1,5 +1,5 @@
 import { stripTerminalSequences, truncateToWidth } from "@earendil-works/pi-tui";
-import { GROUP_KIND_ORDER, resolvePolicy } from "../policy.js";
+import { groupKindOrder, resolvePolicy } from "../policy.js";
 import { buildSummary, renderMemberTitle, } from "./summarize.js";
 import { textOf } from "../util.js";
 function groupMembers(group) {
@@ -82,7 +82,7 @@ function groupCounts(members) {
     const counts = new Map();
     for (const member of members)
         counts.set(member.toolName, (counts.get(member.toolName) ?? 0) + 1);
-    return GROUP_KIND_ORDER.filter((kind) => counts.has(kind))
+    return groupKindOrder().filter((kind) => counts.has(kind))
         .map((kind) => `${kind} ${counts.get(kind)}`)
         .join(" · ");
 }

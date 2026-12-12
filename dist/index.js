@@ -1,3 +1,5 @@
+import { registerCommands } from "./commands.js";
+import { loadConfig } from "./config.js";
 import { registerGroupingEvents } from "./grouping.js";
 import { compactToolsResolver } from "./render/compact.js";
 /**
@@ -7,5 +9,11 @@ import { compactToolsResolver } from "./render/compact.js";
 export default function registerCompactTools(pi) {
     pi.registerToolRenderer(compactToolsResolver);
     registerGroupingEvents(pi);
+    registerCommands(pi);
+    pi.on("session_start", (_event, ctx) => {
+        const result = loadConfig();
+        if (result.warning)
+            ctx.ui.notify(`pi-compact-tools 配置：${result.warning}`, "warning");
+    });
 }
 //# sourceMappingURL=index.js.map

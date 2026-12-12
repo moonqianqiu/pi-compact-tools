@@ -75,8 +75,10 @@ function fallbackResult(result, theme) {
     return new Text(lines.join("\n"), 0, 0);
 }
 function createCompactRenderers(toolName, base) {
-    const policy = resolvePolicy(toolName);
     const selfShell = base?.renderShell === "self";
+    const policy = () => resolvePolicy(toolName);
+    if (policy().density === "native" && base)
+        return base;
     const renderers = {
         renderShell: "self",
         renderCall(args, theme, context) {
@@ -102,7 +104,7 @@ function createCompactRenderers(toolName, base) {
                 }
                 const inner = baseCall ??
                     new CompactLines((width) => {
-                        const summary = buildSummary({ toolName, args, state, context, policy, width });
+                        const summary = buildSummary({ toolName, args, state, context, policy: policy(), width });
                         return [renderTitleLine(theme, summary, width, true, state.isError)];
                     }, (text) => text, 0);
                 return new Frame(editEmphasis(toolName, inner), (text) => theme.bg(backgroundToken(context, state), text), true, () => !state.hasResult, context.outputPad);
@@ -114,9 +116,10 @@ function createCompactRenderers(toolName, base) {
             }
             const paint = (text) => theme.bg(backgroundToken(context, state), text);
             return new CompactLines((width) => {
-                const summary = buildSummary({ toolName, args, state, context, policy, width });
+                const summary = buildSummary({ toolName, args, state, context, policy: policy(), width });
                 const lines = [renderTitleLine(theme, summary, width, false, state.isError)];
-                if (policy.density === "preview" || policy.density === "generic" || state.isError) {
+                const dynamicPolicy = policy();
+                if (dynamicPolicy.density === "preview" || dynamicPolicy.density === "generic" || state.isError) {
                     const preview = renderPreviewLine(theme, summary, width);
                     if (preview)
                         lines.push(`  ${preview}`);

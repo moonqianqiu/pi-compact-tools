@@ -118,8 +118,9 @@ function fallbackResult(result: AgentToolResult<unknown>, theme: Theme): Compone
 }
 
 function createCompactRenderers(toolName: string, base: ToolRenderers | undefined): ToolRenderers {
-	const policy = resolvePolicy(toolName);
 	const selfShell = base?.renderShell === "self";
+	const policy = () => resolvePolicy(toolName);
+	if (policy().density === "native" && base) return base;
 	const renderers: ToolRenderers = {
 		renderShell: "self",
 		renderCall(args, theme, context) {
@@ -148,7 +149,7 @@ function createCompactRenderers(toolName: string, base: ToolRenderers | undefine
 					baseCall ??
 					new CompactLines(
 						(width) => {
-							const summary = buildSummary({ toolName, args, state, context, policy, width });
+							const summary = buildSummary({ toolName, args, state, context, policy: policy(), width });
 							return [renderTitleLine(theme, summary, width, true, state.isError)];
 						},
 						(text) => text,
@@ -172,9 +173,10 @@ function createCompactRenderers(toolName: string, base: ToolRenderers | undefine
 			const paint = (text: string) => theme.bg(backgroundToken(context, state), text);
 			return new CompactLines(
 				(width) => {
-					const summary = buildSummary({ toolName, args, state, context, policy, width });
+					const summary = buildSummary({ toolName, args, state, context, policy: policy(), width });
 					const lines = [renderTitleLine(theme, summary, width, false, state.isError)];
-					if (policy.density === "preview" || policy.density === "generic" || state.isError) {
+					const dynamicPolicy = policy();
+					if (dynamicPolicy.density === "preview" || dynamicPolicy.density === "generic" || state.isError) {
 						const preview = renderPreviewLine(theme, summary, width);
 						if (preview) lines.push(`  ${preview}`);
 					}

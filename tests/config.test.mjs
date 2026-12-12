@@ -1,0 +1,136 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { beforeEach, test } from "node:test";
+import {
+	createDefaultConfig,
+	describeConfig,
+	getConfigPath,
+	loadConfig,
+	presetConfig,
+	setConfig,
+	setGroupingEnabled,
+} from "../dist/config.js";
+import { isGroupKind, resolvePolicy } from "../dist/policy.js";
+
+beforeEach(() => setConfig(createDefaultConfig()));
+
+test("default policy keeps per-tool densities and grouping on", () => {
+	assert.equal(resolvePolicy("read").density, "line");
+	assert.equal(resolvePolicy("bash").density, "preview");
+	assert.equal(isGroupKind("read"), true);
+	assert.equal(isGroupKind("bash"), false);
+});
+
+test("exact tool config beats sub-tool key and default", () => {
+	const config = createDefaultConfig();
+	config.default = { mode: "line" };
+	config.tools.read = { mode: "preview" };
+	config.tools.mcp = { mode: "count" };
+	setConfig(config);
+
+	assert.equal(resolvePolicy("read").density, "preview");
+	assert.equal(resolvePolicy("mcp:search").density, "count");
+	assert.equal(resolvePolicy("unknown").density, "line");
+});
+
+test("grouping.enabled and kinds are live", () => {
+	const config = createDefaultConfig();
+	config.grouping.enabled = false;
+	setConfig(config);
+	assert.equal(isGroupKind("read"), false);
+
+	setGroupingEnabled(true);
+	assert.equal(isGroupKind("read"), true);
+});
+
+test("presets map to the expected modes", () => {
+	const quiet = presetConfig("quiet");
+	assert.equal(quiet.tools.read.mode, "line");
+	assert.equal(quiet.tools.bash.mode, "line");
+	assert.equal(quiet.default.mode, "line");
+
+	const verbose = presetConfig("verbose");
+	assert.equal(verbose.tools.read.mode, "preview");
+	assert.equal(verbose.tools.bash.mode, "preview");
+	assert.equal(verbose.default.mode, "preview");
+
+	const balanced = presetConfig("balanced");
+	assert.equal(balanced.tools.read.mode, "line");
+	assert.equal(balanced.tools.bash.mode, "preview");
+});
+
+test("loadConfig reads a real file under an isolated agent dir", () => {
+	const dir = mkdtempSync(join(tmpdir(), "pi-compact-config-"));
+	try {
+		const path = getConfigPath(dir);
+		mkdirSync(join(dir, "extensions", "pi-compact-tools"), { recursive: true });
+		writeFileSync(
+			path,
+			JSON.stringify({
+				default: { mode: "line" },
+				tools: { bash: { mode: "count" }, read: { mode: "native" } },
+				grouping: { enabled: false, kinds: ["read"] },
+				previewMaxChars: 128,
+			}),
+		);
+		const result = loadConfig(dir);
+		assert.equal(result.warning, undefined);
+		assert.equal(result.config.default.mode, "line");
+		assert.equal(result.config.tools.bash?.mode, "count");
+		assert.equal(result.config.tools.read?.mode, "native");
+		assert.equal(result.config.grouping.enabled, false);
+		assert.deepEqual(result.config.grouping.kinds, ["read"]);
+		assert.equal(result.config.previewMaxChars, 128);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("invalid JSON falls back to defaults with a warning", () => {
+	const dir = mkdtempSync(join(tmpdir(), "pi-compact-config-"));
+	try {
+		const path = getConfigPath(dir);
+		mkdirSync(join(dir, "extensions", "pi-compact-tools"), { recursive: true });
+		writeFileSync(path, "{ nope");
+		const result = loadConfig(dir);
+		assert.ok(result.warning?.includes("JSON"));
+		assert.equal(result.config.tools.read?.mode, "line");
+		assert.equal(result.config.grouping.enabled, true);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("invalid fields are ignored with warnings instead of crashing", () => {
+	const dir = mkdtempSync(join(tmpdir(), "pi-compact-config-"));
+	try {
+		const path = getConfigPath(dir);
+		mkdirSync(join(dir, "extensions", "pi-compact-tools"), { recursive: true });
+		writeFileSync(
+			path,
+			JSON.stringify({
+				default: { mode: "wat" },
+				tools: { bash: { mode: "nope" } },
+				grouping: { enabled: "yes", kinds: [] },
+				previewMaxChars: -1,
+			}),
+		);
+		const result = loadConfig(dir);
+		assert.ok(result.warning);
+		assert.equal(result.config.default.mode, "generic");
+		assert.equal(result.config.tools.bash?.mode, "preview");
+		assert.equal(result.config.grouping.enabled, true);
+		assert.equal(result.config.previewMaxChars, 64 * 1024);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("describeConfig reports grouping, modes and path", () => {
+	const text = describeConfig(createDefaultConfig(), "/tmp/config.json").join("\n");
+	assert.match(text, /grouping on/);
+	assert.match(text, /read=line/);
+	assert.match(text, /\/tmp\/config\.json/);
+});
