@@ -1,4 +1,6 @@
 import {
+	createDefaultConfig,
+	DEFAULT_GROUP_KINDS,
 	getConfig,
 	normalizeDisplayMode,
 	type DisplayMode,
@@ -17,18 +19,15 @@ export interface ToolPolicy {
 	density: Density;
 }
 
-const BUILTIN_POLICY: Record<string, ToolPolicy> = {
-	read: { density: "compact" },
-	grep: { density: "compact" },
-	find: { density: "compact" },
-	ls: { density: "compact" },
-	write: { density: "compact" },
-	edit: { density: "diff" },
-	bash: { density: "compact" },
-	powershell: { density: "compact" },
-};
-
-const DEFAULT_GROUP_KINDS = ["read", "grep", "find", "ls"] as const;
+// Built-in densities come from the default configuration itself so the two
+// lists cannot drift apart; the table only backs tools whose config entry was
+// removed programmatically.
+const BUILTIN_POLICY: Record<string, ToolPolicy> = Object.fromEntries(
+	Object.entries(createDefaultConfig().tools).map(([name, tool]) => [
+		name,
+		{ density: normalizeDisplayMode(tool.mode ?? "") ?? "compact" },
+	]),
+);
 
 function fromToolConfig(config: ToolConfig | undefined, toolName: string): ToolPolicy | undefined {
 	if (!config?.mode) return undefined;

@@ -35,7 +35,7 @@ export const UI_LANGUAGES = ["zh-CN", "en"] as const satisfies readonly UiLangua
 const DISPLAY_MODE_SET = new Set<DisplayMode>(DISPLAY_MODES);
 const LEGACY_DISPLAY_MODE_SET = new Set<LegacyDisplayMode>(LEGACY_DISPLAY_MODES);
 const UI_LANGUAGE_SET = new Set<UiLanguage>(UI_LANGUAGES);
-const DEFAULT_GROUP_KINDS = ["read", "grep", "find", "ls"];
+export const DEFAULT_GROUP_KINDS = ["read", "grep", "find", "ls"];
 const DEFAULT_PREVIEW_MAX_CHARS = 64 * 1024;
 
 export function isDisplayMode(value: string): value is DisplayMode {

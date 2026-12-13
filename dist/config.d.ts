@@ -22,6 +22,7 @@ export declare const DISPLAY_MODES: readonly ["compact", "preview", "diff", "nat
 export declare const LEGACY_DISPLAY_MODES: readonly ["line", "count", "stat"];
 export declare const PRESET_NAMES: readonly ["balanced", "quiet", "verbose"];
 export declare const UI_LANGUAGES: readonly ["zh-CN", "en"];
+export declare const DEFAULT_GROUP_KINDS: string[];
 export declare function isDisplayMode(value: string): value is DisplayMode;
 export declare function isLegacyDisplayMode(value: string): value is LegacyDisplayMode;
 /** Canonicalize old config values without changing their rendered behavior. */
