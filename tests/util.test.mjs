@@ -9,6 +9,7 @@ import {
 	formatDuration,
 	lineCount,
 	sanitizeLabel,
+	stripUnsafeFormatting,
 	textLines,
 	textOf,
 	truncateMiddle,
@@ -25,6 +26,13 @@ test("sanitizeLabel strips terminal sequences and control characters", () => {
 	assert.equal(sanitizeLabel(42), "");
 });
 
+test("sanitizeLabel strips bidi and zero-width formatting", () => {
+	assert.equal(sanitizeLabel("src/\u202Eevil\u202C.ts"), "src/evil.ts");
+	assert.equal(sanitizeLabel("a\u200Bb\u200Ec\u200Dd\uFEFFe"), "abcde");
+	assert.equal(sanitizeLabel("a\u2028b"), "a b");
+	assert.equal(stripUnsafeFormatting("a\u2028b"), "a\nb");
+});
+
 test("textOf and textLines honor limits and normalize output", () => {
 	const result = {
 		content: [
@@ -35,6 +43,9 @@ test("textOf and textLines honor limits and normalize output", () => {
 	};
 	assert.equal(textOf(result, 3), "abc");
 	assert.equal(textOf(result, 10), "abc\ndef");
+	assert.equal(textOf({ content: [{ type: "text", text: "a\u001b[31mred\u001b[0m\u202Eb" }] }), "aredb");
+	assert.equal(textOf({ content: [{ type: "text", text: "a\u0007b\rc" }] }), "ab\nc");
+	assert.deepEqual(textLines({ content: [{ type: "text", text: "a\u2028b\u200Bc" }] }), ["a", "bc"]);
 	assert.deepEqual(textLines({ content: [{ type: "text", text: " a\tb\n\n c " }] }), [" a    b", " c"]);
 	assert.equal(lineCount(""), 0);
 	assert.equal(lineCount("a\nb"), 2);

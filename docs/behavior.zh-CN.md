@@ -93,3 +93,7 @@
 - 不 patch `Container` / `InteractiveMode` / `AssistantMessageComponent`。
 - 不接管 `Ctrl+O`；不强制改变用户全局展开偏好。
 - 不做连续 `bash` / `powershell` 分组，不做组内全员二级折叠，不为 `edit` 单独增加模式。
+
+## 终端字符安全
+
+标题、目标、命令、路径和文本预览在渲染前会剥离 ANSI 序列、bidi 控制字符和零宽格式字符（含 ZWJ/ZWNJ），`U+2028` / `U+2029` 会归一为换行。这样工具结果里的不可见字符不能反转、合并或隐藏相邻文本。正常可见的 Unicode 字符保留；依赖 ZWJ/ZWNJ 的组合 emoji 或连字会被拆开。

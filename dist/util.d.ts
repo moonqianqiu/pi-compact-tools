@@ -1,4 +1,5 @@
 export declare const PREVIEW_MAX_CHARS: number;
+export declare function stripUnsafeFormatting(value: string): string;
 export declare function sanitizeLabel(value: unknown): string;
 export declare function textOf(result: {
     content?: readonly {

@@ -1,13 +1,21 @@
 import { isAbsolute, relative, resolve } from "node:path";
 import { stripTerminalSequences, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 export const PREVIEW_MAX_CHARS = 64 * 1024;
+// Bidi controls and zero-width format characters can reorder or hide text in a
+// terminal. They have no place in labels, paths, commands, or preview rows.
+const UNSAFE_FORMATTING = /[\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g;
+const LINE_SEPARATORS = /[\u2028\u2029]/g;
+const CONTROL_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
+export function stripUnsafeFormatting(value) {
+    return value.replace(LINE_SEPARATORS, "\n").replace(UNSAFE_FORMATTING, "");
+}
 export function sanitizeLabel(value) {
     if (typeof value !== "string")
         return "";
-    return stripTerminalSequences(value)
+    return stripUnsafeFormatting(stripTerminalSequences(value))
         .replace(/\r?\n/g, " ")
         .replace(/\t/g, " ")
-        .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ")
+        .replace(CONTROL_CHARS, " ")
         .replace(/\s+/g, " ")
         .trim();
 }
@@ -24,15 +32,13 @@ export function textOf(result, limit = PREVIEW_MAX_CHARS) {
         parts.push(chunk);
         used += chunk.length;
     }
-    return parts.join("\n");
+    const text = parts.join("\n").replace(/\r\n?/g, "\n");
+    return stripUnsafeFormatting(stripTerminalSequences(text)).replace(CONTROL_CHARS, "");
 }
 export function textLines(result, limit = PREVIEW_MAX_CHARS) {
     return textOf(result, limit)
         .split(/\r?\n/)
-        .map((line) => stripTerminalSequences(line)
-        .replace(/\t/g, "    ")
-        .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ")
-        .trimEnd())
+        .map((line) => line.replace(/\t/g, "    ").trimEnd())
         .filter((line) => line.trim().length > 0);
 }
 export function lineCount(text) {
