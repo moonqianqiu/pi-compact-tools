@@ -39,11 +39,16 @@
 
 ## 文档地图
 
-- [设计稿](design.md) — 视觉规格、每工具行为、配置、验收（核心 4 项已确认）
-- [项目规划](project-plan.zh-CN.md) — 目标、原则、架构、路线图
+- [文档索引](README.md) — 当前有效文档与归档入口
+- [设计稿](design.zh-CN.md) — 视觉规格、每工具行为、配置、验收（当前实现规格）
+- [行为摘要](behavior.zh-CN.md) — 折叠形态、分组、历史恢复、边界
+- [配置与命令](configuration.zh-CN.md) — config.json、模式、预设、配置页
+- [开发与测试](development.zh-CN.md) — 本地开发、探针、mock lab
+- [发布流程](release.zh-CN.md) — tag、npm、GitHub Release
 - [Backlog](backlog.zh-CN.md) — 待评估增强、暂不排期与明确不做
 - [版本记录](../CHANGELOG.md) — Keep a Changelog 格式的发布历史
-- [九个插件的对比与实现剖析](pi-compact-tools-comparison.zh-CN.md) — 源码级对照
-- [Socket 评分口径记录](socket-score.md) — 75 分是怎么来的、哪些告警不属于本包
+- [九个插件的对比与实现剖析](comparison.zh-CN.md) — 源码级对照
+- [Socket 评分口径记录](notes/socket-score.zh-CN.md) — 75 分是怎么来的、哪些告警不属于本包
+- [早期项目规划（归档）](archive/project-plan.zh-CN.md) — v0.1–v0.7 阶段历史，不再维护
 - 兼容性矩阵：CI 覆盖最新 Pi × Ubuntu/Windows；旧的 1.9.1 事实记录保留在对比文档中
 - 测试计划：探针、`node:test` 快照、隔离实验室；真机 TUI 验收清单已通过

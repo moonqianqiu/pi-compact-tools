@@ -1,0 +1,57 @@
+# 开发与测试
+
+## 环境
+
+- Node.js `>=22.19.0`
+- npm
+- Pi `>=1.10.0`
+- Windows 可用 PowerShell 5.1 或 7；脚本示例默认在仓库根目录执行
+
+```powershell
+npm install
+npm run build
+npm test
+```
+
+`npm run check` = `typecheck` + `build` + `node --test`。
+
+## 目录
+
+```text
+src/           扩展源码
+  policy.ts    按工具的折叠密度与分组 kinds
+  state.ts     每个 ToolExecutionComponent 共享的 RowState
+  grouping.ts  事件驱动分组注册表与边界
+  history.ts   恢复会话时的历史分组计划（只读 session entries）
+  render/      CompactLines、Frame、summary、GroupCard、wrapper
+scripts/       无头渲染探针、mock lab、release notes
+tests/         渲染与分组断言（node:test）
+docs/          文档与截图
+```
+
+## 无头探针
+
+```powershell
+cd .pi-lab
+node ..\scripts\probe-builtins.mjs ..\dist\index.js
+node ..\scripts\probe-group.mjs ..\dist\index.js
+node ..\scripts\probe-render.mjs ..\dist\index.js
+```
+
+- `probe-render.mjs`：bash 成功 / 运行中 / 错误 / 展开；
+- `probe-builtins.mjs`：内置工具、40 列、edit 展开、无 renderer 工具；
+- `probe-group.mjs`：单行、2/5 成员组、失败组、bash 边界、图片 detach、40 列、关闭后的历史组。
+
+`tests/history.test.mjs` 与 `tests/history-render.test.mjs` 覆盖历史计划、边界、图片 detach、`session_start` seed 和真实 `ToolExecutionComponent` 首帧。
+
+## mock lab
+
+`.pi-lab/` 是隔离实验室：独立 `PI_CODING_AGENT_DIR`，不会读写系统 `~/.pi`。它用零依赖的 OpenAI-compatible mock provider 回放 `read` / `grep` / `find` / `ls` 调用，用来在无模型会话、零 token 的条件下验收真实 TUI。
+
+完整步骤和场景见 [本地 mock provider](mock-lab.zh-CN.md)。
+
+## 相关文档
+
+- [显示行为](behavior.zh-CN.md)
+- [配置与命令](configuration.zh-CN.md)
+- [发布流程](release.zh-CN.md)

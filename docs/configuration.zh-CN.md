@@ -1,0 +1,66 @@
+# 配置与命令
+
+本文只讲配置结构、模式与命令。每工具的实际显示形态见 [显示行为](behavior.zh-CN.md)。
+
+## 配置文件
+
+路径：`<agentDir>/extensions/pi-compact-tools/config.json`。
+
+`agentDir` 默认是 `~/.pi/agent`，也尊重 `PI_CODING_AGENT_DIR` 和 `--agent-dir`。
+
+```json
+{
+  "language": "zh-CN",
+  "default": { "mode": "preview" },
+  "tools": {
+    "read": { "mode": "compact" },
+    "bash": { "mode": "compact" },
+    "powershell": { "mode": "compact" },
+    "edit": { "mode": "diff" },
+    "grep": { "mode": "compact" }
+  },
+  "grouping": { "enabled": true, "kinds": ["read", "grep", "find", "ls"] },
+  "previewMaxChars": 65536
+}
+```
+
+## 显示模式
+
+- `compact`：标题一行，带工具自带的统计，无预览；
+- `preview`：标题 + 1 行预览；
+- `diff`：标题 + 最多 2 行改动，先 `-` 后 `+`；只对 `edit` 生效，其他工具等价于 `preview`；
+- `native`：该工具完全交回原生 renderer，不做折叠。
+
+旧配置里的 `line` / `count` / `stat` 仍可读取，统一规范化为 `compact`；`generic` 规范化为 `preview`，显示效果不变。配置页只展示新的四个模式。
+
+`bash` / `powershell` 默认是 `compact`：成功只显示命令和状态，失败才追加首行错误。想要旧版的“最后一行输出”预览，把对应工具设为 `preview`。
+
+优先级：**精确工具名 > 子工具前缀（如 `mcp`）> 内置工具默认 > `default`**。配置写错不会崩：非法 JSON 或非法字段会回退默认值并给出 warning。
+
+## 命令
+
+```text
+/compact-tools                 打开交互式配置页
+/compact-tools config          同上
+/compact-tools show            查看当前配置摘要
+/compact-tools reload          重新读取 config.json
+/compact-tools group on|off    运行时开关分组
+/compact-tools preset quiet|balanced|verbose
+```
+
+配置页支持：语言（中文 / English）、预设、连续读取/搜索合并开关、默认密度、预览上限，以及每个工具的密度。
+
+- `↑/↓` 选择，`PgUp/PgDn` 翻页，`Enter/空格` 切换，`Esc/Ctrl+C` 关闭。
+- 修改会立即写入 `config.json`。
+- 默认 20 项以内不显示搜索框；缺失的工具 mode 直接显示实际生效值，不出现 `unset`。
+- 保存成功不额外占一行，只有失败时显示错误。
+
+## 预设
+
+预设只改折叠密度，不改分组开关：
+
+- `quiet`：所有工具 1 行，`edit` 也不显示预览；
+- `balanced`：默认按工具密度；`bash` 成功 1 行，`edit` 显示两行 diff；
+- `verbose`：除 `edit` 外所有已知工具都带 1 行预览，`edit` 显示两行 diff；`bash` 也显示最后一行输出。
+
+`show`、`group` 和 `preset` 命令仍只改运行时配置；配置页和直接编辑 `config.json` 会持久化。错误行始终可见，不受 preset 影响。

@@ -1,43 +1,66 @@
 # Backlog（待评估）
 
-> 更新时间：2026-12-12
-> 原则：只记录有真实使用场景的改进；没有触发条件就不排期。当前 `0.7.0` 已交付。
+> 更新时间：2026-12-13
+> 当前版本：`0.7.1`
+> 原则：只记录有真实触发条件的改进；没有需求就保持现状。
 
-## 已交付（0.7.0）
+## 已交付
 
-- **`grep` / `find` 标题显示搜索范围**：非默认 `path` 显示 `in <相对路径>`；默认 cwd、空 path、`.` 不额外变长。`glob` 第一版不进入标题。
-- **组头 running / pending 状态**：live 且组未关闭时，全部 pending 显示 `running…`，部分 pending 显示 `N running`；running 期间抑制耗时，组结束后显示最终耗时。
-- **`grep` / `find` / `ls` 的 limit / truncated 标记**：结果被 limit 或 byte truncation 截断时，可见计数后加 `+`；`grep` 的 `linesTruncated` 追加 `· lines truncated`。
+### 0.7.x
+
+- `grep` / `find` 标题显示非默认搜索范围（`in <路径>`）。
+- `grep` / `find` / `ls` 的 limit / byte truncation 标记：计数后的 `+`，`grep` 的 `lines truncated`。
+- 组头 running / pending：`running…`、`N running`，running 期间抑制耗时。
+- Pi 1.10 `read` 无 header 时的行数统计与预览修复。
+- 真实 TUI 截图、README badge、隔离 mock lab。
+- npm 干净安装验收；publish workflow 从 `CHANGELOG.md` 生成详细 GitHub Release 正文。
+
+### 0.6.x
+
+- 搜索范围、唯一目标摘要、shell 中间截断。
+- 只承诺最新 Pi（`>=1.10.0`）；CI 覆盖 Ubuntu + Windows。
+- 路径目标的 ANSI / 控制字符清理。
+
+### 0.5.x
+
+- 显示模式收敛为 `compact` / `preview` / `diff` / `native`。
+- `edit` 两行 diff；历史会话分组重建；live 分组边界修复。
 
 ## 待评估
 
 ### 1. 工具行文案 i18n
 
 - 现状：配置页支持中英文，但组头/行内仍是 `calls`、`lines`、`failed`、`passed`。
-- 价值：中文界面彻底统一；对中文用户更自然。
-- 注意：会牵动大量测试断言和组头宽度；建议等有明确需求再做。
-- 验收：语言切换只影响显示，不影响配置结构、宽度上限和错误行。
+- 触发条件：中文用户明确反馈组头文案不自然，或需要第三种语言。
+- 影响：会牵动大量测试断言和组头宽度；必须保证语言切换只影响显示，不影响配置结构、宽度上限和错误行。
 
-### 2. README badge 与真实 TUI 截图
+### 2. 配置页按 kind 分组开关
 
-- 现状：README 已有终端示意 SVG，但不是实际终端截图。
-- 可选：CI/npm badge、真实 Pi TUI 截图。
-- 真实截图需要隔离 lab + 终端窗口抓图，不能凭空生成；应标注真实环境、Pi 版本和列宽。
-- 0.7.0 后已加入 `scripts/mock-provider.mjs` 与 `docs/mock-lab.zh-CN.md`，可在隔离 lab 用零 token 的 mock provider 稳定触发工具行；真实终端截图仍待采集。
-- 验收：截图与当前 0.7.x 行为一致；不伪装成其他版本；raw 链接可访问。
+- 现状：`config.json` 已支持 `grouping.kinds`，配置页只保留总开关。
+- 触发条件：用户需要单独关闭 `grep` 或 `find` 分组，而不是整体关闭。
+- 影响：配置页项数增加；需要设计 kind 列表的交互与窄终端布局。
 
-## 暂不排期
+### 3. 50+ 连续 read 的性能基准
 
-- **配置页按 kind 开关分组**：当前 `config.json` 已支持 `grouping.kinds`，配置页只保留总开关；等真实需求出现再做。
-- **CI 每周定时跑 latest Pi**：当前每次 push / PR 都已安装 npm `@latest`；等上游出现一次未提前发现的破坏性变更，或需要无人值守巡检时再加 `schedule`。
-- **大组性能基准（50+ 连续 read）**：当前只有 5 个成员的回归测试；等真实长会话出现卡顿再补基准和上限。
-- **npm 干净环境安装验收**：本轮未做，但不影响 0.7.x 发布；下次发版前可补。
+- 现状：只有 5 个成员的回归测试，没有长会话基准。
+- 触发条件：真实长会话出现可感知卡顿，或组重绘导致滚动掉帧。
+- 验收：50 / 100 个成员的渲染耗时、内存和展开行为有可重复基准。
+
+### 4. CI 每周定时跑 latest Pi
+
+- 现状：每次 push / PR 都已安装 npm `@latest` 并跑测试。
+- 触发条件：上游出现一次 CI 未提前发现的破坏性变更，或需要无人值守巡检。
+- 影响：增加定时任务和失败通知；当前先保持按需运行。
 
 ## 明确不做
 
-- 连续 `bash` / `powershell` 分组
-- 把独立 `todo` 插件合并进来
-- 组内全员二级折叠
-- 为 `edit` 单独增加模式（当前用 `diff`）
-- 旧版 Pi 兼容回退
-- `/compact-tools why`、`unset` 文案、配置页“已保存 · 路径”状态
+- 连续 `bash` / `powershell` 分组。
+- 把独立 `todo` 插件合并进来。
+- 组内全员二级折叠。
+- 为 `edit` 单独增加模式（当前用 `diff`）。
+- 旧版 Pi 兼容回退。
+- `/compact-tools why`、`unset` 文案、配置页“已保存 · 路径”状态。
+
+## 历史文档
+
+早期 v0.1–v0.7 规划已归档到 [archive/project-plan.zh-CN.md](archive/project-plan.zh-CN.md)，不再维护；当前规范以 [design.zh-CN.md](design.zh-CN.md) 和 [decisions.zh-CN.md](decisions.zh-CN.md) 为准。

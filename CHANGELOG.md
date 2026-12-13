@@ -8,6 +8,10 @@
 
 - `publish` workflow 现在从 `CHANGELOG.md` 提取当前 tag 的版本段落生成 GitHub Release 正文，并在 Release 已存在时用同一段落更新；缺少版本段落时回退到 GitHub 自动生成说明。
 
+### Documentation
+
+- 文档拆分为双语 README + `docs/` 专题页；新增显示行为、配置、开发、发布四份职责文档，`THIRD_PARTY_NOTICES.md` 移入 `docs/`，早期项目规划归档。
+
 ## [0.7.1] - 2026-12-13
 
 ### Fixed
