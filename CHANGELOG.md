@@ -2,6 +2,21 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### Added
+
+- `grouping.kinds` 支持 MCP 通配：`mcp` 覆盖全部 `mcp__<server>__<tool>`，`mcp__<server>__*` 只覆盖单个 server；组头计数按第一个命中的 kind 排序。
+- CI 增加每周定时任务（周一 03:00 UTC）对 npm `@latest` 的 Pi 跑完整检查；失败时自动开一个 `latest Pi broke the scheduled CI` issue，同标题已有 open issue 则追加评论。
+
+### Fixed
+
+- `grouping.kinds` 的条目会去掉首尾空白，空白项单独给出 warning；此前 `" mcp "` 之类的写法会静默匹配不到任何工具。
+
+### Documentation
+
+- 配置文档补充手动编辑 `grouping.kinds` 的三个坑（写真实名、通配只支持结尾 `*`、改完必须 reload）；README 双语说明 MCP 通配。
+
 ## [0.7.5] - 2026-12-13
 
 ### Fixed

@@ -27,6 +27,27 @@ test("default policy keeps per-tool densities and grouping on", () => {
 	assert.equal(isGroupKind("bash"), false);
 });
 
+test("MCP kinds match by shorthand and by server wildcard", () => {
+	const config = createDefaultConfig();
+	config.grouping.kinds = ["mcp"];
+	setConfig(config);
+	assert.equal(isGroupKind("mcp__docs__search"), true, "bare `mcp` covers every MCP tool");
+	assert.equal(isGroupKind("mcp__git__commit"), true);
+	assert.equal(isGroupKind("read"), false);
+
+	config.grouping.kinds = ["mcp__docs__*", "read"];
+	setConfig(config);
+	assert.equal(isGroupKind("mcp__docs__search"), true, "server wildcard covers its own tools");
+	assert.equal(isGroupKind("mcp__git__commit"), false, "server wildcard stays on one server");
+	assert.equal(isGroupKind("read"), true);
+	assert.equal(isGroupKind("readonly"), false, "a plain kind stays exact");
+
+	config.default = { mode: "native" };
+	config.grouping.kinds = ["mcp"];
+	setConfig(config);
+	assert.equal(isGroupKind("mcp__docs__search"), false, "native rows never own a group head");
+});
+
 test("exact tool config beats sub-tool key and default", () => {
 	const config = createDefaultConfig();
 	config.default = { mode: "line" };
@@ -137,6 +158,20 @@ test("loadConfig reads a real file under an isolated agent dir", () => {
 		assert.equal(result.config.grouping.enabled, false);
 		assert.deepEqual(result.config.grouping.kinds, ["read"]);
 		assert.equal(result.config.previewMaxChars, 128);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("grouping.kinds trims entries and drops blanks", () => {
+	const dir = mkdtempSync(join(tmpdir(), "pi-compact-config-"));
+	try {
+		const path = getConfigPath(dir);
+		mkdirSync(join(dir, "extensions", "pi-compact-tools"), { recursive: true });
+		writeFileSync(path, JSON.stringify({ grouping: { kinds: [" mcp ", "read", "   "] } }));
+		const result = loadConfig(dir);
+		assert.deepEqual(result.config.grouping.kinds, ["mcp", "read"]);
+		assert.match(result.warning ?? "", /空白项/);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}

@@ -238,6 +238,7 @@
 规则：
 
 - 只合并 `grouping.kinds` 里的工具（默认 read/grep/find/ls），连续 ≥2 个才成组；单个调用保持普通行。
+- `kinds` 的匹配：精确名优先；`mcp` 覆盖所有 `mcp__*`；以 `*` 结尾的项按字面前缀匹配（`mcp__docs__*` 只覆盖该 server）。组头计数按第一个命中的 kind 排序，未命中项按出现顺序追加，保证各段计数之和等于总数。
 - 组内第一个调用是 head，只有 head 画卡片；其他成员渲染 0 行，整行消失。
 - 边界：用户消息、`custom` / `custom_message`、cache-warming 通知、非空 assistant 文本、compaction/branch summary；toolResult 与 thinking 不切组。bash/edit/write 不在 kinds 里，天然切组。
 - head 的标题计数随成员完成递增；每次 `tool_execution_end` 只刷新一次 head。

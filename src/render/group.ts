@@ -2,7 +2,7 @@ import type { Theme, ThemeBg, ToolRenderers } from "@earendil-works/pi-coding-ag
 import type { Component, TuiMouseEvent } from "@earendil-works/pi-tui";
 import { stripTerminalSequences, truncateToWidth } from "@earendil-works/pi-tui";
 import { isHistoricalCall, type GroupMember, type MemberViewCache, type ToolGroup } from "../grouping.js";
-import { groupKindOrder, resolvePolicy } from "../policy.js";
+import { groupKindOrder, kindMatches, resolvePolicy } from "../policy.js";
 import type { ToolRenderContext } from "./context.js";
 import {
 	buildSummary,
@@ -167,13 +167,18 @@ function groupDuration(group: ToolGroup): string | undefined {
 function groupCounts(members: readonly GroupMember[]): string {
 	const counts = new Map<string, number>();
 	for (const member of members) counts.set(member.toolName, (counts.get(member.toolName) ?? 0) + 1);
-	// Known kinds keep their configured order; a kind that left `grouping.kinds`
-	// while the run was open still gets counted so the parts add up to the total.
-	const order = [...groupKindOrder()];
-	for (const kind of counts.keys()) if (!order.includes(kind)) order.push(kind);
-	return order
-		.filter((kind) => counts.has(kind))
-		.map((kind) => `${kind} ${counts.get(kind)}`)
+	// Known kinds keep their configured order, including wildcard kinds: a call is
+	// ranked by the first configured kind that covers it. A kind that left
+	// `grouping.kinds` while the run was open still gets counted at the end so the
+	// parts add up to the total.
+	const order = groupKindOrder();
+	const rank = (name: string) => {
+		const index = order.findIndex((kind) => kindMatches(kind, name));
+		return index < 0 ? order.length : index;
+	};
+	return [...counts.keys()]
+		.sort((a, b) => rank(a) - rank(b))
+		.map((name) => `${name} ${counts.get(name)}`)
 		.join(" · ");
 }
 

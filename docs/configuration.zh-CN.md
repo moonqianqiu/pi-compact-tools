@@ -56,6 +56,16 @@
 - 默认 20 项以内不显示搜索框；缺失的工具 mode 直接显示实际生效值，不出现 `unset`。
 - 保存成功不额外占一行，只有失败时显示错误。
 
+## 手动编辑 `grouping.kinds`
+
+`kinds` 只决定“哪些工具能成为组头”，默认 `["read", "grep", "find", "ls"]`。没有单独的 kind 开关界面，要增删就改 `config.json`，因此有三点要留意：
+
+- **写工具真实名。** 内置工具就是 `read` / `grep` / `find` / `ls`；MCP 工具注册名是 `mcp__<server>__<tool>`，写 `search` 或 `mcp:search` 都不会命中，而且不报 warning。
+- **MCP 用通配。** `"mcp"` 覆盖所有 MCP 工具，`"mcp__docs__*"` 只覆盖某一个 server。通配只支持结尾 `*` 的前缀匹配，不支持中间通配。
+- **改完要 reload。** 直接改文件不会自动生效，执行 `/compact-tools reload`；检测到 `grouping` 变化时会按会话记录重排已上屏的历史组。配置页和 `/preset` 都不会覆盖 `kinds`，手改是安全的。
+
+密度为 `native` 的工具即使写进 `kinds` 也不会分组：原生行不走扩展的 renderer，无法承担组头。
+
 ## 预设
 
 预设只改折叠密度，不改分组开关：

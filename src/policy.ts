@@ -56,9 +56,23 @@ export function resolvePolicy(toolName: string): ToolPolicy {
 	return { density: density === "diff" ? "preview" : density };
 }
 
+/**
+ * Whether one configured kind covers `toolName`. Exact names match as written;
+ * `mcp` is shorthand for every MCP tool (Pi registers them as
+ * `mcp__<server>__<tool>`), and a trailing `*` makes a prefix such as
+ * `mcp__docs__*` cover one server's tools.
+ */
+export function kindMatches(kind: string, toolName: string): boolean {
+	if (kind === toolName) return true;
+	if (kind === "mcp") return toolName.startsWith("mcp__");
+	if (kind.endsWith("*")) return toolName.startsWith(kind.slice(0, -1));
+	return false;
+}
+
 export function isGroupKind(toolName: string): boolean {
 	const config = getConfig();
-	if (!config.grouping.enabled || !config.grouping.kinds.includes(toolName)) return false;
+	if (!config.grouping.enabled) return false;
+	if (!config.grouping.kinds.some((kind) => kindMatches(kind, toolName))) return false;
 	// A native row is rendered by its base renderer and never goes through our
 	// renderCall, so it can never own a group head. Registering it anyway would
 	// leave the group with an unpaintable head and hide every following row.

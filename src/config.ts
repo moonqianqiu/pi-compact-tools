@@ -173,11 +173,14 @@ function parseConfig(raw: unknown): { config: CompactConfig; warnings: string[] 
 			if (!Array.isArray(grouping.kinds)) {
 				warnings.push("grouping.kinds 必须是字符串数组");
 			} else {
-				const kinds = grouping.kinds.filter(
-					(kind): kind is string => typeof kind === "string" && kind.trim().length > 0,
-				);
+				const kinds = grouping.kinds
+					.filter((kind): kind is string => typeof kind === "string")
+					.map((kind) => kind.trim());
 				if (kinds.length !== grouping.kinds.length) warnings.push("grouping.kinds 中存在非字符串项");
-				if (kinds.length > 0) config.grouping.kinds = [...new Set(kinds)];
+				// `mcp ` would silently match nothing, so trim before matching and say so.
+				const usable = kinds.filter((kind) => kind.length > 0);
+				if (usable.length !== kinds.length) warnings.push("grouping.kinds 中存在空白项");
+				if (usable.length > 0) config.grouping.kinds = [...new Set(usable)];
 				else warnings.push("grouping.kinds 不能为空");
 			}
 		}

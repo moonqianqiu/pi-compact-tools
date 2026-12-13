@@ -55,6 +55,7 @@ const harness = makeHarness();
 const readDefinition = harness.resolver("read", () => createReadToolDefinition(cwd));
 const grepDefinition = harness.resolver("grep", () => createGrepToolDefinition(cwd));
 const bashDefinition = harness.resolver("bash", () => createBashToolDefinition(cwd));
+const mcpDefinition = harness.resolver("mcp__docs__search", () => createReadToolDefinition(cwd));
 
 // The extension factory loads config.json; render tests must start from defaults.
 beforeEach(() => setConfig(createDefaultConfig()));
@@ -132,6 +133,30 @@ test("nested tool calls never join a run and never close it", async () => {
 	assert.equal(memberOf("a1")?.group?.members.length, 2, "nested calls must not add members");
 	assert.equal(memberOf("a1")?.group?.closed, false, "nested bash must not cut the run");
 	assert.match(plain(a1.render(78))[1], /^▸ 2 calls · read 2/);
+});
+
+test("wildcard kinds cover MCP tools and keep header order", async () => {
+	const config = createDefaultConfig();
+	config.grouping.kinds = ["read", "mcp"];
+	setConfig(config);
+	try {
+		resetGrouping();
+		const head = row("read", "k1", { path: "a.ts" }, readDefinition);
+		row("mcp__docs__search", "k2", { query: "x" }, mcpDefinition, {
+			content: [{ type: "text", text: "hit" }],
+			details: {},
+		});
+		row("read", "k3", { path: "b.ts" }, readDefinition);
+		await tick();
+
+		assert.match(plain(head.render(78))[1], /^▸ 3 calls · read 2 · mcp__docs__search 1/);
+
+		config.grouping.kinds = ["mcp", "read"];
+		setConfig(config);
+		assert.match(plain(head.render(78))[1], /^▸ 3 calls · mcp__docs__search 1 · read 2/);
+	} finally {
+		setConfig(createDefaultConfig());
+	}
 });
 
 test("repainting historical rows does not adopt them into a live run", async () => {

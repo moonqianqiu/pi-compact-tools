@@ -53,6 +53,8 @@ Only **consecutive** `read` / `grep` / `find` / `ls` calls group, and only when 
 
 A single `read` stays a normal row. `bash` / `edit` / `write`, user messages, `custom` entries, cache-warming notices, and non-empty assistant text break the run; `turn_end`, `toolResult`, and thinking do not. Failed groups collapse to two lines so the error stays visible. Image results detach to their own row and leave the surrounding calls grouped when at least two remain.
 
+Which tools can head a group is set by `grouping.kinds` (default `read` / `grep` / `find` / `ls`). When editing it by hand, use the real tool name; `mcp` covers every MCP tool and `mcp__<server>__*` covers one server. Run `/compact-tools reload` to apply the change.
+
 ## Display modes
 
 - `compact`: one title line with tool stats, no preview.

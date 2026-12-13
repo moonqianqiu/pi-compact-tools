@@ -20,7 +20,8 @@
 - 成员行缓存（`member.viewCache`）与目标派生缓存（`member.derived`）；`npm run bench` 可重复测量 10–500 成员的折叠/展开耗时与 retained heap。
 - 恢复的历史孤立行（有 toolCall、无 toolResult）不再显示 `▸ read …` 占位，展开参数前就能看到真实目标。
 - `native` 往返（配置页 / `/compact-tools reload`）明确提示“只影响新调用，旧行需 `/reload`”。
-- 切换分组 / 重载配置时按 `buildContextEntries()` 重建历史组；确认 TUI / SDK / RPC 的命令上下文都提供 `sessionManager`，无来源时才回退全量重置。
+- `grouping.kinds` 支持 MCP 通配：`mcp` 覆盖全部 MCP 工具，`mcp__<server>__*` 覆盖单个 server；组头计数按第一个匹配的 kind 排序。
+- CI 每周定时跑一次 npm `@latest` 的 Pi；失败时自动开一个 `latest Pi broke the scheduled CI` issue，已有同标题 open issue 则追加评论，不重复开单。
 
 ### 0.6.x
 
@@ -35,33 +36,17 @@
 
 ## 待评估
 
-### 1. 工具行文案 i18n
+### 1. 更长会话的渲染性能
 
-- 现状：配置页支持中英文，但组头/行内仍是 `calls`、`lines`、`failed`、`passed`。
-- 触发条件：中文用户明确反馈组头文案不自然，或需要第三种语言。
-- 影响：会牵动大量测试断言和组头宽度；必须保证语言切换只影响显示，不影响配置结构、宽度上限和错误行。
-
-### 2. 配置页按 kind 分组开关
-
-- 现状：`config.json` 已支持 `grouping.kinds`，配置页只保留总开关。
-- 触发条件：用户需要单独关闭 `grep` 或 `find` 分组，而不是整体关闭。
-- 影响：配置页项数增加；需要设计 kind 列表的交互与窄终端布局。
-
-### 3. 50+ 连续 read 的性能基准
-
-- 现状：已有 `scripts/bench-group.mjs`（`npm run bench`，可重复、带 warm/cold 与 retained heap），0.7.5 起成员行按成员缓存（`member.viewCache`），组头只重画变化的成员。基准（width 100、stub theme、500 成员 / 3002 行）：折叠 ≈0.2ms、展开 ≈0.4ms（缓存前折叠 1.42ms、展开 46.8ms）。组头计数仍是 O(n) 次比较，但不再逐帧解析路径或渲染正文。
+- 现状：已有 `scripts/bench-group.mjs`（`npm run bench`，可重复、带 warm/cold 与 retained heap），0.7.5 起成员行按成员缓存（`member.viewCache`），组头只重画变化的成员。基准（width 100、stub theme、500 成员 / 3002 行）：折叠 ≈0.2ms、展开 ≈0.4ms（缓存前折叠 1.42ms、展开 46.8ms）。组头计数仍是 O(n) 比较（含一条 `kinds` 匹配），但不再逐帧解析路径或渲染正文。
 - 触发条件：真实长会话出现可感知卡顿，或组重绘导致滚动掉帧。
 - 验收：50 / 100 个成员的渲染耗时、内存和展开行为有可重复基准。
 - 备注：不设 CI 硬阈值（机器差异大）；需要时手动跑 `npm run bench` 对比。暂不做成员上限清理：缓存后 1000 成员 × 8 行 retained heap ≈3.1 MB，上限会改变可见输出（截断或分页），等真实占用成为问题再设计。
 
-### 4. CI 每周定时跑 latest Pi
-
-- 现状：每次 push / PR 都已安装 npm `@latest` 并跑测试。
-- 触发条件：上游出现一次 CI 未提前发现的破坏性变更，或需要无人值守巡检。
-- 影响：增加定时任务和失败通知；当前先保持按需运行。
-
 ## 明确不做
 
+- 工具行文案 i18n（2026-12-13 决定）。默认语言是 `zh-CN`，文案跟随 language 会牵动现有断言与四档组头截断；另开“行文案语言”并默认英文等于没解决痛点。重估条件：中文用户明确反馈文案不自然，或需要第三种语言，且愿意承担测试迁移。
+- 配置页按 kind 分组开关（2026-12-13 决定）。`grouping.kinds` 手改一个数组即可，配置页加列表项会拉长窄终端交互；已改为补文档 + 支持 MCP 通配。重估条件：非技术用户需要频繁切换，或配置页已有可复用的二级列表交互。
 - 连续 `bash` / `powershell` 分组。
 - 把独立 `todo` 插件合并进来。
 - 组内全员二级折叠。

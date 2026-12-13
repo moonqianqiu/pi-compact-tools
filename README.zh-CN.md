@@ -53,6 +53,8 @@ pi install npm:@moonqianqiu/pi-compact-tools
 
 单个 `read` 仍是普通一行。`bash` / `edit` / `write`、用户消息、`custom` 条目、cache-warming 通知和非空 assistant 文本会切断当前组；`turn_end`、`toolResult` 和 thinking 不切。失败组折叠为 2 行，错误不会被吞掉。图片结果单独一行；前后成员仍满足“连续 ≥2 个”时继续成组。
 
+哪些工具能成为组头由 `grouping.kinds` 决定（默认 `read` / `grep` / `find` / `ls`）。手动编辑时写工具真实名；MCP 工具可用 `mcp` 覆盖全部，或用 `mcp__<server>__*` 只覆盖一个 server。改完执行 `/compact-tools reload` 才生效。
+
 ## 显示模式
 
 - `compact`：标题一行，带工具自带的统计，无预览；

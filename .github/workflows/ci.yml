@@ -4,13 +4,19 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Weekly check against the latest published Pi, so an upstream break shows up
+  # even when nothing was pushed. Failures open (or append to) one issue.
+  schedule:
+    - cron: "0 3 * * 1"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # Keep the scheduled run in its own group: otherwise a push to main at the
+  # same minute cancels the weekly check before it can report an upstream break.
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -40,3 +46,30 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm pack --dry-run
+
+  notify-upstream:
+    # One issue for both OS jobs: the matrix fails twice for the same upstream
+    # break, and a per-job step would open two issues.
+    needs: [test]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: latest Pi broke the scheduled CI
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      SHA: ${{ github.sha }}
+    steps:
+      - name: Open or update the upstream issue
+        run: |
+          BODY="$(printf 'The weekly run against `@earendil-works/pi-coding-agent@latest` failed.\n\nRun: %s\nCommit: %s\n\nAt least one OS job in the matrix failed; open the run to see which.\nIf the workflow stops triggering, re-enable it under Actions (GitHub pauses schedules after 60 days without commits).\n' "$RUN_URL" "$SHA")"
+          EXISTING="$(gh issue list --state open --search "in:title \"$TITLE\"" --limit 5 --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1 || true)"
+          if [ -z "$EXISTING" ]; then
+            gh issue create --title "$TITLE" --body "$BODY"
+          else
+            gh issue comment "$EXISTING" --body "$BODY"
+          fi

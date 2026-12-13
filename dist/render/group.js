@@ -1,6 +1,6 @@
 import { stripTerminalSequences, truncateToWidth } from "@earendil-works/pi-tui";
 import { isHistoricalCall } from "../grouping.js";
-import { groupKindOrder, resolvePolicy } from "../policy.js";
+import { groupKindOrder, kindMatches, resolvePolicy } from "../policy.js";
 import { buildSummary, renderMemberTitle, targetOf, } from "./summarize.js";
 import { getConfig } from "../config.js";
 import { isSettled } from "../state.js";
@@ -138,15 +138,18 @@ function groupCounts(members) {
     const counts = new Map();
     for (const member of members)
         counts.set(member.toolName, (counts.get(member.toolName) ?? 0) + 1);
-    // Known kinds keep their configured order; a kind that left `grouping.kinds`
-    // while the run was open still gets counted so the parts add up to the total.
-    const order = [...groupKindOrder()];
-    for (const kind of counts.keys())
-        if (!order.includes(kind))
-            order.push(kind);
-    return order
-        .filter((kind) => counts.has(kind))
-        .map((kind) => `${kind} ${counts.get(kind)}`)
+    // Known kinds keep their configured order, including wildcard kinds: a call is
+    // ranked by the first configured kind that covers it. A kind that left
+    // `grouping.kinds` while the run was open still gets counted at the end so the
+    // parts add up to the total.
+    const order = groupKindOrder();
+    const rank = (name) => {
+        const index = order.findIndex((kind) => kindMatches(kind, name));
+        return index < 0 ? order.length : index;
+    };
+    return [...counts.keys()]
+        .sort((a, b) => rank(a) - rank(b))
+        .map((name) => `${name} ${counts.get(name)}`)
         .join(" · ");
 }
 function pendingCount(members) {
