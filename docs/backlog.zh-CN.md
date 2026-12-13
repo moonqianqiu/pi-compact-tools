@@ -23,6 +23,7 @@
 - 现状：README 已有终端示意 SVG，但不是实际终端截图。
 - 可选：CI/npm badge、真实 Pi TUI 截图。
 - 真实截图需要隔离 lab + 终端窗口抓图，不能凭空生成；应标注真实环境、Pi 版本和列宽。
+- 0.7.0 后已加入 `scripts/mock-provider.mjs` 与 `docs/mock-lab.zh-CN.md`，可在隔离 lab 用零 token 的 mock provider 稳定触发工具行；真实终端截图仍待采集。
 - 验收：截图与当前 0.7.x 行为一致；不伪装成其他版本；raw 链接可访问。
 
 ## 暂不排期
