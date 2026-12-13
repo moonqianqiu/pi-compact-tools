@@ -53,7 +53,7 @@
 - [配置与命令](configuration.zh-CN.md) — config.json、模式、预设、配置页
 - [开发与测试](development.zh-CN.md) — 本地开发、探针、mock lab
 - [发布流程](release.zh-CN.md) — tag、npm、GitHub Release
-- [Backlog](backlog.zh-CN.md) — 待评估增强、暂不排期与明确不做
+- [Backlog](backlog.zh-CN.md) — 观察中、明确不做与 0.7.x 已交付
 - [版本记录](../CHANGELOG.md) — Keep a Changelog 格式的发布历史
 - [九个插件的对比与实现剖析](comparison.zh-CN.md) — 源码级对照
 - [Socket 评分口径记录](notes/socket-score.zh-CN.md) — 75 分是怎么来的、哪些告警不属于本包

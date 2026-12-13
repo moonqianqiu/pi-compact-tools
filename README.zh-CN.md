@@ -102,7 +102,7 @@ pi install npm:@moonqianqiu/pi-compact-tools
 - [设计稿](docs/design.zh-CN.md)：视觉规格、每工具行为、状态机、架构
 - [开发与测试](docs/development.zh-CN.md)：本地开发、探针、mock lab
 - [发布流程](docs/release.zh-CN.md)：版本号、tag、npm、GitHub Release
-- [Backlog](docs/backlog.zh-CN.md)：待评估增强与明确不做
+- [Backlog](docs/backlog.zh-CN.md)：观察中的性能项与明确不做
 - [决策记录](docs/decisions.zh-CN.md)：取舍、替代方案、重审触发
 - [九个插件的对比与实现剖析](docs/comparison.zh-CN.md)
 - [第三方声明](docs/THIRD_PARTY_NOTICES.md)
