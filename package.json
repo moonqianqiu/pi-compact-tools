@@ -1,6 +1,6 @@
 {
   "name": "@moonqianqiu/pi-compact-tools",
-  "version": "0.7.5",
+  "version": "0.7.6",
   "description": "Compact per-tool rows and consecutive exploration groups for Pi, with native click/Ctrl+O expansion",
   "keywords": [
     "pi",
