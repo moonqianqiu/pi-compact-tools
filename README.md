@@ -1,10 +1,14 @@
 # pi-compact-tools
 
+[![npm version](https://img.shields.io/npm/v/@moonqianqiu/pi-compact-tools.svg)](https://www.npmjs.com/package/@moonqianqiu/pi-compact-tools)
+[![CI](https://github.com/moonqianqiu/pi-compact-tools/actions/workflows/ci.yml/badge.svg)](https://github.com/moonqianqiu/pi-compact-tools/actions/workflows/ci.yml)
+[![license](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
+
 一个只改显示、不改执行的 [Pi](https://pi.dev) 工具行渲染扩展。
 
 默认把工具调用压成 **1 行标题 + 可选 1 行预览**；连续的读取/搜索类调用（`read` / `grep` / `find` / `ls`）会合并成一张组卡。点击或用宿主 `Ctrl+O` 展开后，恢复各工具原本的渲染器（语法高亮、diff、图片都不丢）。
 
-> 当前：v0.7.0 增加 `grep` / `find` 搜索范围、结果截断的 `+` / `lines truncated` 标记，以及组头 running 状态。v0.6.1 修复路径目标中的 ANSI/控制字符污染；v0.6.0 只承诺最新 Pi（`>=1.10.0`），CI 在 Ubuntu + Windows 上安装 npm `@latest` 后跑全套测试，并增加组头唯一目标摘要与 shell 中间截断。显示模式仍为 `compact/preview/diff/native`，`edit` 默认显示最多两行 diff；同时保留按工具折叠、连续读取/搜索合并、配置/预设/组开关、交互式配置页（中英文），以及历史会话分组重建和图片前后的重新成组。设计稿见 [design.md](docs/design.md)，路线见 [项目规划](docs/project-plan.zh-CN.md)，待评估项见 [Backlog](docs/backlog.zh-CN.md)，版本记录见 [CHANGELOG](CHANGELOG.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
+> 当前：v0.7.1 修复 Pi 1.10 `read` 结果无 header 时统计少 1 行、预览从第二行开始的问题，并加入真实 TUI 截图。v0.7.0 增加 `grep` / `find` 搜索范围、结果截断的 `+` / `lines truncated` 标记，以及组头 running 状态；v0.6.1 修复路径目标中的 ANSI/控制字符污染；v0.6.0 只承诺最新 Pi（`>=1.10.0`），CI 在 Ubuntu + Windows 上安装 npm `@latest` 后跑全套测试，并增加组头唯一目标摘要与 shell 中间截断。显示模式仍为 `compact/preview/diff/native`，`edit` 默认显示最多两行 diff；同时保留按工具折叠、连续读取/搜索合并、配置/预设/组开关、交互式配置页（中英文），以及历史会话分组重建和图片前后的重新成组。设计稿见 [design.md](docs/design.md)，路线见 [项目规划](docs/project-plan.zh-CN.md)，待评估项见 [Backlog](docs/backlog.zh-CN.md)，版本记录见 [CHANGELOG](CHANGELOG.md)，九个同类插件的源码级对比见 [对比与实现剖析](docs/pi-compact-tools-comparison.zh-CN.md)，取舍记录见 [决策记录](docs/decisions.md)。
 
 ## 效果
 
