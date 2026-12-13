@@ -54,14 +54,11 @@ const PAGE_TEXT = {
         notify: (message) => `pi-compact-tools settings not saved: ${message}`,
     },
 };
-function modes() {
-    return [...DISPLAY_MODES];
-}
 function defaultModes() {
-    return modes().filter((mode) => mode !== "diff");
+    return DISPLAY_MODES.filter((mode) => mode !== "diff");
 }
 function toolModes(name) {
-    return name === "edit" ? modes() : defaultModes();
+    return name === "edit" ? [...DISPLAY_MODES] : defaultModes();
 }
 function modeOf(config, name) {
     const mode = config.tools[name]?.mode;

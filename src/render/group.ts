@@ -120,8 +120,12 @@ function groupTargets(members: readonly GroupMember[]): string[] {
 function groupTitle(theme: Theme, group: ToolGroup, members: readonly GroupMember[], width: number, expanded: boolean): string {
 	const mark = expanded ? theme.fg("accent", "▾") : theme.fg("dim", "▸");
 	const count = members.length;
-	const failures = members.filter((member) => member.state.isError).length;
-	const passed = members.filter((member) => member.state.hasResult && !member.state.isError).length;
+	let failures = 0;
+	let passed = 0;
+	for (const member of members) {
+		if (member.state.isError) failures++;
+		else if (member.state.hasResult) passed++;
+	}
 	const pending = group.closed ? 0 : pendingCount(members);
 	const parts: string[] = [];
 	if (width >= 60) {

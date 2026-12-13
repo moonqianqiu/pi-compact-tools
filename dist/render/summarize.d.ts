@@ -26,6 +26,5 @@ export declare function renderTitleLine(theme: Theme, summary: Summary, width: n
 export type MemberStatus = "success" | "error" | "pending";
 export declare function renderMemberTitle(theme: Theme, summary: Summary, width: number, status: MemberStatus): string;
 export declare function renderPreviewLines(theme: Theme, summary: Summary, width: number): string[];
-export declare function renderPreviewLine(theme: Theme, summary: Summary, width: number): string | undefined;
 export {};
 //# sourceMappingURL=summarize.d.ts.map

@@ -1,8 +1,7 @@
-import { applyPresetConfig, describeConfig, getConfig, loadConfig, setConfig, setGroupingEnabled, } from "./config.js";
+import { applyPresetConfig, describeConfig, getConfig, isPresetName, loadConfig, PRESET_NAMES, setConfig, setGroupingEnabled, } from "./config.js";
 import { openConfigPage } from "./config-page.js";
 import { resetGrouping } from "./grouping.js";
 const COMMAND = "compact-tools";
-const PRESETS = ["quiet", "balanced", "verbose"];
 function notify(ctx, message, type = "info") {
     ctx.ui?.notify(message, type);
 }
@@ -11,9 +10,6 @@ function usage() {
         "用法: /compact-tools [config|show|reload|group on|off|preset quiet|balanced|verbose]",
         "配置: <agentDir>/extensions/pi-compact-tools/config.json",
     ].join("\n");
-}
-function applyPreset(name) {
-    setConfig(applyPresetConfig(getConfig(), name));
 }
 export async function handleCompactCommand(args, ctx) {
     const trimmed = args.trim();
@@ -55,11 +51,11 @@ export async function handleCompactCommand(args, ctx) {
     }
     if (command === "preset") {
         const name = tokens[1];
-        if (!name || !PRESETS.includes(name)) {
+        if (!name || !isPresetName(name)) {
             notify(ctx, usage(), "warning");
             return;
         }
-        applyPreset(name);
+        setConfig(applyPresetConfig(getConfig(), name));
         notify(ctx, `已套用 preset: ${name}（运行时生效）`);
         return;
     }
@@ -69,7 +65,7 @@ export function registerCommands(pi) {
     pi.registerCommand(COMMAND, {
         description: "打开 pi-compact-tools 配置页，或查看/重载配置、切换分组与预设",
         getArgumentCompletions(prefix) {
-            const values = ["config", "show", "reload", "group on", "group off", ...PRESETS.map((name) => `preset ${name}`)];
+            const values = ["config", "show", "reload", "group on", "group off", ...PRESET_NAMES.map((name) => `preset ${name}`)];
             const filtered = values.filter((value) => value.startsWith(prefix));
             return filtered.length > 0 ? filtered.map((value) => ({ value, label: value })) : null;
         },

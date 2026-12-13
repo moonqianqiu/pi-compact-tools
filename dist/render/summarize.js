@@ -234,7 +234,7 @@ function plainCount(text, lines, singular, pluralWord, markers) {
     const count = visible.length;
     return `${countLabel(count, markers.more)} ${plural(count, singular, pluralWord)}`;
 }
-function bashPreview(text, lines, running) {
+function bashPreview(lines, running) {
     if (running)
         return lines[lines.length - 1] ?? "… running";
     return lines[lines.length - 1] ?? "(no output)";
@@ -292,31 +292,6 @@ function writeStats(args) {
     const lines = lineCount(content);
     return `+${lines} ${plural(lines, "line", "lines")} · ${formatBytes(Buffer.byteLength(content, "utf8"))}`;
 }
-function runningStats(toolName, state, context) {
-    if (state.hasResult && !context.isPartial)
-        return undefined;
-    switch (toolName) {
-        case "read":
-            return "reading…";
-        case "grep":
-        case "find":
-            return "searching…";
-        case "ls":
-            return "listing…";
-        case "write":
-            return "writing…";
-        case "bash":
-        case "powershell": {
-            const elapsed = state.startedAt ? Date.now() - state.startedAt : undefined;
-            return formatDuration(context.durationMs ?? elapsed) ?? "running…";
-        }
-        case "edit": {
-            return "editing…";
-        }
-        default:
-            return undefined;
-    }
-}
 export function targetOf(toolName, args, cwd) {
     const record = recordOf(args);
     switch (toolName) {
@@ -329,13 +304,7 @@ export function targetOf(toolName, args, cwd) {
             const command = sanitizeLabel(record.command);
             return command || "";
         }
-        case "grep": {
-            const pattern = sanitizeLabel(record.pattern);
-            if (!pattern)
-                return "";
-            const scope = searchScopeOf(args, cwd);
-            return scope ? `${quoted(pattern)} ${scope}` : quoted(pattern);
-        }
+        case "grep":
         case "find": {
             const pattern = sanitizeLabel(record.pattern);
             if (!pattern)
@@ -418,7 +387,7 @@ export function buildSummary(input) {
                 status = "success";
                 previewKind = "normal";
             }
-            preview = bashPreview(text, lines, running);
+            preview = bashPreview(lines, running);
             break;
         }
         case "grep":
@@ -451,8 +420,6 @@ export function buildSummary(input) {
             break;
         }
     }
-    if (running && !stats)
-        stats = runningStats(toolName, state, context);
     if (running && wantsPreview && preview === undefined) {
         preview = toolName === "edit" ? "editing…" : "… running";
     }
@@ -499,32 +466,30 @@ export function renderMemberTitle(theme, summary, width, status) {
     return truncateToWidth(`${truncateToWidth(head, headWidth, "…", false)}${statsText}`, width, "…", false);
 }
 function renderPreviewText(theme, summary, text, width) {
+    let painted = theme.fg("toolOutput", text);
     if (summary.previewKind === "error") {
-        return truncateToWidth(`${theme.fg("error", `✗ ${text}`)}`, width, "…", false);
+        painted = theme.fg("error", `✗ ${text}`);
     }
-    if (summary.previewKind === "diff") {
+    else if (summary.previewKind === "diff") {
         if (text.startsWith("+"))
-            return truncateToWidth(theme.fg("toolDiffAdded", text), width, "…", false);
-        if (text.startsWith("-"))
-            return truncateToWidth(theme.fg("toolDiffRemoved", text), width, "…", false);
-        if (text.startsWith("@@"))
-            return truncateToWidth(theme.fg("toolDiffContext", text), width, "…", false);
+            painted = theme.fg("toolDiffAdded", text);
+        else if (text.startsWith("-"))
+            painted = theme.fg("toolDiffRemoved", text);
+        else if (text.startsWith("@@"))
+            painted = theme.fg("toolDiffContext", text);
     }
-    if (summary.previewKind === "success") {
-        return truncateToWidth(theme.fg("success", `✓ ${text}`), width, "…", false);
+    else if (summary.previewKind === "success") {
+        painted = theme.fg("success", `✓ ${text}`);
     }
-    if (summary.previewKind === "muted") {
-        return truncateToWidth(theme.fg("muted", text), width, "…", false);
+    else if (summary.previewKind === "muted") {
+        painted = theme.fg("muted", text);
     }
-    return truncateToWidth(theme.fg("toolOutput", text), width, "…", false);
+    return truncateToWidth(painted, width, "…", false);
 }
 export function renderPreviewLines(theme, summary, width) {
     const texts = summary.previewLines ?? (summary.preview ? [summary.preview] : []);
     return texts
         .filter((text) => text.length > 0)
         .map((text) => renderPreviewText(theme, summary, text, width));
-}
-export function renderPreviewLine(theme, summary, width) {
-    return renderPreviewLines(theme, summary, width)[0];
 }
 //# sourceMappingURL=summarize.js.map

@@ -3,10 +3,11 @@ import {
 	applyPresetConfig,
 	describeConfig,
 	getConfig,
+	isPresetName,
 	loadConfig,
+	PRESET_NAMES,
 	setConfig,
 	setGroupingEnabled,
-	type PresetName,
 } from "./config.js";
 import { openConfigPage } from "./config-page.js";
 import { resetGrouping } from "./grouping.js";
@@ -29,7 +30,6 @@ export interface CommandHost {
 }
 
 const COMMAND = "compact-tools";
-const PRESETS: PresetName[] = ["quiet", "balanced", "verbose"];
 
 function notify(ctx: CommandContext, message: string, type: "info" | "warning" | "error" = "info"): void {
 	ctx.ui?.notify(message, type);
@@ -40,10 +40,6 @@ function usage(): string {
 		"用法: /compact-tools [config|show|reload|group on|off|preset quiet|balanced|verbose]",
 		"配置: <agentDir>/extensions/pi-compact-tools/config.json",
 	].join("\n");
-}
-
-function applyPreset(name: PresetName): void {
-	setConfig(applyPresetConfig(getConfig(), name));
 }
 
 export async function handleCompactCommand(args: string, ctx: CommandContext): Promise<void> {
@@ -89,12 +85,12 @@ export async function handleCompactCommand(args: string, ctx: CommandContext): P
 	}
 
 	if (command === "preset") {
-		const name = tokens[1] as PresetName | undefined;
-		if (!name || !PRESETS.includes(name)) {
+		const name = tokens[1];
+		if (!name || !isPresetName(name)) {
 			notify(ctx, usage(), "warning");
 			return;
 		}
-		applyPreset(name);
+		setConfig(applyPresetConfig(getConfig(), name));
 		notify(ctx, `已套用 preset: ${name}（运行时生效）`);
 		return;
 	}
@@ -106,7 +102,7 @@ export function registerCommands(pi: CommandHost): void {
 	pi.registerCommand(COMMAND, {
 		description: "打开 pi-compact-tools 配置页，或查看/重载配置、切换分组与预设",
 		getArgumentCompletions(prefix) {
-			const values = ["config", "show", "reload", "group on", "group off", ...PRESETS.map((name) => `preset ${name}`)];
+			const values = ["config", "show", "reload", "group on", "group off", ...PRESET_NAMES.map((name) => `preset ${name}`)];
 			const filtered = values.filter((value) => value.startsWith(prefix));
 			return filtered.length > 0 ? filtered.map((value) => ({ value, label: value })) : null;
 		},

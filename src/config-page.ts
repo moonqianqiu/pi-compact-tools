@@ -116,16 +116,12 @@ const PAGE_TEXT: Record<UiLanguage, PageText> = {
 	},
 };
 
-function modes(): string[] {
-	return [...DISPLAY_MODES];
-}
-
 function defaultModes(): string[] {
-	return modes().filter((mode) => mode !== "diff");
+	return DISPLAY_MODES.filter((mode) => mode !== "diff");
 }
 
 function toolModes(name: string): string[] {
-	return name === "edit" ? modes() : defaultModes();
+	return name === "edit" ? [...DISPLAY_MODES] : defaultModes();
 }
 
 function modeOf(config: CompactConfig, name: string): string {
