@@ -167,3 +167,25 @@ test("preview density returns one preview line for read and write", () => {
 	}), previewPolicy);
 	assert.equal(write.preview, "first");
 });
+
+test("read summary counts Pi 1.10 headerless content", () => {
+	const value = summary(
+		"read",
+		{ path: "demo/alpha.txt" },
+		state({ result: result("alpha line 1\nalpha line 2\nalpha line 3\nalpha line 4\n") }),
+		{ density: "preview" },
+	);
+	assert.equal(value.stats, "4 lines");
+	assert.equal(value.preview, "alpha line 1");
+});
+
+test("read summary drops an old header but keeps its total", () => {
+	const value = summary(
+		"read",
+		{ file_path: "probe.txt" },
+		state({ result: result("probe.txt · 8 lines\nabc|L1\nabc|L2") }),
+		{ density: "preview" },
+	);
+	assert.equal(value.stats, "8 lines");
+	assert.equal(value.preview, "abc|L1");
+});

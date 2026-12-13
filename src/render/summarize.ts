@@ -185,7 +185,10 @@ function readStatsWithTotal(args: unknown, total: number | undefined, lines: rea
 	const record = recordOf(args);
 	const offset = numeric(record.offset) ?? 1;
 	const limit = numeric(record.limit);
-	const totalLines = total ?? (lines.length > 1 ? lines.length - 1 : undefined);
+	// Pi 1.10 returns read content without a path/line-count header. Older
+	// results may still carry one; use the header only to recover the total,
+	// never subtract it from the content line count.
+	const totalLines = total ?? (lines.length > 0 ? lines.length : undefined);
 	if (totalLines && totalLines > 0) {
 		if (limit && limit > 0) {
 			const end = Math.min(totalLines, offset + limit - 1);
@@ -195,6 +198,19 @@ function readStatsWithTotal(args: unknown, total: number | undefined, lines: rea
 	}
 	if (limit && limit > 0) return `${offset}-${offset + limit - 1}`;
 	return undefined;
+}
+
+/**
+ * Drop the optional `path · N lines` / `path · lines 1-40 of 120` header
+ * emitted by older Pi read results. Pi 1.10 emits only file content.
+ */
+function readContentLines(lines: readonly string[]): string[] {
+	if (lines.length === 0) return [];
+	const first = lines[0] ?? "";
+	const looksLikeHeader =
+		/^\S.*\s·\s+(?:lines?\s+)?\d+(?:-\d+)?(?:\s+of\s+\d+)?\s+lines?\b/.test(first) ||
+		/^\S.*\s·\s+lines?\s+\d+-\d+\s+of\s+\d+\b/.test(first);
+	return looksLikeHeader ? lines.slice(1) : [...lines];
 }
 
 function editStats(args: unknown, state: RowState, lines: readonly string[]): string | undefined {
@@ -405,10 +421,13 @@ export function buildSummary(input: SummarizeInput): Summary {
 	switch (toolName) {
 		case "read": {
 			const detailLines = numeric(resultDetails.lines);
-			const headerTotal = lines[0]?.match(/\bof\s+(\d+)\b/)?.[1];
-			stats = readStatsWithTotal(args, detailLines ?? (headerTotal ? Number(headerTotal) : undefined), lines);
+			const contentLines = readContentLines(lines);
+			const header = contentLines.length === lines.length ? undefined : lines[0];
+			const headerTotal =
+				header?.match(/\bof\s+(\d+)\b/)?.[1] ?? header?.match(/·\s+(\d+)\s+lines?\b/)?.[1];
+			stats = readStatsWithTotal(args, detailLines ?? (headerTotal ? Number(headerTotal) : undefined), contentLines);
 			if (running) stats = "reading…";
-			if (wantsPreview) preview = lines[1] ?? lines[0];
+			if (wantsPreview) preview = contentLines[0] ?? lines[0];
 			break;
 		}
 		case "edit": {

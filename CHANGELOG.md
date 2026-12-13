@@ -2,6 +2,16 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### Fixed
+
+- Pi 1.10 的 `read` 结果不再包含 `path · N lines` 头；修复折叠行与组内成员统计少 1 行、预览从第二行开始的问题。旧版带头部的结果仍能解析总行数。
+
+### Documentation
+
+- README 增加四张真实 TUI 截图：连续 `read` 组、搜索范围、limit/truncated 标记、`grep` 长行截断；截图由隔离 mock provider 回放生成。
+
 ## [0.7.0] - 2026-12-12
 
 ### Added
