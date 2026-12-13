@@ -1,3 +1,4 @@
+import { planImageDetach } from "./detach.js";
 import { messageBreaksGroup, planHistoricalGroups } from "./history.js";
 import { isGroupKind } from "./policy.js";
 const members = new Map();
@@ -203,54 +204,50 @@ export function detachFrom(member) {
     const group = member.group;
     if (!group)
         return;
-    const index = group.members.indexOf(member);
-    if (index < 0)
+    const detach = planImageDetach(group.members, group.members.indexOf(member));
+    if (!detach)
         return;
     const wasCurrent = currentGroup === group;
-    const tail = group.members.splice(index);
-    const image = tail.shift();
-    if (image) {
-        image.group = undefined;
-        image.detached = true;
-        scheduleInvalidate(image);
-    }
-    if (group.members.length < 2) {
-        for (const candidate of group.members) {
-            candidate.group = undefined;
-            candidate.detached = true;
-            scheduleInvalidate(candidate);
-        }
+    removeMember(detach.image);
+    group.members = [...detach.prefix];
+    if (!detach.keepPrefix) {
+        for (const candidate of group.members)
+            removeMember(candidate);
     }
     if (group.endedAt === undefined && group.members.every((candidate) => candidate.state.hasResult)) {
         group.endedAt = Date.now();
     }
     group.closed = true;
     let next;
-    if (tail.length >= 2) {
+    if (detach.keepRest) {
+        const rest = [...detach.rest];
         next = {
             id: nextGroupId++,
-            members: tail,
-            startedAt: tail[0]?.startedAt ?? group.startedAt,
-            endedAt: tail.every((candidate) => candidate.state.hasResult) ? Date.now() : undefined,
+            members: rest,
+            startedAt: rest[0]?.startedAt ?? group.startedAt,
+            endedAt: rest.every((candidate) => candidate.state.hasResult) ? Date.now() : undefined,
             closed: !wasCurrent,
         };
-        for (const candidate of tail) {
+        for (const candidate of rest) {
             candidate.group = next;
             candidate.detached = false;
             scheduleInvalidate(candidate);
         }
     }
     else {
-        for (const candidate of tail) {
-            candidate.group = undefined;
-            candidate.detached = true;
-            scheduleInvalidate(candidate);
-        }
+        for (const candidate of detach.rest)
+            removeMember(candidate);
     }
     requestGroupRender(group);
     requestGroupRender(next);
     if (wasCurrent)
         currentGroup = next;
+}
+/** Turn a member back into a standalone row and repaint it on its own. */
+function removeMember(member) {
+    member.group = undefined;
+    member.detached = true;
+    scheduleInvalidate(member);
 }
 export function resetGrouping() {
     historicalToolCalls = undefined;

@@ -1,4 +1,5 @@
 import type { SessionEntry } from "@earendil-works/pi-coding-agent";
+import { planImageDetach } from "./detach.js";
 import { isGroupKind } from "./policy.js";
 
 export interface HistoricalMemberSeed {
@@ -162,28 +163,28 @@ export function planHistoricalGroups(entries: readonly SessionEntry[]): Historic
 		// Pi appends images outside the renderer. Keep a valid prefix grouped,
 		// detach the image member itself, and let later members form a fresh run.
 		const index = group.members.findIndex((member) => member.id === toolCallId);
-		if (index < 0) continue;
-		const tail = group.members.splice(index);
-		const image = tail.shift();
-		if (image) groupByToolCallId.delete(image.id);
+		const detach = planImageDetach(group.members, index);
+		if (!detach) continue;
 
-		if (group.members.length < 2) {
+		groupByToolCallId.delete(detach.image.id);
+		group.members = [...detach.prefix];
+		if (!detach.keepPrefix) {
 			for (const member of group.members) groupByToolCallId.delete(member.id);
-			group.members.length = 0;
+			group.members = [];
 		}
 
 		let later: PlannedGroup | undefined;
-		if (tail.length >= 2) {
+		if (detach.keepRest) {
 			later = {
-				members: tail,
-				startedAt: tail[0]?.startedAt ?? group.startedAt,
+				members: [...detach.rest],
+				startedAt: detach.rest[0]?.startedAt ?? group.startedAt,
 				endedAt: timestamp,
 				lastTimestamp: Math.max(timestamp, group.lastTimestamp),
 			};
 			groupsByKey.set(nextGroupKey++, later);
-			for (const member of tail) groupByToolCallId.set(member.id, later);
+			for (const member of detach.rest) groupByToolCallId.set(member.id, later);
 		} else {
-			for (const member of tail) groupByToolCallId.delete(member.id);
+			for (const member of detach.rest) groupByToolCallId.delete(member.id);
 		}
 
 		if (current === group) current = later;
