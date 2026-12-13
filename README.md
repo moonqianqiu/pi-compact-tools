@@ -53,7 +53,7 @@ npm version patch   # 或 minor / major
 git push origin main --follow-tags
 ```
 
-`.github/workflows/publish.yml` 会在 `v*` tag 或手动触发时校验 tag 与 `package.json` 版本、安装 npm 上最新的 Pi、执行 `npm test` 和 `npm publish --access public`；Trusted Publisher 会自动附带 provenance，无需再显式传 `--provenance`。npm 发布成功后会创建对应的 GitHub Release；手动触发时需要填写已存在的 tag。
+`.github/workflows/publish.yml` 会在 `v*` tag 或手动触发时校验 tag 与 `package.json` 版本、安装 npm 上最新的 Pi、执行 `npm test` 和 `npm publish --access public`；Trusted Publisher 会自动附带 provenance，无需再显式传 `--provenance`。npm 发布成功后，release job 会从 `CHANGELOG.md` 提取当前 tag 的版本段落生成 GitHub Release 正文；同名 Release 已存在时会用最新段落更新。手动触发时需要填写已存在的 tag。
 
 CI 在 Ubuntu 和 Windows 两个 runner 上跑同一套测试，并在测试前安装 npm `@latest` 的 Pi，保证兼容性承诺始终对应当前最新版，而不是锁文件里的旧版本。
 

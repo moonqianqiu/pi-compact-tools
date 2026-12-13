@@ -2,6 +2,12 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### Changed
+
+- `publish` workflow 现在从 `CHANGELOG.md` 提取当前 tag 的版本段落生成 GitHub Release 正文，并在 Release 已存在时用同一段落更新；缺少版本段落时回退到 GitHub 自动生成说明。
+
 ## [0.7.1] - 2026-12-13
 
 ### Fixed

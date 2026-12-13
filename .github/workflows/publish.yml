@@ -100,12 +100,38 @@ jobs:
           ref: ${{ needs.publish.outputs.tag }}
           fetch-depth: 0
 
-      - name: Create GitHub Release
+      - name: Build release notes from CHANGELOG
+        id: notes
         env:
           RELEASE_TAG: ${{ needs.publish.outputs.tag }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          PREV_TAG="$(git describe --tags --abbrev=0 "${RELEASE_TAG}^" 2>/dev/null || true)"
+          node scripts/release-notes.mjs \
+            --tag "$RELEASE_TAG" \
+            --repo "$GH_REPO" \
+            --previous "$PREV_TAG" \
+            --output release-notes.md
+          if [ -s release-notes.md ]; then
+            echo "has_notes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_notes=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create or update GitHub Release
+        env:
+          RELEASE_TAG: ${{ needs.publish.outputs.tag }}
+          HAS_NOTES: ${{ steps.notes.outputs.has_notes }}
         run: |
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            echo "Release $RELEASE_TAG already exists; skipping."
+            if [ "$HAS_NOTES" = "true" ]; then
+              echo "Updating release $RELEASE_TAG from CHANGELOG."
+              gh release edit "$RELEASE_TAG" --title "$RELEASE_TAG" --notes-file release-notes.md
+            else
+              echo "Release $RELEASE_TAG exists; no CHANGELOG section, leaving body unchanged."
+            fi
+          elif [ "$HAS_NOTES" = "true" ]; then
+            gh release create "$RELEASE_TAG" --verify-tag --title "$RELEASE_TAG" --notes-file release-notes.md
           else
             gh release create "$RELEASE_TAG" --verify-tag --generate-notes --title "$RELEASE_TAG"
           fi
