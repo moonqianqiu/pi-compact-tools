@@ -7,9 +7,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, parse, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-// Resolve a package from the current project (the isolated lab) instead of from
-// this script's directory; package "exports" only declare an "import" condition,
-// so walk node_modules and read the manifest ourselves.
+// Resolve a package from the current project (or its parent, when the lab
+// reuses the repository root install) instead of from this script's directory;
+// package "exports" only declare an "import" condition, so walk node_modules
+// and read the manifest ourselves.
 function packageEntry(name) {
   let dir = process.cwd();
   const root = parse(dir).root;

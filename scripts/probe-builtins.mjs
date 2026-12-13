@@ -1,5 +1,5 @@
 // Headless probe for built-in and renderer-less tools wrapped by this extension.
-// Usage (from .pi-lab, so package resolution sees the isolated install):
+// Usage (from .pi-lab; package resolution falls back to the repository root install):
 //   node ..\scripts\probe-builtins.mjs ..\dist\index.js
 
 import { existsSync, readFileSync } from "node:fs";

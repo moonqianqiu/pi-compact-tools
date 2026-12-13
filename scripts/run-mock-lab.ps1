@@ -12,12 +12,12 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $lab = Join-Path $root ".pi-lab"
 $agent = Join-Path $lab "agent"
-$cli = Join-Path $lab "node_modules\@earendil-works\pi-coding-agent\dist\cli.js"
+$cli = Join-Path $root "node_modules\@earendil-works\pi-coding-agent\dist\cli.js"
 $mock = Join-Path $root "scripts\mock-provider.mjs"
 $setup = Join-Path $root "scripts\setup-mock-lab.mjs"
 
 if (-not (Test-Path -LiteralPath $cli)) {
-    throw "Lab Pi is not installed. Run scripts\setup-lab.ps1 -PiVersion latest first."
+    throw "Pi is not installed in the repository root. Run npm ci first."
 }
 
 $env:PI_MOCK_PORT = "$Port"

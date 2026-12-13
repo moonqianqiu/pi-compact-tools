@@ -7,7 +7,8 @@
 ```powershell
 cd D:\WindLight\Documents\Code\GitHub\pi-compact-tools
 
-# 只安装一次；默认安装最新 Pi
+# 只安装一次；默认复用仓库根目录的 Pi 宿主
+npm ci
 .\scripts\setup-lab.ps1
 
 # 生成 demo 文件、models.json，并把 mock 设为 lab 默认模型
@@ -15,6 +16,8 @@ node .\scripts\setup-mock-lab.mjs
 ```
 
 `find` 工具依赖 Pi 的 `fd`。第一次在 lab 里执行 `find` 时，Pi 会尝试下载 `fd`；如果处于离线环境，先联网跑一次，之后二进制会缓存在 `.pi-lab/agent/bin`。
+
+Pi CLI 默认从仓库根目录的 `node_modules/@earendil-works/pi-coding-agent` 启动；`.pi-lab` 只保留隔离的 agent 配置、fixtures 和 mock 会话，不再安装第二套 Pi 宿主。需要对比其他插件时，再用 `.\scripts\setup-lab.ps1 -WithComparisonPlugins` 按需安装对比依赖。
 
 ## 启动
 
@@ -31,7 +34,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-mock-lab.ps1 -Prompt "sce
 脚本会：
 
 1. 启动 `http://127.0.0.1:43123/v1` 的 mock provider。
-2. 使用 `.pi-lab/agent` 作为 Pi agent dir。
+2. 使用仓库根目录的 Pi CLI，并把 `.pi-lab/agent` 作为 Pi agent dir。
 3. 用 `mock/mock-tool` 启动 TUI；退出 TUI 后自动停止 mock server。
 
 只启动 provider、不启动 TUI：

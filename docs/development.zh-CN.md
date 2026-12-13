@@ -46,7 +46,7 @@ node ..\scripts\probe-render.mjs ..\dist\index.js
 
 ## mock lab
 
-`.pi-lab/` 是隔离实验室：独立 `PI_CODING_AGENT_DIR`，不会读写系统 `~/.pi`。它用零依赖的 OpenAI-compatible mock provider 回放 `read` / `grep` / `find` / `ls` 调用，用来在无模型会话、零 token 的条件下验收真实 TUI。
+`.pi-lab/` 是隔离实验室：独立 `PI_CODING_AGENT_DIR`，不会读写系统 `~/.pi`。它用零依赖的 OpenAI-compatible mock provider 回放 `read` / `grep` / `find` / `ls` 调用，用来在无模型会话、零 token 的条件下验收真实 TUI。Pi 宿主复用仓库根目录的 `node_modules`，`.pi-lab` 只保留隔离配置和 fixtures。
 
 完整步骤和场景见 [本地 mock provider](mock-lab.zh-CN.md)。
 

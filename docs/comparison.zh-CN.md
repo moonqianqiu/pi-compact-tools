@@ -302,22 +302,25 @@ expanded → 卡片内显示每个子调用的状态、命令、输出
 ```
 pi-compact-tools/
 ├─ .pi-lab/                 # 隔离实验室（勿提交）
-│  ├─ agent/                # PI_CODING_AGENT_DIR，空的独立配置目录
-│  ├─ node_modules/         # 本地安装的 pi 宿主 1.10.0 + 待测插件
-│  └─ plugins/              # 从 node_modules 复制出来的 TS 源码，便于类型剥离
+│  ├─ agent/                # PI_CODING_AGENT_DIR，独立的配置目录
+│  ├─ plugins/              # 从 node_modules 复制出来的 TS 源码，便于类型剥离
+│  └─ node_modules/         # 仅 -WithComparisonPlugins 时按需安装的对比依赖
 ├─ scripts/probe-render.mjs # 无头渲染探针
 └─ docs/…
 ```
 
 关键点：
 
-- 用 `--agent-dir` / `PI_CODING_AGENT_DIR` 指向 `.pi-lab/agent`，`pi list` 显示 `No packages installed`，证明与系统隔离。
+- 默认复用仓库根目录的 `node_modules` 里的 Pi 宿主；`.pi-lab` 只负责隔离配置和测试文件。
+- 用 `--agent-dir` / `PI_CODING_AGENT_DIR` 指向 `.pi-lab/agent`，`pi list` 只显示本仓库自己的 package，不会出现系统 `~/.pi` 里的包。
 - `scripts/probe-render.mjs` 不启动 TUI：它加载扩展、捕获 `registerToolRenderer` 的 resolver，然后用宿主的 `ToolExecutionComponent` 真实渲染出行，直接打印。可复现上面的所有输出。
 - TS 插件在 `node_modules` 内无法被 Node 类型剥离，所以复制到 `.pi-lab/plugins/` 后用 `--experimental-transform-types` 运行。
+- 需要对比其他插件时运行 `.\scripts\setup-lab.ps1 -WithComparisonPlugins`，对比依赖会按需装到 `.pi-lab/node_modules`。
 
 复现命令：
 
 ```powershell
+.\scripts\setup-lab.ps1 -WithComparisonPlugins
 cd .pi-lab
 node ..\scripts\probe-render.mjs "@nicknisi/pi-compact-tools"
 node ..\scripts\probe-render.mjs ".\plugins\saifymatteo\src\index.ts"

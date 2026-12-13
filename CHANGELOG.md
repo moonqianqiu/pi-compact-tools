@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- `scripts/setup-lab.ps1` 和 `scripts/run-mock-lab.ps1` 默认复用仓库根目录的 Pi 宿主，`.pi-lab` 不再安装第二套 Pi；对比插件改为通过 `-WithComparisonPlugins` 按需安装。
+
 ## [0.7.2] - 2026-12-13
 
 ### Fixed
