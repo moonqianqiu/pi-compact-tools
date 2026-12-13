@@ -5,6 +5,7 @@ export interface HistoricalMemberSeed {
 	id: string;
 	toolName: string;
 	args: unknown;
+	startedAt?: number;
 }
 
 export interface HistoricalGroupSeed {
@@ -139,6 +140,7 @@ export function planHistoricalGroups(entries: readonly SessionEntry[]): Historic
 					id: part.id,
 					toolName: part.name,
 					args: part.arguments ?? {},
+					startedAt: timestamp,
 				});
 				groupByToolCallId.set(part.id, current);
 				noteTimestamp(current, timestamp);
@@ -174,7 +176,7 @@ export function planHistoricalGroups(entries: readonly SessionEntry[]): Historic
 		if (tail.length >= 2) {
 			later = {
 				members: tail,
-				startedAt: group.startedAt,
+				startedAt: tail[0]?.startedAt ?? group.startedAt,
 				endedAt: timestamp,
 				lastTimestamp: Math.max(timestamp, group.lastTimestamp),
 			};

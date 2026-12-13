@@ -3,6 +3,7 @@ export interface HistoricalMemberSeed {
     id: string;
     toolName: string;
     args: unknown;
+    startedAt?: number;
 }
 export interface HistoricalGroupSeed {
     members: HistoricalMemberSeed[];

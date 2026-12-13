@@ -17,6 +17,7 @@ export interface GroupMember {
     id: string;
     toolName: string;
     args: unknown;
+    startedAt: number;
     base?: ToolRenderers;
     state: RowState;
     context?: ToolRenderContext;

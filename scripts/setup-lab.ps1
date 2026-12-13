@@ -2,7 +2,7 @@
 # 不读写系统 ~/.pi。
 [CmdletBinding()]
 param(
-    [string]$PiVersion = "1.10.0",
+    [string]$PiVersion = "latest",
     [switch]$WithComparisonPlugins
 )
 

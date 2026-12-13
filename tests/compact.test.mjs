@@ -132,6 +132,22 @@ test("errors keep title plus first error line", () => {
 	assert.match(plain(lines)[2], /^✗ ENOENT/);
 });
 
+test("image-only fallback has no extra blank lead row", async () => {
+	resetGrouping();
+	const definition = resolver("mcp/image", () => undefined);
+	const component = createComponent("mcp/image", { query: "cat" }, {
+		content: [{ type: "image", data: "abc", mimeType: "image/png" }],
+		details: {},
+	}, { definition });
+	component.setShowImages(false);
+	component.setExpanded(true);
+
+	const lines = plain(component.render(40));
+	const title = lines.findIndex((line) => line.startsWith("▾"));
+	const image = lines.findIndex((line) => line.includes("[1 image]"));
+	assert.equal(image - title, 1);
+});
+
 test("tool with no renderer never dumps JSON arguments", () => {
 	const args = { query: "secret-token", nested: { huge: "x".repeat(200) } };
 	const lines = render("mcp/remote_search", args, {

@@ -7,8 +7,8 @@
 ```powershell
 cd D:\WindLight\Documents\Code\GitHub\pi-compact-tools
 
-# 只安装一次；lab 使用最新 Pi
-.\scripts\setup-lab.ps1 -PiVersion latest
+# 只安装一次；默认安装最新 Pi
+.\scripts\setup-lab.ps1
 
 # 生成 demo 文件、models.json，并把 mock 设为 lab 默认模型
 node .\scripts\setup-mock-lab.mjs

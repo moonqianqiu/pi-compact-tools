@@ -21,6 +21,7 @@ export interface GroupMember {
 	id: string;
 	toolName: string;
 	args: unknown;
+	startedAt: number;
 	base?: ToolRenderers;
 	state: RowState;
 	context?: ToolRenderContext;
@@ -49,11 +50,12 @@ let currentGroup: ToolGroup | undefined;
 let nextGroupId = 1;
 let historicalToolCalls: Set<string> | undefined;
 
-function makeMember(id: string, toolName: string, args: unknown): GroupMember {
+function makeMember(id: string, toolName: string, args: unknown, startedAt = Date.now()): GroupMember {
 	return {
 		id,
 		toolName,
 		args,
+		startedAt,
 		state: { hasResult: false, isError: false },
 		detached: false,
 		hasImage: false,
@@ -104,11 +106,14 @@ export function seedHistoricalGroups(
 		};
 
 		for (const seedMember of seed.members) {
-			const member = existing?.get(seedMember.id) ?? makeMember(seedMember.id, seedMember.toolName, seedMember.args);
+			const member =
+				existing?.get(seedMember.id) ??
+				makeMember(seedMember.id, seedMember.toolName, seedMember.args, seedMember.startedAt ?? seed.startedAt);
 			member.toolName = seedMember.toolName;
 			member.group = group;
 			member.detached = false;
 			member.args = seedMember.args;
+			member.startedAt = seedMember.startedAt ?? seed.startedAt;
 			group.members.push(member);
 			members.set(member.id, member);
 		}
@@ -284,6 +289,9 @@ export function detachFrom(member: GroupMember): void {
 			scheduleInvalidate(candidate);
 		}
 	}
+	if (group.endedAt === undefined && group.members.every((candidate) => candidate.state.hasResult)) {
+		group.endedAt = Date.now();
+	}
 	group.closed = true;
 
 	let next: ToolGroup | undefined;
@@ -291,7 +299,8 @@ export function detachFrom(member: GroupMember): void {
 		next = {
 			id: nextGroupId++,
 			members: tail,
-			startedAt: group.startedAt,
+			startedAt: tail[0]?.startedAt ?? group.startedAt,
+			endedAt: tail.every((candidate) => candidate.state.hasResult) ? Date.now() : undefined,
 			closed: !wasCurrent,
 		};
 		for (const candidate of tail) {

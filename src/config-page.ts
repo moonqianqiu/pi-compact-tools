@@ -44,6 +44,11 @@ const TOOL_PREFIX = "tool:";
 const PREVIEW_VALUES = ["16384", "65536", "262144", "1048576"];
 const LANGUAGE_VALUES = ["中文", "English"];
 
+function previewValues(config: CompactConfig): string[] {
+	const current = String(config.previewMaxChars);
+	return PREVIEW_VALUES.includes(current) ? [...PREVIEW_VALUES] : [current, ...PREVIEW_VALUES];
+}
+
 interface PageText {
 	title: string;
 	hint: string;
@@ -193,7 +198,7 @@ function buildItems(config: CompactConfig): SettingItem[] {
 			label: text.previewLabel,
 			currentValue: currentValue(config, "previewMaxChars"),
 			description: text.previewDescription,
-			values: PREVIEW_VALUES,
+			values: previewValues(config),
 		},
 	];
 

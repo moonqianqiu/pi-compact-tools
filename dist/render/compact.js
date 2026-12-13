@@ -58,9 +58,8 @@ function fallbackResult(result, theme) {
     if (!text.trim() && images === 0) {
         return new Text(theme.fg("muted", "(no output)"), 0, 0);
     }
-    const lines = text
-        .split(/\r?\n/)
-        .map((line) => {
+    const rawLines = text.trim() ? text.split(/\r?\n/) : [];
+    const lines = rawLines.map((line) => {
         if (line.startsWith("+++") || line.startsWith("---") || line.startsWith("@@")) {
             return theme.fg("toolDiffContext", line);
         }

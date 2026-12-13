@@ -10,7 +10,6 @@ export interface ToolPolicy {
     density: Density;
 }
 export declare function resolvePolicy(toolName: string): ToolPolicy;
-export declare function isCompactKind(toolName: string): boolean;
 export declare function isGroupKind(toolName: string): boolean;
 export declare function groupKindOrder(): readonly string[];
 //# sourceMappingURL=policy.d.ts.map

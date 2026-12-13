@@ -103,16 +103,15 @@ function fallbackResult(result: AgentToolResult<unknown>, theme: Theme): Compone
 	if (!text.trim() && images === 0) {
 		return new Text(theme.fg("muted", "(no output)"), 0, 0);
 	}
-	const lines = text
-		.split(/\r?\n/)
-		.map((line) => {
-			if (line.startsWith("+++") || line.startsWith("---") || line.startsWith("@@")) {
-				return theme.fg("toolDiffContext", line);
-			}
-			if (line.startsWith("+")) return theme.fg("toolDiffAdded", line);
-			if (line.startsWith("-")) return theme.fg("toolDiffRemoved", line);
-			return theme.fg("toolOutput", line);
-		});
+	const rawLines = text.trim() ? text.split(/\r?\n/) : [];
+	const lines = rawLines.map((line) => {
+		if (line.startsWith("+++") || line.startsWith("---") || line.startsWith("@@")) {
+			return theme.fg("toolDiffContext", line);
+		}
+		if (line.startsWith("+")) return theme.fg("toolDiffAdded", line);
+		if (line.startsWith("-")) return theme.fg("toolDiffRemoved", line);
+		return theme.fg("toolOutput", line);
+	});
 	if (images > 0) lines.push(theme.fg("muted", `[${images} ${images === 1 ? "image" : "images"}]`));
 	return new Text(lines.join("\n"), 0, 0);
 }

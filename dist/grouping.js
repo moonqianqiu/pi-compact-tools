@@ -5,11 +5,12 @@ const scheduledGroups = new Set();
 let currentGroup;
 let nextGroupId = 1;
 let historicalToolCalls;
-function makeMember(id, toolName, args) {
+function makeMember(id, toolName, args, startedAt = Date.now()) {
     return {
         id,
         toolName,
         args,
+        startedAt,
         state: { hasResult: false, isError: false },
         detached: false,
         hasImage: false,
@@ -45,11 +46,13 @@ export function seedHistoricalGroups(entries, options = {}) {
             closed: true,
         };
         for (const seedMember of seed.members) {
-            const member = existing?.get(seedMember.id) ?? makeMember(seedMember.id, seedMember.toolName, seedMember.args);
+            const member = existing?.get(seedMember.id) ??
+                makeMember(seedMember.id, seedMember.toolName, seedMember.args, seedMember.startedAt ?? seed.startedAt);
             member.toolName = seedMember.toolName;
             member.group = group;
             member.detached = false;
             member.args = seedMember.args;
+            member.startedAt = seedMember.startedAt ?? seed.startedAt;
             group.members.push(member);
             members.set(member.id, member);
         }
@@ -218,13 +221,17 @@ export function detachFrom(member) {
             scheduleInvalidate(candidate);
         }
     }
+    if (group.endedAt === undefined && group.members.every((candidate) => candidate.state.hasResult)) {
+        group.endedAt = Date.now();
+    }
     group.closed = true;
     let next;
     if (tail.length >= 2) {
         next = {
             id: nextGroupId++,
             members: tail,
-            startedAt: group.startedAt,
+            startedAt: tail[0]?.startedAt ?? group.startedAt,
+            endedAt: tail.every((candidate) => candidate.state.hasResult) ? Date.now() : undefined,
             closed: !wasCurrent,
         };
         for (const candidate of tail) {

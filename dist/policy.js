@@ -36,10 +36,6 @@ export function resolvePolicy(toolName) {
     const density = normalizeDisplayMode(config.default.mode ?? "preview") ?? "preview";
     return { density: density === "diff" ? "preview" : density };
 }
-export function isCompactKind(toolName) {
-    const config = getConfig();
-    return toolName in BUILTIN_POLICY || toolName in config.tools;
-}
 export function isGroupKind(toolName) {
     const config = getConfig();
     return config.grouping.enabled && config.grouping.kinds.includes(toolName);

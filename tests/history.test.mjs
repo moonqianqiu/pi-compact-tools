@@ -208,6 +208,24 @@ test("an image in the middle keeps the prefix and starts a later group", () => {
 	);
 });
 
+test("a later group after an image starts at its own first call", () => {
+	resetTestConfig();
+	const plan = planHistoricalGroups([
+		entry(calls(["a", "b"]), 0),
+		entry(calls(["c", "d", "e"]), 2),
+		entry(result("a"), 3),
+		entry(result("b"), 4),
+		entry(result("c", [{ type: "image", data: "abc", mimeType: "image/png" }]), 5),
+		entry(result("d"), 6),
+		entry(result("e"), 7),
+	]);
+
+	assert.equal(plan.groups.length, 2);
+	assert.equal(plan.groups[1].startedAt, BASE_TIME + 2000);
+	assert.equal(plan.groups[1].members[0].startedAt, BASE_TIME + 2000);
+	assert.ok(plan.groups[1].endedAt >= plan.groups[1].startedAt);
+});
+
 test("seeded history is reused by beginTool and then hands off to live calls", () => {
 	resetTestConfig();
 	const entries = [

@@ -57,11 +57,6 @@ export function resolvePolicy(toolName: string): ToolPolicy {
 	return { density: density === "diff" ? "preview" : density };
 }
 
-export function isCompactKind(toolName: string): boolean {
-	const config = getConfig();
-	return toolName in BUILTIN_POLICY || toolName in config.tools;
-}
-
 export function isGroupKind(toolName: string): boolean {
 	const config = getConfig();
 	return config.grouping.enabled && config.grouping.kinds.includes(toolName);
