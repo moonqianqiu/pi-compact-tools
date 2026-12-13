@@ -1,8 +1,7 @@
 import type { Theme, ThemeBg, ToolRenderers } from "@earendil-works/pi-coding-agent";
 import type { Component, TuiMouseEvent } from "@earendil-works/pi-tui";
 import { stripTerminalSequences, truncateToWidth } from "@earendil-works/pi-tui";
-import type { ToolGroup, GroupMember, MemberViewCache } from "../grouping.js";
-import { isHistoricalCall } from "../grouping.js";
+import { isHistoricalCall, type GroupMember, type MemberViewCache, type ToolGroup } from "../grouping.js";
 import { groupKindOrder, resolvePolicy } from "../policy.js";
 import type { ToolRenderContext } from "./context.js";
 import {
@@ -22,10 +21,14 @@ function groupMembers(group: ToolGroup): GroupMember[] {
 	return group.members.filter((member) => !member.detached);
 }
 
+function memberCwd(member: GroupMember): string {
+	return member.context?.cwd ?? process.cwd();
+}
+
 function memberContext(member: GroupMember): ToolRenderContext {
 	return (
 		member.context ?? {
-			cwd: process.cwd(),
+			cwd: memberCwd(member),
 			isPartial: false,
 			isError: member.state.isError,
 			expanded: true,
@@ -46,10 +49,6 @@ function memberSummary(member: GroupMember, width: number): Summary {
 		width,
 		historical: isHistoricalCall(member.id),
 	});
-}
-
-function memberCwd(member: GroupMember): string {
-	return member.context?.cwd ?? process.cwd();
 }
 
 /**
@@ -96,7 +95,6 @@ function clippedResult(
 	if (!Number.isFinite(maxLines)) return { result, extra: 0 };
 	let budget = Math.max(0, maxLines);
 	let extra = 0;
-	let changed = false;
 	const content: typeof result.content = [];
 	// A result may carry several text blocks; clip across all of them so the total
 	// body really stops after `maxLines` and the overflow count stays exact.
@@ -108,7 +106,6 @@ function clippedResult(
 		const lines = part.text.split(/\r?\n/);
 		if (budget <= 0) {
 			extra += lines.length;
-			changed = true;
 			continue;
 		}
 		if (lines.length <= budget) {
@@ -119,9 +116,8 @@ function clippedResult(
 		content.push({ ...part, text: lines.slice(0, budget).join("\n") });
 		extra += lines.length - budget;
 		budget = 0;
-		changed = true;
 	}
-	return changed ? { result: { ...result, content }, extra } : { result, extra: 0 };
+	return extra > 0 ? { result: { ...result, content }, extra } : { result, extra: 0 };
 }
 
 function renderBaseLines(
@@ -242,16 +238,20 @@ function groupErrorLine(theme: Theme, members: readonly GroupMember[], width: nu
 	return truncateToWidth(theme.fg("error", `✗ ${target} · ${detail}`), width, "…", false);
 }
 
-function groupBackground(members: readonly GroupMember[]): ThemeBg {
-	if (members.some((member) => member.state.isError)) return "toolErrorBg";
-	if (members.some((member) => !isSettled(member.state))) return "toolPendingBg";
-	return "toolSuccessBg";
-}
-
 function memberBackground(member: GroupMember): ThemeBg {
 	if (member.state.isError) return "toolErrorBg";
 	if (!isSettled(member.state)) return "toolPendingBg";
 	return "toolSuccessBg";
+}
+
+function groupBackground(members: readonly GroupMember[]): ThemeBg {
+	let pending = false;
+	for (const member of members) {
+		const token = memberBackground(member);
+		if (token === "toolErrorBg") return token;
+		if (token === "toolPendingBg") pending = true;
+	}
+	return pending ? "toolPendingBg" : "toolSuccessBg";
 }
 
 function paintRow(

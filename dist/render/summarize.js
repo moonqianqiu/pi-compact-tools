@@ -63,9 +63,7 @@ const READ_IMAGE_NOTES = [
 ];
 function isReadImageNote(line) {
     const trimmed = line.trim();
-    return trimmed.startsWith("[") || trimmed.startsWith("Read image file")
-        ? READ_IMAGE_NOTES.some((pattern) => pattern.test(trimmed))
-        : false;
+    return READ_IMAGE_NOTES.some((pattern) => pattern.test(trimmed));
 }
 function contentLinesOf(lines) {
     let end = lines.length;
@@ -466,20 +464,21 @@ export function buildSummary(input) {
     // context may still say "partial" from the previous frame.
     const streaming = state.hasResult ? state.isPartial === true : context.isPartial === true;
     const running = !state.hasResult || streaming;
-    // While PI streams the call's arguments there is nothing trustworthy to summarize:
+    // While Pi streams the call's arguments there is nothing trustworthy to summarize:
     // a half-written path or command would flash a wrong target. One placeholder row
     // keeps the layout stable until the arguments are complete. Only the pre-execution
     // window qualifies: a running call or a restored result may legitimately report
     // `argsComplete === false` and must keep its real target.
-    const pendingArgs = input.historical !== true && context.argsComplete === false && context.executionStarted !== true;
-    if (pendingArgs && !state.hasResult) {
-        return { toolName, target: "…", previewKind: "muted", status: "pending" };
-    }
-    // A restored call whose result never made it into the transcript is not running
-    // now: show its target and nothing else instead of a "reading…" that will never
-    // finish. The args are complete even though Pi never marked them so.
-    if (input.historical === true && !state.hasResult) {
-        return { toolName, target: targetOf(toolName, args, context.cwd) };
+    if (!state.hasResult) {
+        // A restored call whose result never made it into the transcript is not running
+        // now: show its target and nothing else instead of a "reading…" that will never
+        // finish. Restored rows never receive `setArgsComplete()`, so their flag cannot
+        // mean "still streaming" either.
+        if (input.historical === true)
+            return { toolName, target: targetOf(toolName, args, context.cwd) };
+        if (context.argsComplete === false && context.executionStarted !== true) {
+            return { toolName, target: "…", previewKind: "muted", status: "pending" };
+        }
     }
     // Counters read the full result, previews stay inside previewMaxChars. Only a
     // settled row may be cached: streaming output mutates the result in place.

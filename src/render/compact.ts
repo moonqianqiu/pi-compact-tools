@@ -146,6 +146,17 @@ function createCompactRenderers(toolName: string, base: ToolRenderers | undefine
 			}
 
 			const paint = (text: string) => theme.bg(backgroundToken(context, state), text);
+			const currentPolicy = policy();
+			const summarize = (width: number) =>
+				buildSummary({
+					toolName,
+					args,
+					state,
+					context,
+					policy: currentPolicy,
+					width,
+					historical: isHistoricalCall(context.toolCallId),
+				});
 			if (context.expanded) {
 				const baseCall = callBase(base, args, theme, context, state, true, selfShell ? context.outputPad : 0);
 				state.callBase = baseCall;
@@ -159,18 +170,7 @@ function createCompactRenderers(toolName: string, base: ToolRenderers | undefine
 				const inner =
 					baseCall ??
 					new CompactLines(
-						(width) => {
-							const summary = buildSummary({
-								toolName,
-								args,
-								state,
-								context,
-								policy: policy(),
-								width,
-								historical: isHistoricalCall(context.toolCallId),
-							});
-							return [renderTitleLine(theme, summary, width, true, state.isError)];
-						},
+						(width) => [renderTitleLine(theme, summarize(width), width, true, state.isError)],
 						(text) => text,
 						0,
 					);
@@ -185,18 +185,9 @@ function createCompactRenderers(toolName: string, base: ToolRenderers | undefine
 
 			return new CompactLines(
 				(width) => {
-					const summary = buildSummary({
-						toolName,
-						args,
-						state,
-						context,
-						policy: policy(),
-						width,
-						historical: isHistoricalCall(context.toolCallId),
-					});
+					const summary = summarize(width);
 					const lines = [renderTitleLine(theme, summary, width, false, state.isError)];
-					const dynamicPolicy = policy();
-					if (dynamicPolicy.density === "preview" || dynamicPolicy.density === "diff" || state.isError) {
+					if (currentPolicy.density === "preview" || currentPolicy.density === "diff" || state.isError) {
 						// Below 50 columns a row must stay a title plus at most one preview
 						// line; a two-line edit diff would otherwise eat half a phone-width row.
 						const previews = renderPreviewLines(theme, summary, width);

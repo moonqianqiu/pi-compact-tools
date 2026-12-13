@@ -9,9 +9,12 @@ const MAX_VISIBLE_BODY_LINES = 4;
 function groupMembers(group) {
     return group.members.filter((member) => !member.detached);
 }
+function memberCwd(member) {
+    return member.context?.cwd ?? process.cwd();
+}
 function memberContext(member) {
     return (member.context ?? {
-        cwd: process.cwd(),
+        cwd: memberCwd(member),
         isPartial: false,
         isError: member.state.isError,
         expanded: true,
@@ -30,9 +33,6 @@ function memberSummary(member, width) {
         width,
         historical: isHistoricalCall(member.id),
     });
-}
-function memberCwd(member) {
-    return member.context?.cwd ?? process.cwd();
 }
 /**
  * The collapsed header only needs each member's target. `targetOf` resolves and
@@ -75,7 +75,6 @@ function clippedResult(result, maxLines) {
         return { result, extra: 0 };
     let budget = Math.max(0, maxLines);
     let extra = 0;
-    let changed = false;
     const content = [];
     // A result may carry several text blocks; clip across all of them so the total
     // body really stops after `maxLines` and the overflow count stays exact.
@@ -87,7 +86,6 @@ function clippedResult(result, maxLines) {
         const lines = part.text.split(/\r?\n/);
         if (budget <= 0) {
             extra += lines.length;
-            changed = true;
             continue;
         }
         if (lines.length <= budget) {
@@ -98,9 +96,8 @@ function clippedResult(result, maxLines) {
         content.push({ ...part, text: lines.slice(0, budget).join("\n") });
         extra += lines.length - budget;
         budget = 0;
-        changed = true;
     }
-    return changed ? { result: { ...result, content }, extra } : { result, extra: 0 };
+    return extra > 0 ? { result: { ...result, content }, extra } : { result, extra: 0 };
 }
 function renderBaseLines(member, theme, width, maxLines = Number.POSITIVE_INFINITY) {
     if (!member.state.result)
@@ -216,19 +213,23 @@ function groupErrorLine(theme, members, width) {
     const target = hasText(summary.target) ? `${failed.toolName} ${summary.target}` : failed.toolName;
     return truncateToWidth(theme.fg("error", `✗ ${target} · ${detail}`), width, "…", false);
 }
-function groupBackground(members) {
-    if (members.some((member) => member.state.isError))
-        return "toolErrorBg";
-    if (members.some((member) => !isSettled(member.state)))
-        return "toolPendingBg";
-    return "toolSuccessBg";
-}
 function memberBackground(member) {
     if (member.state.isError)
         return "toolErrorBg";
     if (!isSettled(member.state))
         return "toolPendingBg";
     return "toolSuccessBg";
+}
+function groupBackground(members) {
+    let pending = false;
+    for (const member of members) {
+        const token = memberBackground(member);
+        if (token === "toolErrorBg")
+            return token;
+        if (token === "toolPendingBg")
+            pending = true;
+    }
+    return pending ? "toolPendingBg" : "toolSuccessBg";
 }
 function paintRow(theme, background, line, prefix, innerWidth, width) {
     const content = line === "" ? " ".repeat(innerWidth) : truncateToWidth(line, innerWidth, "…", true);

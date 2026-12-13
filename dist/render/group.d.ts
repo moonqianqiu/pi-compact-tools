@@ -1,6 +1,6 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import type { Component, TuiMouseEvent } from "@earendil-works/pi-tui";
-import type { ToolGroup } from "../grouping.js";
+import { type ToolGroup } from "../grouping.js";
 export declare class GroupCard implements Component {
     private readonly group;
     private readonly theme;

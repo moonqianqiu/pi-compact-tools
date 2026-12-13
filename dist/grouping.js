@@ -323,10 +323,14 @@ export function resetGrouping(options = {}) {
     currentGroup = undefined;
     nextGroupId = 1;
     breakingMessage = undefined;
-    if (options.repaint === false || stale.length === 0)
+    if (stale.length === 0)
         return;
+    // Drop the painted rows before an optional repaint: the members are already
+    // unreachable, and a shutdown reset should not keep their strings alive.
     for (const member of stale)
         member.viewCache = undefined;
+    if (options.repaint === false)
+        return;
     queueMicrotask(() => {
         for (const member of stale)
             member.invalidate?.();
