@@ -22,6 +22,12 @@ node .\scripts\setup-mock-lab.mjs
 pwsh -ExecutionPolicy Bypass -File .\scripts\run-mock-lab.ps1
 ```
 
+也可以直接带一个场景启动：
+
+```powershell
+pwsh -ExecutionPolicy Bypass -File .\scripts\run-mock-lab.ps1 -Prompt "scenario: limits"
+```
+
 脚本会：
 
 1. 启动 `http://127.0.0.1:43123/v1` 的 mock provider。
