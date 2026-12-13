@@ -81,4 +81,4 @@ fs.writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`, "utf8")
 
 console.log(`mock lab ready: ${lab}`);
 console.log("start it with:");
-console.log(`  pwsh -ExecutionPolicy Bypass -File "${path.join(root, "scripts", "run-mock-lab.ps1")}"`);
+console.log(`  powershell -ExecutionPolicy Bypass -File "${path.join(root, "scripts", "run-mock-lab.ps1")}"`);

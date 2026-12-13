@@ -19,13 +19,13 @@ node .\scripts\setup-mock-lab.mjs
 ## 启动
 
 ```powershell
-pwsh -ExecutionPolicy Bypass -File .\scripts\run-mock-lab.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\run-mock-lab.ps1
 ```
 
 也可以直接带一个场景启动：
 
 ```powershell
-pwsh -ExecutionPolicy Bypass -File .\scripts\run-mock-lab.ps1 -Prompt "scenario: limits"
+powershell -ExecutionPolicy Bypass -File .\scripts\run-mock-lab.ps1 -Prompt "scenario: limits"
 ```
 
 脚本会：
@@ -37,7 +37,7 @@ pwsh -ExecutionPolicy Bypass -File .\scripts\run-mock-lab.ps1 -Prompt "scenario:
 只启动 provider、不启动 TUI：
 
 ```powershell
-pwsh -ExecutionPolicy Bypass -File .\scripts\run-mock-lab.ps1 -NoLaunch
+powershell -ExecutionPolicy Bypass -File .\scripts\run-mock-lab.ps1 -NoLaunch
 ```
 
 ## 场景提示词
@@ -61,3 +61,4 @@ pwsh -ExecutionPolicy Bypass -File .\scripts\run-mock-lab.ps1 -NoLaunch
 - 最终文本固定为 `mock: <scenario> complete`。
 - 所有文件都在被 `.gitignore` 忽略的 `.pi-lab` 内，不会读写主 `~/.pi`。
 - 需要真实 provider 的 TUI 验收仍走 `/login`；mock 只解决“无模型会话时如何稳定触发工具行”的问题。
+

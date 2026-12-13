@@ -1,5 +1,5 @@
-#requires -Version 7.0
 # 启动隔离 lab：本地 mock provider + Pi TUI，不读取或修改主 ~/.pi。
+# 兼容 Windows PowerShell 5.1 与 PowerShell 7。
 [CmdletBinding()]
 param(
     [int]$Port = 43123,
