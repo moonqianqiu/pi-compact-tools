@@ -4,13 +4,29 @@
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-13
+
+### Fixed
+
+- 组卡标题、成员标题和错误行现在按整行宽度绘制背景，不再在右侧露出终端底色。
+- 组耗时复用统一的 `formatDuration()`，修复接近两分钟时显示 `2m 60s` 的边界问题。
+- `write` 的行数统计不再把结尾换行算成额外一行。
+- 图片结果把当前组拆开时，后续组按自己的第一个调用计时；已全部完成的组会补上结束时间，live 与历史重建的耗时保持一致。
+- 只有图片、没有文本的 fallback 结果不再多出一个前导空行。
+- 标题、目标、命令、路径和文本预览会剥离 bidi 控制字符、零宽格式字符和 ANSI/C0 控制序列，并归一化 `CR/CRLF` 与 `U+2028` / `U+2029`，降低路径或命令被视觉伪装的风险。
+
 ### Changed
 
-- `publish` workflow 现在从 `CHANGELOG.md` 提取当前 tag 的版本段落生成 GitHub Release 正文，并在 Release 已存在时用同一段落更新；缺少版本段落时回退到 GitHub 自动生成说明。
+- 配置页保留用户手写的自定义 `previewMaxChars`，它会留在候选循环中，不再出现当前值不在选项里的状态。
+- `scripts/setup-lab.ps1` 默认安装最新 Pi，与“默认测最新版”的契约一致。
+- 删除未使用的 `isCompactKind()`。
+- `package.json` 的 `keywords` 与 GitHub topics 对齐，补充 `pi-extension` 和 `pi-extensions`。
 
 ### Documentation
 
 - 文档拆分为双语 README + `docs/` 专题页；新增显示行为、配置、开发、发布四份职责文档，`THIRD_PARTY_NOTICES.md` 移入 `docs/`，早期项目规划归档。
+- README 更新浅色/深色真实 TUI 截图，并补充配置页修改生效范围与终端字符安全说明。
+- `publish` workflow 现在从 `CHANGELOG.md` 提取当前 tag 的版本段落生成 GitHub Release 正文，并在 Release 已存在时用同一段落更新；缺少版本段落时回退到 GitHub 自动生成说明。
 
 ## [0.7.1] - 2026-12-13
 

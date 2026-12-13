@@ -41,7 +41,7 @@ git push origin main --follow-tags
 
 - ...
 
-**Full Changelog**: https://github.com/moonqianqiu/pi-compact-tools/compare/v0.7.0...v0.7.1
+**Full Changelog**: https://github.com/moonqianqiu/pi-compact-tools/compare/v0.7.1...v0.7.2
 ```
 
 提取脚本：`scripts/release-notes.mjs`。
