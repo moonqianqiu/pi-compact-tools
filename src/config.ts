@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
+import { PREVIEW_MAX_CHARS } from "./util.js";
 
 export type DisplayMode = "compact" | "preview" | "diff" | "native";
 export type LegacyDisplayMode = "line" | "count" | "stat";
@@ -36,7 +37,6 @@ const DISPLAY_MODE_SET = new Set<DisplayMode>(DISPLAY_MODES);
 const LEGACY_DISPLAY_MODE_SET = new Set<LegacyDisplayMode>(LEGACY_DISPLAY_MODES);
 const UI_LANGUAGE_SET = new Set<UiLanguage>(UI_LANGUAGES);
 export const DEFAULT_GROUP_KINDS = ["read", "grep", "find", "ls"];
-const DEFAULT_PREVIEW_MAX_CHARS = 64 * 1024;
 
 export function isDisplayMode(value: string): value is DisplayMode {
 	return DISPLAY_MODE_SET.has(value as DisplayMode);
@@ -79,7 +79,7 @@ export function createDefaultConfig(): CompactConfig {
 			powershell: { mode: "compact" },
 		},
 		grouping: { enabled: true, kinds: [...DEFAULT_GROUP_KINDS] },
-		previewMaxChars: DEFAULT_PREVIEW_MAX_CHARS,
+		previewMaxChars: PREVIEW_MAX_CHARS,
 	};
 }
 

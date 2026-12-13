@@ -1,25 +1,9 @@
 // Headless probe for continuous exploration groups (v0.2).
 // Usage from .pi-lab: node ..\scripts\probe-group.mjs ..\dist\index.js
 
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, parse, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-
-function packageEntry(name) {
-	let dir = process.cwd();
-	const root = parse(dir).root;
-	for (;;) {
-		const manifest = join(dir, "node_modules", ...name.split("/"), "package.json");
-		if (existsSync(manifest)) {
-			const pkg = JSON.parse(readFileSync(manifest, "utf8"));
-			const dot = pkg.exports?.["."];
-			const entry = (typeof dot === "string" ? dot : dot?.import ?? dot?.default) ?? pkg.main ?? "index.js";
-			return join(dirname(manifest), entry);
-		}
-		if (dir === root) throw new Error(`Cannot find package ${name} from ${process.cwd()}`);
-		dir = dirname(dir);
-	}
-}
+import { packageEntry } from "./lib/package-entry.mjs";
 
 const hostUrl = pathToFileURL(packageEntry("@earendil-works/pi-coding-agent")).href;
 const host = await import(hostUrl);

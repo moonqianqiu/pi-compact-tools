@@ -26,7 +26,8 @@ function noteTimestamp(group, timestamp) {
     if (group && timestamp > group.lastTimestamp)
         group.lastTimestamp = timestamp;
 }
-function close(group) {
+/** Close the current run, keeping its duration non-negative. */
+function endRun(group) {
     if (group)
         group.lastTimestamp = Math.max(group.lastTimestamp, group.startedAt);
     return undefined;
@@ -76,7 +77,7 @@ export function planHistoricalGroups(entries) {
             (entry.type === "usage" && entry.kind === "cache_warm") ||
             entry.type === "compaction" ||
             entry.type === "branch_summary") {
-            current = close(current);
+            current = endRun(current);
         }
         if (entry.type !== "message")
             continue;
@@ -85,7 +86,7 @@ export function planHistoricalGroups(entries) {
         if (!record)
             continue;
         if (messageBreaksGroup(message))
-            current = close(current);
+            current = endRun(current);
         if (record.role === "assistant") {
             const content = record.content;
             if (!Array.isArray(content))
@@ -95,7 +96,7 @@ export function planHistoricalGroups(entries) {
                     continue;
                 toolCallIds.add(part.id);
                 if (!isGroupKind(part.name)) {
-                    current = close(current);
+                    current = endRun(current);
                     continue;
                 }
                 if (!current) {

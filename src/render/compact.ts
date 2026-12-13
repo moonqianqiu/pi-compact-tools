@@ -142,6 +142,7 @@ function createCompactRenderers(toolName: string, base: ToolRenderers | undefine
 				return new GroupCard(group, theme, context.expanded, context.outputPad, () => context.invalidate());
 			}
 
+			const paint = (text: string) => theme.bg(backgroundToken(context, state), text);
 			if (context.expanded) {
 				const baseCall = callBase(base, args, theme, context, state, true, selfShell ? context.outputPad : 0);
 				state.callBase = baseCall;
@@ -162,13 +163,7 @@ function createCompactRenderers(toolName: string, base: ToolRenderers | undefine
 						(text) => text,
 						0,
 					);
-				return new Frame(
-					editEmphasis(toolName, inner),
-					(text) => theme.bg(backgroundToken(context, state), text),
-					true,
-					() => !state.hasResult,
-					context.outputPad,
-				);
+				return new Frame(editEmphasis(toolName, inner), paint, true, () => !state.hasResult, context.outputPad);
 			}
 
 			// The built-in edit renderer computes its diff preview asynchronously. Keep its
@@ -177,7 +172,6 @@ function createCompactRenderers(toolName: string, base: ToolRenderers | undefine
 				state.callBase = callBase(base, args, theme, context, state, false) ?? state.callBase;
 			}
 
-			const paint = (text: string) => theme.bg(backgroundToken(context, state), text);
 			return new CompactLines(
 				(width) => {
 					const summary = buildSummary({ toolName, args, state, context, policy: policy(), width });

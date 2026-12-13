@@ -160,42 +160,19 @@ function currentValue(config: CompactConfig, id: string): string {
 
 function buildItems(config: CompactConfig): SettingItem[] {
 	const text = PAGE_TEXT[config.language];
+	const item = (id: string, label: string, description: string, values: string[]): SettingItem => ({
+		id,
+		label,
+		currentValue: currentValue(config, id),
+		description,
+		values,
+	});
 	const items: SettingItem[] = [
-		{
-			id: "language",
-			label: text.languageLabel,
-			currentValue: currentValue(config, "language"),
-			description: text.languageDescription,
-			values: LANGUAGE_VALUES,
-		},
-		{
-			id: "preset",
-			label: text.presetLabel,
-			currentValue: currentValue(config, "preset"),
-			description: text.presetDescription,
-			values: [...PRESET_NAMES],
-		},
-		{
-			id: "grouping",
-			label: text.groupingLabel,
-			currentValue: currentValue(config, "grouping"),
-			description: text.groupingDescription,
-			values: ["on", "off"],
-		},
-		{
-			id: "default",
-			label: text.defaultLabel,
-			currentValue: currentValue(config, "default"),
-			description: text.defaultDescription,
-			values: defaultModes(),
-		},
-		{
-			id: "previewMaxChars",
-			label: text.previewLabel,
-			currentValue: currentValue(config, "previewMaxChars"),
-			description: text.previewDescription,
-			values: previewValues(config),
-		},
+		item("language", text.languageLabel, text.languageDescription, LANGUAGE_VALUES),
+		item("preset", text.presetLabel, text.presetDescription, [...PRESET_NAMES]),
+		item("grouping", text.groupingLabel, text.groupingDescription, ["on", "off"]),
+		item("default", text.defaultLabel, text.defaultDescription, defaultModes()),
+		item("previewMaxChars", text.previewLabel, text.previewDescription, previewValues(config)),
 	];
 
 	for (const name of Object.keys(config.tools).sort((a, b) => a.localeCompare(b))) {

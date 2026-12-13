@@ -62,6 +62,10 @@ function contentLinesOf(lines) {
         end--;
     return lines.slice(0, end);
 }
+/** A line that stands for a real result row: not blank, not a Pi truncation marker. */
+function isCountableLine(line) {
+    return line.trim().length > 0 && !line.startsWith("...") && !line.startsWith("[Truncated");
+}
 function capCount(count) {
     return count >= 1000 ? "999+" : String(count);
 }
@@ -312,7 +316,7 @@ function grepStats(text, lines, markers) {
     const files = new Set();
     let matches = 0;
     for (const line of contentLinesOf(lines)) {
-        if (line.startsWith("...") || line.startsWith("[Truncated"))
+        if (!isCountableLine(line))
             continue;
         const match = line.match(/^(.+?):(\d+)(?::\d+)?:/);
         if (match) {
@@ -329,7 +333,7 @@ function grepStats(text, lines, markers) {
 function plainCount(text, lines, singular, pluralWord, markers) {
     if (/^No (?:files|entries|results) found\b/i.test(text.trim()))
         return `0 ${pluralWord}`;
-    const visible = contentLinesOf(lines).filter((line) => line.trim().length > 0 && !line.startsWith("...") && !line.startsWith("[Truncated"));
+    const visible = contentLinesOf(lines).filter(isCountableLine);
     if (singular === "entry" && visible.length === 1 && (visible[0] ?? "").trim() === "(empty directory)") {
         return "0 entries";
     }
@@ -356,6 +360,8 @@ function editPreview(args, state, lines, width) {
         return fromBase;
     const record = recordOf(args);
     const edits = Array.isArray(record.edits) ? record.edits : [];
+    if (edits.length === 0)
+        return undefined;
     const first = edits[0];
     if (first && typeof first === "object") {
         const edit = first;
@@ -364,16 +370,13 @@ function editPreview(args, state, lines, width) {
         const text = stringField(edit.newText) ?? stringField(edit.text);
         const fromLine = from ? (from.split(/\r?\n/)[0] ?? "").trim() : "";
         if (fromLine) {
-            if (text !== undefined) {
-                const count = lineCount(text);
-                return `${fromLine} → ${count} ${plural(count, "line", "lines")}`;
-            }
-            return `${fromLine} → ${edits.length} ${plural(edits.length, "edit", "edits")}`;
+            if (text === undefined)
+                return `${fromLine} → ${edits.length} ${plural(edits.length, "edit", "edits")}`;
+            const count = lineCount(text);
+            return `${fromLine} → ${count} ${plural(count, "line", "lines")}`;
         }
     }
-    if (edits.length > 0)
-        return `${edits.length} ${plural(edits.length, "edit", "edits")}`;
-    return undefined;
+    return `${edits.length} ${plural(edits.length, "edit", "edits")}`;
 }
 function editDiffPreview(args, state, lines, width) {
     const candidates = [];

@@ -4,29 +4,9 @@
 // Prints native rows, then the same rows wrapped by a compact plugin, for
 // edit/read fixtures shaped like pi-tiny-better-edit.
 
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, parse, resolve } from "node:path";
+import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-
-function packageEntry(name) {
-  let dir = process.cwd();
-  const root = parse(dir).root;
-  for (;;) {
-    const manifest = join(dir, "node_modules", ...name.split("/"), "package.json");
-    if (existsSync(manifest)) {
-      const pkg = JSON.parse(readFileSync(manifest, "utf8"));
-      const dot = pkg.exports?.["."];
-      const entry =
-        (typeof dot === "string" ? dot : dot?.import ?? dot?.default) ??
-        pkg.main ??
-        pkg.pi?.extensions?.[0] ??
-        "index.js";
-      return join(dirname(manifest), entry);
-    }
-    if (dir === root) throw new Error(`Cannot find package ${name} from ${process.cwd()}`);
-    dir = dirname(dir);
-  }
-}
+import { packageEntry } from "./lib/package-entry.mjs";
 
 const hostUrl = pathToFileURL(packageEntry("@earendil-works/pi-coding-agent")).href;
 const tuiUrl = pathToFileURL(packageEntry("@earendil-works/pi-tui")).href;

@@ -55,7 +55,8 @@ function noteTimestamp(group: PlannedGroup | undefined, timestamp: number): void
 	if (group && timestamp > group.lastTimestamp) group.lastTimestamp = timestamp;
 }
 
-function close(group: PlannedGroup | undefined): undefined {
+/** Close the current run, keeping its duration non-negative. */
+function endRun(group: PlannedGroup | undefined): undefined {
 	if (group) group.lastTimestamp = Math.max(group.lastTimestamp, group.startedAt);
 	return undefined;
 }
@@ -105,7 +106,7 @@ export function planHistoricalGroups(entries: readonly SessionEntry[]): Historic
 			entry.type === "compaction" ||
 			entry.type === "branch_summary"
 		) {
-			current = close(current);
+			current = endRun(current);
 		}
 		if (entry.type !== "message") continue;
 
@@ -113,7 +114,7 @@ export function planHistoricalGroups(entries: readonly SessionEntry[]): Historic
 		const record = recordOf(message);
 		if (!record) continue;
 
-		if (messageBreaksGroup(message)) current = close(current);
+		if (messageBreaksGroup(message)) current = endRun(current);
 
 		if (record.role === "assistant") {
 			const content = record.content;
@@ -123,7 +124,7 @@ export function planHistoricalGroups(entries: readonly SessionEntry[]): Historic
 				toolCallIds.add(part.id);
 
 				if (!isGroupKind(part.name)) {
-					current = close(current);
+					current = endRun(current);
 					continue;
 				}
 
