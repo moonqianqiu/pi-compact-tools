@@ -63,9 +63,13 @@ function lastUserIndex(messages) {
 function selectedScenario(messages) {
   const index = lastUserIndex(messages);
   if (index < 0) return "read-sequential";
-  const prompt = textOf(messages[index]?.content);
+  const prompt = textOf(messages[index]?.content).trim();
   const match = /(?:scenario|mock)\s*[:=]\s*([a-z0-9_-]+)/i.exec(prompt);
-  return match?.[1]?.toLowerCase() || "read-sequential";
+  if (match?.[1]) return match[1].toLowerCase();
+  // Bare scenario names are convenient when typing into a TUI by hand: a
+  // colon needs Shift, and some terminal automation leaves Shift stuck.
+  const bare = /^(read-burst|read-sequential|search-scope|limits|grep-lines|mixed|error|single-read)$/i.exec(prompt);
+  return bare?.[1]?.toLowerCase() || "read-sequential";
 }
 
 function toolResultCount(messages) {
