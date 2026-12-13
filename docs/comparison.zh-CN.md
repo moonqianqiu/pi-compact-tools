@@ -19,7 +19,7 @@
 
 三个同源分支：`@estebanforge/pi-tool-display`、`@xzzpig/pi-tool-display`、`@zhcsyncer/pi-tool-display-intent` 都源自 MasuRii 的 `pi-tool-display` 0.5.0。上游 peer 只声明到 Pi `^0.80`，在 Pi 1.x 上基本属于停更状态，fork 才是活的那一支。
 
-**给你的直接结论**：你现在用的 nicknisi 是"200 行拿到 90% 收益"的克制方案；要"取长补短"，正确姿势是保留它的 renderer 包装骨架，按需吸收 nedleeds 的状态/耗时/摘要、saifymatteo 的 head-only 分组、estebanforge 的 tidy 卡片交互、schovest 的按工具配置模型；**不要**学 schovest 往消息里注入文本，**不要**学 zhcsyncer 默认给所有工具 schema 加字段，**不要**在第一版碰 `Container.prototype`。
+**对比结论**：nicknisi 用最少代码拿到大部分收益；nedleeds 功能最全但侵入和维护成本高；saifymatteo 的 head-only 分组最完整，但许可证是 AGPL-3.0；schovest 的按工具配置可以借鉴，但不要学它往消息里注入摘要；zhcsyncer 的 schema 注入不要学；三个 `pi-tool-display` 分支的主要价值在 bash 细节和卡片交互。选型时先看侵入度、许可证和升级易碎点，而不是功能数量。
 
 ---
 
@@ -297,7 +297,7 @@ expanded → 卡片内显示每个子调用的状态、命令、输出
 
 ## 6. 实测：隔离环境与结果
 
-按你的要求，所有测试都在项目内，**没有碰系统 `~/.pi`**：
+所有测试都在项目内，**没有碰系统 `~/.pi`**：
 
 ```
 pi-compact-tools/
@@ -324,97 +324,11 @@ node ..\scripts\probe-render.mjs ".\plugins\saifymatteo\src\index.ts"
 node --experimental-transform-types ..\scripts\probe-render.mjs ".\plugins\nedleeds\extensions\compact-tools.ts"
 ```
 
-这个探针也是后续开发自有插件时最便宜的回归测试：改一行，跑一次，立刻看到行数和内容变化。
+这个探针也是自定义 renderer 最便宜的回归测试：改一行，跑一次，立刻看到行数和内容变化。
 
 ---
 
-## 7. 如果我来做：推荐架构
-
-### 7.1 定位
-
-不做"又一个全功能套件"，做**可组合的紧凑渲染层**：
-
-- 默认行为接近 nicknisi（两行、零配置、展开即原生）；
-- 通过策略表按工具覆盖（学 schovest，但只改显示）；
-- 可选分组（学 saifymatteo 的 head-only，不 patch 宿主）；
-- 可选状态/耗时（学 nedleeds，用宿主已有的 `durationMs`）；
-- 不碰消息、不碰 `InteractiveMode`、不默认改 schema。
-
-### 7.2 骨架
-
-```ts
-pi.registerToolRenderer((name, next) => {
-  const base = next();
-  const policy = policyFor(name);           // 按工具策略
-  return {
-    renderShell: "self",
-    renderCall(args, theme, ctx) {
-      if (policy.hidden?.(args)) return zero();       // 0 行 = 整行消失
-      return new CompactLine(/* 标题行 */);
-    },
-    renderResult(result, opts, theme, ctx) {
-      (ctx.state as RowState).hasResult = true;
-      if (policy.group && !isGroupHead(ctx.toolCallId)) return zero();
-      if (opts.expanded) return frame(base?.renderResult?.(...), ctx); // 展开即原生
-      return new CompactLine(/* 预览行 */);
-    },
-  };
-});
-```
-
-关键实现约束（都是上面源码踩过的坑）：
-
-1. `renderShell:"self"` 必须自己 `theme.bg(...)`、自己按 `ctx.outputPad` 缩进；宿主不会帮你。
-2. `renderCall` 时还没有结果，底部空行要靠 `state.hasResult` 判断。
-3. `lastComponent` 要换成内部组件再传给 `base`，否则内置渲染器会复用包装组件。
-4. 展开时用 `Box` 复刻默认壳（`outputPad` + 上下空行），不要试图自己画边框——会丢 `MouseRegion` 和图片行。
-5. `base` 渲染器可能抛错，必须 `try/catch` 回退到纯文本，否则整行空白且无法展开。
-6. 预览只读前 64KB，别对整段输出 `JSON.parse` 或 `split`。
-7. 每个 `state` 缓存 `width` + `args` + `result` + `theme` 版本，避免每帧重排。
-
-### 7.3 分组：只学一半
-
-saifymatteo 的分组依赖两块：**消息边界推导** + **head 画全部**。
-
-- 第一块可以从 `sessionManager` 的当前分支 + 流式 assistant 消息推导，不必遍历 `chat.children`；
-- 第二块是纯渲染技巧：非 head 返回 0 行即可，不需要 patch 任何原型；
-- 但要接受一个限制：**renderer 拿不到"未来"的调用**。组标题里的 `bash ×3` 只能在成员陆续完成后刷新（用 `invalidate` 逐级通知 head）。saifymatteo 用 `invalidators` + `queueMicrotask` 解决，值得照抄思路。
-- 如果不想处理这些，第一版可以只做"连续同类调用合并标题"（read×3、grep×2），不画整卡边框，风险低很多。
-
-### 7.4 按工具策略表
-
-```json
-{
-  "read":  { "collapsed": "one-line", "showDuration": false },
-  "bash":  { "collapsed": "preview", "previewLines": 2, "showDuration": true, "group": true },
-  "grep":  { "collapsed": "count", "group": true },
-  "edit":  { "collapsed": "diff-stat", "showDuration": true },
-  "write": { "collapsed": "size", "showDuration": true },
-  "*":     { "collapsed": "one-line" }
-}
-```
-
-`collapsed` 取值建议：`one-line` / `preview` / `count` / `diff-stat` / `size` / `hidden` / `native`。这样每个工具都能找到最合适的形态，而不是一刀切两行。
-
-### 7.5 明确不做的事
-
-- **不改消息内容**：schovest 的"注入摘要 + context 剥离"虽然有效，但把显示逻辑渗进了会话数据，和任何 message/context 插件都可能冲突；一旦 Pi 改变消息持久化时机就会出问题。
-- **不改工具定义**：不注入 schema 字段、不重新注册工具、不改 `prepareArguments`。zhcsyncer 的 intent 思路可以理解，但它触碰真实调用，本项目不采用；折叠标题只从已有参数/结果推导。
-- **不 patch `Container` / `InteractiveMode`**：第一版完全不碰；如果以后真要做整屏接管，再单独评估，别和紧凑渲染混在一个包里。
-- **不强制 `setToolsExpanded(false)`**：nicknisi 会在 session 启动时把全局展开状态改掉；更礼貌的做法是只让自己的行默认折叠，尊重用户的 Ctrl+O 偏好。
-
-### 7.6 里程碑
-
-| 版本 | 内容 | 验收 |
-|---|---|---|
-| 0.1 | renderer 包装 + 两行 + 策略表 + 展开原生 + 耗时 | 探针对 5 种场景行数正确；不影响其它扩展 |
-| 0.2 | 分组（head-only，消息边界推导）+ 错误聚合 | 连续 10 个 read 只占 1 行；展开后逐个可见 |
-| 0.3 | diff 统计 / 写入大小 / bash tail 预览 | 长输出不撑屏；窄终端不溢出 |
-| 0.4 | preset 主题、图片计数、窄终端与展开态细节 | 不新增任何工具定义改动；视觉与窄窗可用 |
-
----
-
-## 8. 风险与许可证备忘
+## 7. 风险与许可证备忘
 
 - **AGPL-3.0**：`@saifymatteo/pi-compact-tools`。网络分发即触发开源义务，不能抄代码。
 - **GPL-3.0**：`@schovest/pi-compact-display`。同上。
@@ -427,7 +341,7 @@ saifymatteo 的分组依赖两块：**消息边界推导** + **head 画全部**�
 
 ---
 
-## 9. 参考资料
+## 8. 参考资料
 
 - nicknisi：<https://pi.dev/packages/@nicknisi/pi-compact-tools>
 - nedleeds：<https://pi.dev/packages/pi-compact-tools>

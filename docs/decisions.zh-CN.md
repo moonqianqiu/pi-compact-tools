@@ -40,7 +40,7 @@
 ## 文档地图
 
 - [文档索引](README.md) — 当前有效文档与归档入口
-- [设计稿](design.zh-CN.md) — 视觉规格、每工具行为、配置、验收（当前实现规格）
+- [设计稿](design.zh-CN.md) — 视觉规格、每工具契约、状态机、架构（当前实现规格）
 - [行为摘要](behavior.zh-CN.md) — 折叠形态、分组、历史恢复、边界
 - [配置与命令](configuration.zh-CN.md) — config.json、模式、预设、配置页
 - [开发与测试](development.zh-CN.md) — 本地开发、探针、mock lab

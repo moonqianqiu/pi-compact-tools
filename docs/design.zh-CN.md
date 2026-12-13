@@ -1,29 +1,24 @@
 # pi-compact-tools · 设计稿
 
-> 状态：**已实现（2026-12-13）**。当前版本 `0.7.1`。v0.1 渲染内核、v0.2 连续读取/搜索合并、v0.3 配置/预设/组开关与交互式配置页、v0.4 模式收敛、v0.5 edit 两行 diff、v0.6 最新 Pi/Windows CI/唯一目标摘要、v0.7 搜索范围/截断标记/running 状态均已交付；恢复历史会话时的分组重建也已实现。v0.7.1 修复 Pi 1.10 `read` 结果无 header 时的统计与预览。
+> 状态：**已实现**，当前版本 `0.7.1`。版本历史见 [CHANGELOG](../CHANGELOG.md)。
 > 用户向行为摘要见 [behavior.zh-CN.md](behavior.zh-CN.md)，配置与命令见 [configuration.zh-CN.md](configuration.zh-CN.md)，取舍记录见 [decisions.zh-CN.md](decisions.zh-CN.md)。
 
 ---
 
-## 0. 一页摘要
+## 0. 范围与阅读顺序
 
-| 项目 | 默认 |
-|---|---|
-| read / grep / find / ls / write | 折叠 **1 行**（标题 + 统计），无预览 |
-| edit | 折叠 **3 行**（标题 + 最多两行 diff；纯增/纯删 2 行） |
-| bash / powershell | 成功 / 运行中 **1 行**（命令 + 状态 + 耗时）；失败 **2 行**（退出码 + 首行错误） |
-| 错误 | 永远 **2 行**（标题 + 首行错误），任何模式下都不隐藏 |
-| 展开 | 点击 / `Ctrl+O`，恢复原渲染器；无 renderer 时用轻量兜底 |
-| 分组 | v0.2 提供，**默认开启**：read/grep/find/ls，连续 ≥2 个才成组；bash/edit 永不分组 |
-| 配置 | v0.3.0 已实现：`getAgentDir()/extensions/pi-compact-tools/config.json`；`/compact-tools` 配置页 + show/reload/group/preset |
-| 工具定义 | 零改动：不重注册、不加 schema 字段、不改参数 |
-| 主题 | 沿用 Pi 的 `toolPendingBg/toolSuccessBg/toolErrorBg` 与 `toolTitle/toolOutput/muted/error` |
+本文只定义**视觉规格与实现架构**：长什么样、状态怎么流转、模块怎么拆、哪些宿主行为不能碰。
 
-**我理解的前提**（如果不对，请直接纠正）：
+不在这里重复维护：
 
-1. 这是日常自己用的插件，优先"读得清、不占屏"，不追求功能全家桶。
-2. 折叠是默认态，展开必须无损——语法高亮、diff、图片、错误细节都不能丢。
-3. 只改显示，不碰工具调用、不改模型输入；要能良好支持 `pi-tiny-better-edit` 这类"接管内置名但没有 renderer"的工具。
+- 用户可见的折叠形态、分组规则、历史恢复和边界 → [behavior.zh-CN.md](behavior.zh-CN.md)
+- `config.json`、模式、预设、配置页 → [configuration.zh-CN.md](configuration.zh-CN.md)
+- 本地开发、探针、测试步骤 → [development.zh-CN.md](development.zh-CN.md)
+- 版本、tag、npm、GitHub Release → [release.zh-CN.md](release.zh-CN.md)
+- 取舍与替代方案 → [decisions.zh-CN.md](decisions.zh-CN.md)
+- 未排期事项与明确不做 → [backlog.zh-CN.md](backlog.zh-CN.md)
+
+设计约束沿用 Pi 的状态背景色和工具标题色；具体主题键不在本文展开。
 
 ---
 
@@ -37,7 +32,7 @@
 - 与其它扩展共存：只包装 `next()`，不抢工具所有权。
 - 无头可测：不启动 TUI 也能验证每一行的输出。
 
-### 非目标（v1 之前）
+### 非目标
 
 - 不接管输入框、footer、主题、整个 transcript。
 - 不 patch `Container` / `InteractiveMode` / `AssistantMessageComponent`。
@@ -192,11 +187,9 @@
 - 统计：能识别 `results/items/files` 数量就显示，否则不显示。
 - 无 renderer 的通用兜底同上；**绝不把原始 JSON 参数直接铺在折叠行里**。
 
-### 3.7 分组（默认开启）
+### 3.7 分组实现契约（默认开启）
 
-默认合并"探索类"调用：read / grep / find / ls。bash / edit / write 永远各自成行，不会被吞进组里。
-
-默认开启的实际体验：单独一次 read 仍然是普通的 1 行；连续两次以上探索调用才会合并成一张组卡。比如连续读 3 个文件再搜 2 个模式，5 行变成 1 行；如果中间夹了一句 assistant 文本或一次 bash/edit，组会断开，不会把不相关的动作吞进去。
+默认合并“探索类”调用：read / grep / find / ls。bash / edit / write 永远各自成行，不会被吞进组里。
 
 折叠：
 
@@ -269,22 +262,20 @@ args 流式到达 ──► renderCall（pending）
                       └──► expanded（正交开关，随时可切）
 ```
 
-- 每个 `toolCallId` 一份 `RowState`：
+- 每个 `toolCallId` 一份 `RowState`，挂在宿主 `context.state` 的符号键下：
   ```ts
   type RowState = {
     hasResult: boolean;
+    isError: boolean;
     startedAt?: number;
-    finishedAt?: number;
-    lastWidth?: number;
-    cacheKey?: string;
-    cache?: RenderedRow;
-    invalidate?: () => void;
-    groupId?: string;
-    isGroupHead?: boolean;
+    result?: AgentToolResult<unknown>;
+    callBase?: Component;
+    resultBase?: Component;
   };
   ```
-- `renderCall` 必须标记 `hasResult = false`；`renderResult` 置 true。展开壳的底部空行依赖它。
+- `renderCall` 首次执行时写入 `hasResult = false`、`startedAt`；`renderResult` 置 `hasResult = true` 并记录 `isError`。展开壳的底部空行依赖 `hasResult`。
 - `expanded` 由宿主传入，不用自己维护；点击与 `Ctrl+O` 都走宿主。
+- `callBase` / `resultBase` 缓存原生组件，展开时直接复用；`result` 用来避免同一结果重复计算统计。
 - 失败时 `isError` 决定背景与 `✗`；错误文本只取首行，展开看全部。
 
 ---
@@ -306,53 +297,14 @@ args 流式到达 ──► renderCall（pending）
 
 ---
 
-## 6. 配置与命令
+## 6. 配置契约
 
-### 6.1 配置
+配置结构、默认值、优先级、配置页和命令统一见 [configuration.zh-CN.md](configuration.zh-CN.md)。
 
-路径：`getAgentDir()/extensions/pi-compact-tools/config.json`（尊重 `PI_CODING_AGENT_DIR`）。
+设计侧只保留两条约束：
 
-```json
-{
-  "version": 1,
-  "language": "zh-CN",
-  "default": { "mode": "preview", "showDuration": false },
-  "tools": {
-    "read":  { "mode": "compact" },
-    "edit":  { "mode": "diff", "showDuration": true },
-    "write": { "mode": "compact", "showDuration": true },
-    "bash":  { "mode": "compact", "showDuration": true },
-    "powershell": { "mode": "compact", "showDuration": true },
-    "grep":  { "mode": "compact" },
-    "find":  { "mode": "compact" },
-    "ls":    { "mode": "compact" }
-  },
-  "grouping": { "enabled": true, "kinds": ["read", "grep", "find", "ls"], "min": 2 },
-  "previewMaxChars": 65536
-}
-```
-
-`mode`：`compact` / `preview` / `diff` / `native`。`diff` 是 edit 专用：标题 + 第一变更块的首个 `-` 和 `+`；其他工具拿到 `diff` 时按 `preview` 处理。旧配置的 `generic` 规范化为 `preview`，`line` / `count` / `stat` 规范化为 `compact`，渲染行为不变。
-优先级：精确工具名 > 子工具键（`mcp:search`）> 内置 kind > `default`。
-
-### 6.2 命令
-
-```
-/compact-tools              打开交互式配置页
-/compact-tools config       同上
-/compact-tools show         显示当前模式与分组状态
-/compact-tools reload       重新读配置并重绘
-/compact-tools preset quiet|balanced|verbose
-/compact-tools group on|off
-```
-
-配置页使用 Pi 的 `ctx.ui.custom` + `SettingsList`：语言（中文 / English）、预设、分组开关、默认密度、预览上限和每个工具的密度；`diff` 只出现在 `edit` 的模式循环里，其他工具不提供。`↑/↓` 选择，`PgUp/PgDn` 翻页，`Enter/空格` 切换，`Esc/Ctrl+C` 关闭。页面改动会立即写入 `config.json`；`show/group/preset` 命令仍只改运行时配置。配置页只保留顶部一条提示，隐藏 `SettingsList` 自带的重复 footer；默认 20 项以内不启用搜索，工具很多时才出现搜索框。工具缺省 mode 显示实际生效值，不显示内部字符串 `unset`；保存成功不占一行，失败才显示错误。
-
-预设：
-
-- `quiet`：read/grep/find/ls 1 行，bash 1 行无预览，edit 1 行。
-- `balanced`：本文默认；edit 使用两行 diff。
-- `verbose`：已知工具 1 行预览；edit 使用两行 diff，bash 也显示最后一行输出。
+- 渲染器只读取解析后的有效模式，不直接读原始 JSON；
+- 配置错误必须回退默认值并给 warning，不能抛到渲染路径。
 
 ---
 
@@ -360,37 +312,37 @@ args 流式到达 ──► renderCall（pending）
 
 ### 7.1 模块
 
-| 文件 | 职责 | 预估 |
-|---|---|---|
-| `src/index.ts` | 注册 resolver、生命周期、命令 | 130 |
-| `src/policy.ts` | 模式类型、默认表、优先级解析 | 120 |
-| `src/config.ts` | 读取/校验/保存、config 路径、preset | 220 |
-| `src/config-page.ts` | `ctx.ui.custom` 交互式配置页、配置变更与持久化 | 240 |
-| `src/commands.ts` | `/compact-tools` 配置页入口 + show/reload/group/preset | 140 |
-| `src/registry.ts` | `getAllTools()` 元数据缓存、schema profile（anchor edit / hashline read） | 100 |
-| `src/state.ts` | RowState、计时器、invalidate 注册表 | 140 |
-| `src/render/line.ts` | 画背景、截断、补宽、缓存 | 160 |
-| `src/render/frame.ts` | 展开壳（Box + outputPad + 空行） | 90 |
-| `src/render/summarize.ts` | 每类工具的标题/统计/预览 | 540 |
-| `src/render/diff.ts` | diff 解析与着色（v0.4） | 150 |
-| `src/render/no-inverse.ts` | 把宿主 diff 的终端反色改成加粗，保留红绿前景 | 30 |
-| `src/history.ts` | 从 `buildContextEntries()` 生成历史分组计划 | 120 |
-| `src/render/group.ts` | 分组注册表、head 判定、卡片 | 240 |
-
-约 1.4k～1.6k 行。
+| 文件 | 职责 |
+|---|---|
+| `src/index.ts` | 注册 renderer、事件接线、命令入口 |
+| `src/policy.ts` | 模式类型、默认表、优先级解析 |
+| `src/config.ts` | 读取、校验、保存、preset |
+| `src/config-page.ts` | `ctx.ui.custom` 配置页 |
+| `src/commands.ts` | `/compact-tools` 子命令 |
+| `src/state.ts` | `RowState`、共享状态、失效通知 |
+| `src/util.ts` | 标签清理、路径显示、文本截断与宽度工具 |
+| `src/grouping.ts` | live 分组注册表、边界、head 刷新、历史绑定 |
+| `src/history.ts` | 从 `buildContextEntries()` 生成历史分组计划 |
+| `src/render/compact.ts` | renderer 主入口、折叠/展开/错误/分组分支 |
+| `src/render/context.ts` | 局部 `ToolRenderContext` 结构类型 |
+| `src/render/frame.ts` | 展开壳（Box + outputPad + 空行） |
+| `src/render/line.ts` | 背景、缩进、截断、补宽 |
+| `src/render/summarize.ts` | 标题、统计、预览、diff 摘要 |
+| `src/render/group.ts` | `GroupCard`、成员展开、点击区域 |
+| `src/render/no-inverse.ts` | 把宿主 diff 反色改成加粗 |
+| `src/render/zero.ts` | 0 行组件 |
 
 ### 7.2 数据流
 
 ```
 pi.registerToolRenderer(name, next)
   │
-  ├─ registry.profile(name)        // 内置 or schema 识别
-  ├─ policy.resolve(name, args)    // config + 默认表
+  ├─ resolvePolicy(name)              // config + 默认表
+  ├─ beginTool(toolCallId, name, args)
   │
   ├─ renderCall(args, theme, ctx)
-  │    ├─ hidden 且无结果 → 0 行
   │    ├─ group 非 head → 0 行
-  │    └─ Line(title, stats, state)
+  │    └─ CompactLines(title, stats, state)
   │
   └─ renderResult(result, opts, theme, ctx)
        ├─ expanded → Frame(base or fallback)
@@ -435,9 +387,9 @@ Pi 恢复旧会话时走 `renderInitialMessages()`，不会重放 `tool_executio
 
 ---
 
-## 9. 兼容性与测试矩阵
+## 9. 兼容性
 
-### 9.1 兼容
+### 9.1 兼容范围
 
 | 对象 | 策略 |
 |---|---|
@@ -449,52 +401,8 @@ Pi 恢复旧会话时走 `renderInitialMessages()`，不会重放 `tool_executio
 | 与其它 compact 插件同装 | 不保证叠加；文档注明二选一 |
 | 图片 | 折叠计数，展开交原生 |
 
-### 9.2 测试
+### 9.2 验证入口
 
-- 探针：`probe-render.mjs`（renderer 包装）、`probe-tool.mjs`（registerTool 工具）、`probe-group.mjs`（分组/图片/窄宽度）。
-- 快照：`tests/compact.test.mjs`，每个场景断言行数组；`tests/util.test.mjs` 和 `tests/summarize.test.mjs` 覆盖工具函数与摘要边界。
-- 历史：`tests/history.test.mjs` 覆盖计划/边界/图片 detach/seeded live 交接/`preserveMembers`；`tests/history-render.test.mjs` 用真实 `ToolExecutionComponent` 断言 `session_start` seed 后首帧组卡。
-- 场景：pending / running / success / error / expanded / 40/52/62/72/78/120 列 / 64KB 输出 / 0 结果 / 图片 / 分组 0/1/2/5 / 历史恢复 / tiny-edit / powershell / write / Windows 路径 / CJK+emoji / light theme / 搜索范围 / limit+truncation / 历史 closed 组不显示 running。
-- CI：Ubuntu + Windows，Node 24.x；测试前安装 npm `@latest` 的 Pi，保持对最新版兼容。
-- 性能：单行渲染 < 0.5ms（78 列普通结果），64KB 首帧 < 2ms。
-- 隔离：全部在 `.pi-lab`，`PI_CODING_AGENT_DIR` 指向 `.pi-lab/agent`。
+测试范围、探针命令、mock lab 和 CI 安装策略统一见 [development.zh-CN.md](development.zh-CN.md) 与 [release.zh-CN.md](release.zh-CN.md)。
 
----
-
-## 10. v0.1 验收清单
-
-- [x] 内置 bash 成功：1 行（命令 + `✓` + 耗时），展开与 base 输出一致。
-- [x] 内置 bash 失败：2 行（退出码 + 首行错误）。
-- [x] 内置 read：1 行，含路径与行数。
-- [x] 内置 edit：最多 3 行，含 `+N -M`、首个 `-` 和 `+`；纯增/纯删 2 行。
-- [x] 错误：2 行，首行错误可见，任何模式都不隐藏。
-- [x] tiny-edit `edit`：最多 3 行，`+1 -1` + 首个 `-` / `+`。
-- [x] tiny-edit `read`：1 行，`src/auth.ts · 1-40/120`。
-- [x] 无 renderer 的自定义工具：不出现原始 JSON 参数；标题 + 首行可读。
-- [x] 40 列不溢出、不换行。
-- [ ] 不改变会话记录与模型上下文（对比 session JSONL 前后一致）。**尚未做独立会话对比。**
-- [x] 探针场景全部通过；渲染性能尚未单独基准。
-
-分组（v0.2，默认开启）：
-
-- [x] 连续 3 个 read + 2 个 grep：折叠 1 行，展开后 5 个成员的标题都可见；超长成员可点击展开全文。
-- [x] 分组展开不是"只多 5 行摘要"：每个成员的原生 read/grep 输出都能看到。
-- [x] 单个 read 不成组，仍是普通 1 行。
-- [x] read → bash → read：不跨 bash 成组，显示 2 个独立 read 行。
-- [x] 组内 1 个失败：折叠 2 行，首行 `1 failed`，第二行错误可见。
-- [ ] Ctrl+O 后组头展开，全部成员标题可见；超长成员默认截断，点击成员标题/省略行展开该成员全文，再点收起。**无头探针覆盖截断和点击；真实 TUI 尚未人工验收。**
-- [x] 恢复历史会话后分组重建，展开状态回到折叠。**模块级 + 真实组件首帧测试通过；真实 TUI 的 resume / `/tree` / `/reload` 尚未人工验收。**
-
----
-
-## 11. 已确认的 4 件事
-
-1. **默认密度**：按工具区分——read/grep/find/ls/write 1 行，edit 最多 3 行（两行 diff），bash/powershell 成功 1 行、失败 2 行。已确认。
-2. **分组默认**：默认开启，仅对 read/grep/find/ls，连续 ≥2 个才成组。已确认；`group off` 已在 v0.3.0 实现。
-3. **视觉**：保留 Pi 的状态背景色块（pending/success/error）。已确认。
-4. **包名**：`@moonqianqiu/pi-compact-tools`，仓库名保持 `pi-compact-tools`。已确认。
-
-另外两个默认（不反对就按此执行）：
-
-- 配置路径 `extensions/pi-compact-tools/config.json`；
-- peer 只支持 Pi `>=1.10.0`，不为旧版本做回退；CI 永远测最新 npm 版本。
+设计侧只要求：新增形态必须覆盖 pending / running / error / expanded / 窄宽度 / 历史恢复。
