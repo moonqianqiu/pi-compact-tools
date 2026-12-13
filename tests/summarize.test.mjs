@@ -291,11 +291,11 @@ test("read of an image reports the image instead of an empty row", () => {
 test("streaming results are re-read instead of cached", () => {
 	const streamed = result("start");
 	const context = { cwd, isPartial: true, isError: false, expanded: false, outputPad: 0 };
-	const first = summary("bash", { command: "pnpm test" }, state({ result: streamed }), policy, context);
+	const first = summary("bash", { command: "pnpm test" }, state({ result: streamed, isPartial: true }), policy, context);
 	assert.equal(first.preview, "start");
 
 	streamed.content[0].text = "start\nfinished";
-	const second = summary("bash", { command: "pnpm test" }, state({ result: streamed }), policy, context);
+	const second = summary("bash", { command: "pnpm test" }, state({ result: streamed, isPartial: true }), policy, context);
 	assert.equal(second.preview, "finished");
 
 	// A settled row may cache: this is what keeps long transcripts cheap to repaint.
@@ -314,3 +314,74 @@ test("edit summary reads Pi 1.10 edit argument fields", () => {
 	assert.equal(value.preview, "const a = 1; → 1 line");
 });
 
+test("an image read counts the image, not Pi's caption and resize hints", () => {
+	const value = summary(
+		"read",
+		{ path: "shots/demo.png" },
+		state({
+			result: {
+				content: [
+					{
+						type: "text",
+						text: [
+							"Read image file [image/png]",
+							"[Image converted from image/heic to image/png.]",
+							"[Image: original 1600x900, displayed at 800x450. Multiply coordinates by 2.00 to map to original image.]",
+						].join("\n"),
+					},
+					{ type: "image", data: "abc", mimeType: "image/png" },
+				],
+				details: {},
+			},
+		}),
+	);
+	assert.equal(value.stats, "1 image");
+});
+
+test("a read with an empty file reports zero lines", () => {
+	const value = summary("read", { path: "empty.txt" }, state({ result: result("") }));
+	assert.equal(value.stats, "0 lines");
+});
+
+test("edit stats prefer Pi's details.added/removed over the rendered diff", () => {
+	const value = summary(
+		"edit",
+		{ path: "src/a.ts" },
+		state({
+			result: {
+				content: [{ type: "text", text: "@@ -1,1 +1,1 @@\n-a\n+b" }],
+				details: { added: 4, removed: 2 },
+			},
+		}),
+	);
+	assert.equal(value.stats, "+4 -2");
+});
+
+test("a partial result still reads as running until it settles", () => {
+	const partial = state({ isPartial: true, result: result("start") });
+	assert.equal(summary("bash", { command: "pnpm test" }, partial).stats?.startsWith("running"), true);
+	const settled = state({ isPartial: false, result: result("start\nfinished") });
+	assert.doesNotMatch(summary("bash", { command: "pnpm test" }, settled).stats ?? "", /running/);
+});
+
+
+test("a restored row keeps its target even though its args never complete", () => {
+	const restored = {
+		...context,
+		argsComplete: false,
+		executionStarted: false,
+		toolCallId: "call-old",
+	};
+	const input = {
+		toolName: "read",
+		args: { path: "src/a.ts" },
+		state: state({ hasResult: false }),
+		context: restored,
+		policy,
+		width: 78,
+	};
+	const live = buildSummary(input);
+	assert.equal(live.target, "…", "a live row still hides half-streamed arguments");
+	const historical = buildSummary({ ...input, historical: true });
+	assert.equal(historical.target, "src/a.ts");
+});

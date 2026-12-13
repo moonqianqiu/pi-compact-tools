@@ -7,6 +7,10 @@ import { compactToolsResolver } from "./render/compact.js";
  * This only supplies compact display components for collapsed rows.
  */
 export default function registerCompactTools(pi) {
+    // Pi loads extensions (and this factory) before it rebuilds the transcript on
+    // /reload, while session_start runs after that rebuild. Loading the config here
+    // makes the rebuilt rows use the real densities instead of the built-in default.
+    loadConfig();
     pi.registerToolRenderer(compactToolsResolver);
     registerGroupingEvents(pi);
     registerCommands(pi);

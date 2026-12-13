@@ -1,3 +1,7 @@
+/** The call reported its final result. */
+export function isSettled(state) {
+    return state.hasResult && state.isPartial !== true;
+}
 const STATE_KEY = "__piCompactTools";
 export function rowState(context) {
     const carrier = context.state;

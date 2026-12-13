@@ -1,6 +1,6 @@
-import type { SessionEntry, ToolRenderers } from "@earendil-works/pi-coding-agent";
+import type { SessionEntry, Theme, ThemeBg, ToolRenderers } from "@earendil-works/pi-coding-agent";
 import type { ToolRenderContext } from "./render/context.js";
-import type { RowState } from "./state.js";
+import { type RowState } from "./state.js";
 /**
  * A consecutive run of exploration tools. Only the first member (the head) paints;
  * every other member renders zero rows so Pi's self-shell path returns [] and the
@@ -27,6 +27,41 @@ export interface GroupMember {
     hasImage: boolean;
     /** Expanded-group-only: the member's long body is expanded on demand. */
     bodyExpanded?: boolean;
+    /** Painted rows for one member, reused while nothing they depend on changed. */
+    viewCache?: MemberViewCache;
+    /** Derived title label, reused by the collapsed header while args/cwd hold. */
+    derived?: MemberDerived;
+}
+/**
+ * One member's painted rows. A group head repaints on every result, so without this
+ * every frame re-rendered (and re-trimmed) every member body. The signature holds
+ * the exact inputs the rows depend on; all of them are compared by identity or
+ * value, so a streaming result (new `content` array per frame) always misses.
+ */
+export interface MemberViewCache {
+    theme: Theme;
+    width: number;
+    pad: number;
+    background: ThemeBg;
+    toolName: string;
+    args: unknown;
+    cwd: string;
+    base: ToolRenderers | undefined;
+    result: RowState["result"];
+    hasResult: boolean;
+    isPartial: boolean | undefined;
+    isError: boolean;
+    bodyExpanded: boolean;
+    config: unknown;
+    lines: string[];
+    /** Row offsets inside `lines` that toggle the body. */
+    targets: number[];
+}
+export interface MemberDerived {
+    args: unknown;
+    cwd: string;
+    toolName: string;
+    target: string;
 }
 export interface GroupingEvent {
     toolCallId?: string;
@@ -60,6 +95,12 @@ export declare function seedHistoricalGroups(entries: readonly SessionEntry[], o
  */
 export declare function beginTool(toolCallId: string, toolName: string, args: unknown): GroupMember | undefined;
 export declare function memberOf(toolCallId: string): GroupMember | undefined;
+/**
+ * True for a row Pi restored from the transcript rather than a live call. Restored
+ * rows never get `setArgsComplete()`, so their `argsComplete` stays false forever
+ * and must not be mistaken for "arguments still streaming".
+ */
+export declare function isHistoricalCall(toolCallId: string | undefined): boolean;
 export declare function attachMember(member: GroupMember | undefined, base: ToolRenderers | undefined, state: RowState, context: ToolRenderContext): void;
 export declare function activeGroup(member: GroupMember | undefined): ToolGroup | undefined;
 export declare function isGroupHead(member: GroupMember | undefined): boolean;
@@ -76,6 +117,15 @@ export interface ResetGroupingOptions {
     /** Repaint the removed rows so they fall back to standalone display. */
     repaint?: boolean;
 }
+export interface TranscriptSource {
+    buildContextEntries(): readonly SessionEntry[];
+}
+/**
+ * Apply a grouping change to rows that are already on screen. Clearing the
+ * registry alone would leave restored groups as standalone rows forever (a
+ * repaint never re-registers a member), so prefer rebuilding from the transcript.
+ */
+export declare function regroupFromTranscript(source?: TranscriptSource): void;
 export declare function resetGrouping(options?: ResetGroupingOptions): void;
 /** Public Pi events keep grouping boundaries independent of render order. */
 export declare function registerGroupingEvents(pi: GroupingHost): void;

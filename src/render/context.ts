@@ -11,6 +11,12 @@ export interface ToolRenderContext {
 	durationMs?: number;
 	expanded: boolean;
 	outputPad: number;
+	/** Stable per chat row; identifies the call across repaints. */
+	toolCallId?: string;
+	/** False while Pi is still streaming the call's arguments. */
+	argsComplete?: boolean;
+	/** True once the host knows the call is executing. */
+	executionStarted?: boolean;
 	state: unknown;
 	args?: unknown;
 	lastComponent?: Component;

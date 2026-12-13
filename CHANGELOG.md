@@ -2,6 +2,37 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.7.4] - 2026-12-13
+
+### Fixed
+
+- 流式分片不再被当成最终结果：`hasResult` 只表示“有结果到达”，新增 `isPartial` 和 `isSettled()`。运行中的组头继续显示 running，组耗时也不会在第一个分片就被冻结。
+- `read` 读取图片时，`Read image file [image/png]`、`[Image converted from …]`、`[Image: original …]` 说明行不再计为内容行；只有图片、没有正文时显示 `1 image`。
+- 空文件的 `read` 显示 `0 lines`，不再留一个没有统计的标题；纯空行文件仍不计数，避免误报。
+- 宽度小于 50 列时折叠行最多 1 行预览，两行 diff 只在更宽的终端出现。
+- 参数还在流式到达时只画一行 `▸ read …` 占位，参数完整后再显示目标、统计和预览，避免半截路径闪现。
+- `edit` 统计优先读结果的 `details.added` / `details.removed`，其次 `details.diff`，再退回参数里的 `oldText/newText` 或 `N edits`；运行中的 `edit` 已按块数显示 `1 edit`。
+- 组内成员的正文默认只把前 4 行（加裁剪余量）交给原生渲染器，`… N more lines` 的条数由被裁掉的行补回；长结果不再在每次组头重绘时整段渲染。
+- 组头的工具计数在 `grouping.kinds` 运行期变化后仍保留配置顺序，并把新出现的种类补在后面，计数之和始终等于调用数。
+- `displayPath` 对相对路径也做 `resolve + relative` 归一：`./src/a.ts`、`src/./nested/../a.ts` 显示为 `src/a.ts`；cwd 之外仍显示 `../x`，绝对路径显示归一后的绝对路径。
+- `/reload` 时配置在扩展工厂里先加载一次：Pi 在 `session_start` 之前就重建了聊天，旧实现让重建出来的行按默认密度渲染。
+- `/compact-tools group on|off`、`/compact-tools reload`（分组规则变化时）和配置页的分组开关改为从 `sessionManager.buildContextEntries()` 重新计算历史组，已经在屏幕上的历史组不再永久退化成独立行。
+- `seedHistoricalGroups({ preserveMembers })` 会删掉已不在 transcript 里的成员并清理登记，重复 `/reload` 不再累积幽灵成员。
+- 组重绘按成员去重（`scheduledMembers`）而不是按组早退：图片 detach 或历史重绑时，同组第二个及之后的成员也能重绘。
+- 恢复的历史孤立行（有 toolCall、无 toolResult）不再显示 `▸ read …`：宿主恢复 transcript 时从不调用 `setArgsComplete()`，新增 `isHistoricalCall()` 把这类行排除在“参数未完整”之外；它只显示真实目标，也不再假装 `reading…`。
+
+### Changed
+
+- 组内成员行按成员缓存（`member.viewCache`，签名含 result 引用 / `isPartial` / `isError` / base / args / cwd / 宽度 / 内边距 / 背景色 / `bodyExpanded` / config / theme）：500 成员的展开重绘从 46.8ms 降到 0.4ms，流式分片仍会正确失效。
+- 折叠组头的目标摘要按 `member.derived` 缓存 `targetOf` 的路径解析结果：500 成员折叠重绘 1.4ms → 0.24ms。
+- `scripts/probe-group.mjs` 的图片成员改用 Pi 1.10 的真实文案（`Read image file [image/png]`），探针输出与真实会话一致。
+- `native` 密度往返（配置页、`/compact-tools reload`）会明确提示只影响新调用、旧行需 `/reload` 重建；此前切换看起来“没生效”。
+- 新增 `npm run bench`（`scripts/bench-group.mjs`）：10–500 成员的折叠/展开耗时、行数与 retained heap 可重复测量。
+
+### Documentation
+
+- 显示行为、设计稿同步本次行为：参数占位、空文件 `0 lines`、图片说明行、50 列预览上限、重新分组来源、`RowState.isPartial`、成员行缓存与 native 切换语义。
+
 ## [0.7.3] - 2026-12-13
 
 ### Fixed
@@ -12,7 +43,7 @@
 - `read` 的尾注只认最后一条非空行：文件内容里恰好引用 `[Showing lines 5-6 of 99]` 之类的文本不会被当成真实范围。
 - `find` / `ls` 的 `[N results|entries limit reached]` 尾注不再被当成一条结果；`(empty directory)` 计为 `0 entries`。
 - `grep` 只有整条结果等于 `No matches found` 时才报告 `0 matches`；搜索字面量 “no matches” 不再被吞掉。
-- `edit` 统计与预览改用 Pi 1.10 的 `edits[].oldText/newText`，不再读取旧的 `from/text` 或 `details.added/removed`。
+- `edit` 统计与预览改用 Pi 1.10 的 `edits[].oldText/newText` 和结果里的 `details.diff`；旧 transcript 的 `from/text` 仍作兜底。
 - 通过 `ctx.executeTool()` 发出的嵌套调用（带 `parentToolCallId`）不再产生永远 pending 的组成员，也不会因为嵌套的非分组工具把当前 run 切断。
 - `closeGroup()` 会请求重绘组头，收起 running 并显示最终耗时；组耗时只在组关闭后出现。
 - `resetGrouping()` 先清空登记再重绘，`/reload` 后整屏重绘不会把多条历史行塌成一张组卡。

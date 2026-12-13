@@ -1,6 +1,9 @@
 import { stripTerminalSequences, truncateToWidth } from "@earendil-works/pi-tui";
+import { isHistoricalCall } from "../grouping.js";
 import { groupKindOrder, resolvePolicy } from "../policy.js";
 import { buildSummary, renderMemberTitle, targetOf, } from "./summarize.js";
+import { getConfig } from "../config.js";
+import { isSettled } from "../state.js";
 import { formatDuration, textOf } from "../util.js";
 const MAX_VISIBLE_BODY_LINES = 4;
 function groupMembers(group) {
@@ -25,12 +28,31 @@ function memberSummary(member, width) {
         context: memberContext(member),
         policy: resolvePolicy(member.toolName),
         width,
+        historical: isHistoricalCall(member.id),
     });
+}
+function memberCwd(member) {
+    return member.context?.cwd ?? process.cwd();
+}
+/**
+ * The collapsed header only needs each member's target. `targetOf` resolves and
+ * relativizes paths, which is the expensive part of a header repaint, so the label
+ * is cached on the member and rebuilt only when its args or cwd are replaced.
+ */
+function memberTarget(member) {
+    const cwd = memberCwd(member);
+    const cached = member.derived;
+    if (cached && cached.args === member.args && cached.cwd === cwd && cached.toolName === member.toolName) {
+        return cached.target;
+    }
+    const target = targetOf(member.toolName, member.args, cwd);
+    member.derived = { args: member.args, cwd, toolName: member.toolName, target };
+    return target;
 }
 function memberStatus(member) {
     if (member.state.isError)
         return "error";
-    return member.state.hasResult ? "success" : "pending";
+    return isSettled(member.state) ? "success" : "pending";
 }
 function trimBlank(lines) {
     let start = 0;
@@ -41,9 +63,49 @@ function trimBlank(lines) {
         end--;
     return lines.slice(start, end);
 }
-function renderBaseLines(member, theme, width) {
+/**
+ * A member body is only ever shown as `MAX_VISIBLE_BODY_LINES` plus a `… N more`
+ * row unless the user expanded it. Rendering a 2000-line file just to slice four
+ * lines repeats on every head repaint, so collapsed bodies clip the result text
+ * first; the clipped line count is added back to keep the overflow number exact.
+ */
+const BODY_CLIP_MARGIN = 8;
+function clippedResult(result, maxLines) {
+    if (!Number.isFinite(maxLines))
+        return { result, extra: 0 };
+    let budget = Math.max(0, maxLines);
+    let extra = 0;
+    let changed = false;
+    const content = [];
+    // A result may carry several text blocks; clip across all of them so the total
+    // body really stops after `maxLines` and the overflow count stays exact.
+    for (const part of result.content) {
+        if (part.type !== "text") {
+            content.push(part);
+            continue;
+        }
+        const lines = part.text.split(/\r?\n/);
+        if (budget <= 0) {
+            extra += lines.length;
+            changed = true;
+            continue;
+        }
+        if (lines.length <= budget) {
+            content.push(part);
+            budget -= lines.length;
+            continue;
+        }
+        content.push({ ...part, text: lines.slice(0, budget).join("\n") });
+        extra += lines.length - budget;
+        budget = 0;
+        changed = true;
+    }
+    return changed ? { result: { ...result, content }, extra } : { result, extra: 0 };
+}
+function renderBaseLines(member, theme, width, maxLines = Number.POSITIVE_INFINITY) {
     if (!member.state.result)
-        return [];
+        return { lines: [], extra: 0 };
+    const prepared = clippedResult(member.state.result, maxLines + BODY_CLIP_MARGIN);
     const base = member.base;
     if (base?.renderResult) {
         try {
@@ -53,14 +115,14 @@ function renderBaseLines(member, theme, width) {
                 outputPad: 0,
                 lastComponent: undefined,
             };
-            const component = base.renderResult(member.state.result, { expanded: true, isPartial: false }, theme, context);
-            return trimBlank(component.render(Math.max(1, width)));
+            const component = base.renderResult(prepared.result, { expanded: true, isPartial: false }, theme, context);
+            return { lines: trimBlank(component.render(Math.max(1, width))), extra: prepared.extra };
         }
         catch {
             // Fall through to plain result text.
         }
     }
-    return trimBlank(textOf(member.state.result).split(/\r?\n/));
+    return { lines: trimBlank(textOf(prepared.result).split(/\r?\n/)), extra: prepared.extra };
 }
 function hasText(value) {
     return Boolean(value && value.trim());
@@ -79,18 +141,25 @@ function groupCounts(members) {
     const counts = new Map();
     for (const member of members)
         counts.set(member.toolName, (counts.get(member.toolName) ?? 0) + 1);
-    return groupKindOrder().filter((kind) => counts.has(kind))
+    // Known kinds keep their configured order; a kind that left `grouping.kinds`
+    // while the run was open still gets counted so the parts add up to the total.
+    const order = [...groupKindOrder()];
+    for (const kind of counts.keys())
+        if (!order.includes(kind))
+            order.push(kind);
+    return order
+        .filter((kind) => counts.has(kind))
         .map((kind) => `${kind} ${counts.get(kind)}`)
         .join(" · ");
 }
 function pendingCount(members) {
-    return members.filter((member) => !member.state.hasResult).length;
+    return members.filter((member) => !isSettled(member.state)).length;
 }
 function groupTargets(members) {
     const seen = new Set();
     const targets = [];
     for (const member of members) {
-        const target = targetOf(member.toolName, member.args, memberContext(member).cwd).trim();
+        const target = memberTarget(member).trim();
         if (!target || seen.has(target))
             continue;
         seen.add(target);
@@ -106,7 +175,7 @@ function groupTitle(theme, group, members, width, expanded) {
     for (const member of members) {
         if (member.state.isError)
             failures++;
-        else if (member.state.hasResult)
+        else if (isSettled(member.state))
             passed++;
     }
     const pending = group.closed ? 0 : pendingCount(members);
@@ -150,16 +219,92 @@ function groupErrorLine(theme, members, width) {
 function groupBackground(members) {
     if (members.some((member) => member.state.isError))
         return "toolErrorBg";
-    if (members.some((member) => !member.state.hasResult))
+    if (members.some((member) => !isSettled(member.state)))
         return "toolPendingBg";
     return "toolSuccessBg";
 }
 function memberBackground(member) {
     if (member.state.isError)
         return "toolErrorBg";
-    if (!member.state.hasResult)
+    if (!isSettled(member.state))
         return "toolPendingBg";
     return "toolSuccessBg";
+}
+function paintRow(theme, background, line, prefix, innerWidth, width) {
+    const content = line === "" ? " ".repeat(innerWidth) : truncateToWidth(line, innerWidth, "…", true);
+    return theme.bg(background, truncateToWidth(`${prefix}${content}`, width, "…", true));
+}
+/**
+ * Painted rows for one member, reused across head repaints. Every input the rows
+ * read is part of the signature: the result wrapper is rebuilt per frame and a
+ * streaming result mutates its content array in place, so comparing the wrapper
+ * by identity already invalidates a row midway through a stream.
+ */
+function memberView(member, theme, width, pad, background, bodyExpanded) {
+    const config = getConfig();
+    const cwd = memberCwd(member);
+    const cache = member.viewCache;
+    if (cache &&
+        cache.theme === theme &&
+        cache.width === width &&
+        cache.pad === pad &&
+        cache.background === background &&
+        cache.toolName === member.toolName &&
+        cache.args === member.args &&
+        cache.cwd === cwd &&
+        cache.base === member.base &&
+        cache.result === member.state.result &&
+        cache.hasResult === member.state.hasResult &&
+        cache.isPartial === member.state.isPartial &&
+        cache.isError === member.state.isError &&
+        cache.bodyExpanded === bodyExpanded &&
+        cache.config === config) {
+        return cache;
+    }
+    const innerWidth = Math.max(1, width - pad * 2);
+    const prefix = " ".repeat(Math.max(0, pad));
+    const lines = [];
+    const targets = [];
+    const body = renderBaseLines(member, theme, Math.max(1, innerWidth - 4), bodyExpanded ? Number.POSITIVE_INFINITY : MAX_VISIBLE_BODY_LINES);
+    const totalBodyLines = body.lines.length + body.extra;
+    const truncated = totalBodyLines > MAX_VISIBLE_BODY_LINES;
+    const marker = truncated
+        ? `${theme.fg(bodyExpanded ? "accent" : "dim", bodyExpanded ? "▾" : "▸")} `
+        : "";
+    const titleWidth = Math.max(1, innerWidth - 2 - (truncated ? 2 : 0));
+    const summary = memberSummary(member, titleWidth);
+    lines.push(paintRow(theme, background, `  ${marker}${renderMemberTitle(theme, summary, titleWidth, memberStatus(member))}`, prefix, innerWidth, width));
+    if (truncated)
+        targets.push(0);
+    const visibleBody = truncated && !bodyExpanded ? body.lines.slice(0, MAX_VISIBLE_BODY_LINES) : body.lines;
+    for (const line of visibleBody) {
+        lines.push(paintRow(theme, background, `    ${line}`, prefix, innerWidth, width));
+    }
+    if (truncated && !bodyExpanded) {
+        const hidden = totalBodyLines - MAX_VISIBLE_BODY_LINES;
+        lines.push(paintRow(theme, background, `    ${theme.fg("muted", `… ${hidden} more lines · click to expand`)}`, prefix, innerWidth, width));
+        targets.push(lines.length - 1);
+    }
+    const view = {
+        theme,
+        width,
+        pad,
+        background,
+        toolName: member.toolName,
+        args: member.args,
+        cwd,
+        base: member.base,
+        result: member.state.result,
+        hasResult: member.state.hasResult,
+        isPartial: member.state.isPartial,
+        isError: member.state.isError,
+        bodyExpanded,
+        config,
+        lines,
+        targets,
+    };
+    member.viewCache = view;
+    return view;
 }
 export class GroupCard {
     group;
@@ -183,10 +328,7 @@ export class GroupCard {
         const innerWidth = Math.max(1, width - this.pad * 2);
         const prefix = " ".repeat(Math.max(0, this.pad));
         const groupBg = groupBackground(members);
-        const painted = (line, background) => {
-            const content = line === "" ? " ".repeat(innerWidth) : truncateToWidth(line, innerWidth, "…", true);
-            return this.theme.bg(background, truncateToWidth(`${prefix}${content}`, width, "…", true));
-        };
+        const painted = (line, background) => paintRow(this.theme, background, line, prefix, innerWidth, width);
         const transparent = () => truncateToWidth(`${prefix}${" ".repeat(innerWidth)}`, width, "…", true);
         if (!this.expanded) {
             for (const member of members)
@@ -200,26 +342,14 @@ export class GroupCard {
         const lines = [painted(groupTitle(this.theme, this.group, members, innerWidth, true), groupBg)];
         for (const member of members) {
             const background = memberBackground(member);
-            const body = renderBaseLines(member, this.theme, Math.max(1, innerWidth - 4));
-            const truncated = body.length > MAX_VISIBLE_BODY_LINES;
-            const bodyExpanded = truncated && Boolean(member.bodyExpanded);
-            const marker = truncated ? `${this.theme.fg(bodyExpanded ? "accent" : "dim", bodyExpanded ? "▾" : "▸")} ` : "";
-            const titleWidth = Math.max(1, innerWidth - 2 - (truncated ? 2 : 0));
-            const summary = memberSummary(member, titleWidth);
-            const titleIndex = lines.length;
-            lines.push(painted(`  ${marker}${renderMemberTitle(this.theme, summary, titleWidth, memberStatus(member))}`, background));
-            if (truncated)
-                this.rowTargets.set(titleIndex, member);
-            const visibleBody = truncated && !bodyExpanded ? body.slice(0, MAX_VISIBLE_BODY_LINES) : body;
-            for (const line of visibleBody) {
-                lines.push(painted(`    ${line}`, background));
-            }
-            if (truncated && !bodyExpanded) {
-                const overflowIndex = lines.length;
-                const hidden = body.length - MAX_VISIBLE_BODY_LINES;
-                lines.push(painted(`    ${this.theme.fg("muted", `… ${hidden} more lines · click to expand`)}`, background));
-                this.rowTargets.set(overflowIndex, member);
-            }
+            // One member's rows are cached whole: a repaint caused by another member's
+            // result must not re-render, re-clip and re-trim every body in the run.
+            const view = memberView(member, this.theme, width, this.pad, background, Boolean(member.bodyExpanded));
+            const base = lines.length;
+            for (const line of view.lines)
+                lines.push(line);
+            for (const offset of view.targets)
+                this.rowTargets.set(base + offset, member);
         }
         // Match the native expanded shell's bottom padding without adding a top blank:
         // Pi already inserts one transparent spacer above every self-rendered row.

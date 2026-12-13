@@ -43,8 +43,8 @@
 /compact-tools                 打开交互式配置页
 /compact-tools config          同上
 /compact-tools show            查看当前配置摘要
-/compact-tools reload          重新读取 config.json
-/compact-tools group on|off    运行时开关分组
+/compact-tools reload          重新读取 config.json；分组规则变化时立即重排历史组
+/compact-tools group on|off    运行时开关分组，并按会话记录重排历史组
 /compact-tools preset quiet|balanced|verbose
 ```
 
@@ -52,7 +52,7 @@
 
 - `↑/↓` 选择，`PgUp/PgDn` 翻页，`Enter/空格` 切换，`Esc/Ctrl+C` 关闭。
 - 修改会立即写入 `config.json`。
-- 单个工具的密度修改对之后新发生的工具调用生效；已经渲染在 transcript 里的旧行不会重建，`native` 切换尤其明显。
+- 单个工具的密度修改对之后新发生的工具调用生效；已经渲染在 transcript 里的旧行不会重建。`native` 切换尤其明显：宿主在创建行时就参数化了 renderer，所以配置页和 `/compact-tools reload` 在检测到 `native` 往返时会提示“需 `/reload` 重建旧行”；其它密度（`compact` / `preview` / `diff`）可以通过重绘立即生效。
 - 默认 20 项以内不显示搜索框；缺失的工具 mode 直接显示实际生效值，不出现 `unset`。
 - 保存成功不额外占一行，只有失败时显示错误。
 

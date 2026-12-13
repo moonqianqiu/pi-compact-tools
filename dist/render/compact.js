@@ -1,7 +1,7 @@
 import { Text } from "@earendil-works/pi-tui";
-import { activeGroup, attachMember, beginTool, isGroupHead, memberOf, noteResult, } from "../grouping.js";
+import { activeGroup, attachMember, beginTool, isGroupHead, isHistoricalCall, memberOf, noteResult, } from "../grouping.js";
 import { resolvePolicy } from "../policy.js";
-import { rowState } from "../state.js";
+import { rowState, isSettled } from "../state.js";
 import { textOf } from "../util.js";
 import { Frame } from "./frame.js";
 import { GroupCard } from "./group.js";
@@ -15,9 +15,11 @@ function isCompactRenderer(base) {
     return Boolean(base && base[COMPACT_MARK]);
 }
 function backgroundToken(context, state) {
+    // The shared state is authoritative: a paint closure may still hold the context
+    // of an earlier frame, and a streaming result must not look finished.
     if (context.isError || state.isError)
         return "toolErrorBg";
-    if (context.isPartial || !state.hasResult)
+    if (!isSettled(state))
         return "toolPendingBg";
     return "toolSuccessBg";
 }
@@ -112,7 +114,15 @@ function createCompactRenderers(toolName, base) {
                 }
                 const inner = baseCall ??
                     new CompactLines((width) => {
-                        const summary = buildSummary({ toolName, args, state, context, policy: policy(), width });
+                        const summary = buildSummary({
+                            toolName,
+                            args,
+                            state,
+                            context,
+                            policy: policy(),
+                            width,
+                            historical: isHistoricalCall(context.toolCallId),
+                        });
                         return [renderTitleLine(theme, summary, width, true, state.isError)];
                     }, (text) => text, 0);
                 return new Frame(editEmphasis(toolName, inner), paint, true, () => !state.hasResult, context.outputPad);
@@ -123,11 +133,22 @@ function createCompactRenderers(toolName, base) {
                 state.callBase = callBase(base, args, theme, context, state, false) ?? state.callBase;
             }
             return new CompactLines((width) => {
-                const summary = buildSummary({ toolName, args, state, context, policy: policy(), width });
+                const summary = buildSummary({
+                    toolName,
+                    args,
+                    state,
+                    context,
+                    policy: policy(),
+                    width,
+                    historical: isHistoricalCall(context.toolCallId),
+                });
                 const lines = [renderTitleLine(theme, summary, width, false, state.isError)];
                 const dynamicPolicy = policy();
                 if (dynamicPolicy.density === "preview" || dynamicPolicy.density === "diff" || state.isError) {
-                    for (const preview of renderPreviewLines(theme, summary, width)) {
+                    // Below 50 columns a row must stay a title plus at most one preview
+                    // line; a two-line edit diff would otherwise eat half a phone-width row.
+                    const previews = renderPreviewLines(theme, summary, width);
+                    for (const preview of width < 50 ? previews.slice(0, 1) : previews) {
                         lines.push(`  ${preview}`);
                     }
                 }
@@ -141,13 +162,16 @@ function createCompactRenderers(toolName, base) {
             const member = memberOf(context.toolCallId);
             attachMember(member, base, state, context);
             const previous = state.result;
+            const partial = context.isPartial === true;
             const changed = !state.hasResult ||
                 !previous ||
                 previous.content !== result.content ||
                 previous.details !== result.details ||
-                state.isError !== context.isError;
+                state.isError !== context.isError ||
+                state.isPartial !== partial;
             state.hasResult = true;
             state.isError = context.isError;
+            state.isPartial = partial;
             state.result = result;
             const hasImage = result.content.some((part) => part.type === "image");
             if (changed)

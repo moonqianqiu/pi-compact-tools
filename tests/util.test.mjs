@@ -87,6 +87,13 @@ test("displayPath normalizes separators and handles absolute paths", () => {
 	}
 });
 
+test("displayPath canonicalizes relative paths like the native renderer", () => {
+	assert.equal(displayPath("./src/a.ts", process.cwd()), "src/a.ts");
+	assert.equal(displayPath("src/./nested/../a.ts", process.cwd()), "src/a.ts");
+	// A path outside cwd keeps its relative form instead of becoming absolute.
+	assert.equal(displayPath("../outside/a.ts", process.cwd()), "../outside/a.ts");
+});
+
 test("firstStringArg prefers known keys and falls back to any string", () => {
 	assert.equal(firstStringArg({ path: "p", command: "cmd" }), "p");
 	assert.equal(firstStringArg({ command: "cmd", query: "q" }), "cmd");

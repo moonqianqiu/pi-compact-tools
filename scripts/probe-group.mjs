@@ -180,7 +180,7 @@ imageMember.markExecutionStarted();
 imageMember.setArgsComplete();
 imageMember.updateResult({
 	content: [
-		{ type: "text", text: "src/pic.png" },
+		{ type: "text", text: "Read image file [image/png]" },
 		{ type: "image", data: "iVBORw0KGgo=", mimeType: "image/png" },
 	],
 	details: {},

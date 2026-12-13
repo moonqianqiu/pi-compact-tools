@@ -9,13 +9,15 @@ import {
 	setConfig,
 	setGroupingEnabled,
 } from "./config.js";
-import { openConfigPage } from "./config-page.js";
-import { resetGrouping } from "./grouping.js";
+import { nativeModeChanged, nativeModeHint, openConfigPage } from "./config-page.js";
+import { regroupFromTranscript, type TranscriptSource } from "./grouping.js";
 
 export type CommandUi = Pick<ExtensionUIContext, "notify" | "custom">;
 
 export interface CommandContext {
 	ui: CommandUi;
+	/** Present in real TUI commands; lets a regrouping command rebuild history at once. */
+	sessionManager?: TranscriptSource;
 }
 
 export interface CommandHost {
@@ -65,9 +67,10 @@ export async function handleCompactCommand(args: string, ctx: CommandContext): P
 	if (command === "reload") {
 		const before = getConfig();
 		const result = loadConfig();
-		if (JSON.stringify(before.grouping) !== JSON.stringify(result.config.grouping)) resetGrouping();
+		if (JSON.stringify(before.grouping) !== JSON.stringify(result.config.grouping)) regroupFromTranscript(ctx.sessionManager);
 		const suffix = result.warning ? `\n⚠ ${result.warning}` : "";
-		notify(ctx, `已重载配置：${result.path}${suffix}`, result.warning ? "warning" : "info");
+		const native = nativeModeChanged(before, result.config) ? `\n⚠ ${nativeModeHint(result.config.language)}` : "";
+		notify(ctx, `已重载配置：${result.path}${suffix}${native}`, result.warning || native ? "warning" : "info");
 		return;
 	}
 
@@ -79,7 +82,7 @@ export async function handleCompactCommand(args: string, ctx: CommandContext): P
 		}
 		const enabled = value === "on";
 		setGroupingEnabled(enabled);
-		if (!enabled) resetGrouping();
+		regroupFromTranscript(ctx.sessionManager);
 		notify(ctx, `分组已${enabled ? "开启" : "关闭"}（运行时生效；写盘请改 config.json）`);
 		return;
 	}

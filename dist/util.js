@@ -80,10 +80,16 @@ export function displayPath(raw, cwd) {
         return "";
     const normalized = raw.replace(/\\/g, "/");
     try {
-        if (!isAbsolute(raw))
-            return sanitizeLabel(normalized);
-        const rel = relative(cwd, resolve(cwd, raw)).replace(/\\/g, "/");
-        return sanitizeLabel(rel && !rel.startsWith("../") ? rel : normalized);
+        // Resolve relative paths too: `./src/a.ts` and `src/../src/a.ts` must read
+        // like the native renderer's `src/a.ts`, not like the raw argument.
+        const absolute = resolve(cwd, raw);
+        const rel = relative(cwd, absolute).replace(/\\/g, "/");
+        if (rel && !rel.startsWith("../"))
+            return sanitizeLabel(rel);
+        // Outside the cwd: a relative argument keeps its normalized relative form
+        // (`../outside/a.ts`), an absolute one prints the resolved absolute path,
+        // which is what the native renderer shows.
+        return sanitizeLabel(isAbsolute(raw) ? absolute.replace(/\\/g, "/") : rel || normalized);
     }
     catch {
         return sanitizeLabel(normalized);

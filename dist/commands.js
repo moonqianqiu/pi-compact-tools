@@ -1,6 +1,6 @@
 import { applyPresetConfig, describeConfig, getConfig, isPresetName, loadConfig, PRESET_NAMES, setConfig, setGroupingEnabled, } from "./config.js";
-import { openConfigPage } from "./config-page.js";
-import { resetGrouping } from "./grouping.js";
+import { nativeModeChanged, nativeModeHint, openConfigPage } from "./config-page.js";
+import { regroupFromTranscript } from "./grouping.js";
 const COMMAND = "compact-tools";
 function notify(ctx, message, type = "info") {
     ctx.ui?.notify(message, type);
@@ -31,9 +31,10 @@ export async function handleCompactCommand(args, ctx) {
         const before = getConfig();
         const result = loadConfig();
         if (JSON.stringify(before.grouping) !== JSON.stringify(result.config.grouping))
-            resetGrouping();
+            regroupFromTranscript(ctx.sessionManager);
         const suffix = result.warning ? `\n⚠ ${result.warning}` : "";
-        notify(ctx, `已重载配置：${result.path}${suffix}`, result.warning ? "warning" : "info");
+        const native = nativeModeChanged(before, result.config) ? `\n⚠ ${nativeModeHint(result.config.language)}` : "";
+        notify(ctx, `已重载配置：${result.path}${suffix}${native}`, result.warning || native ? "warning" : "info");
         return;
     }
     if (command === "group") {
@@ -44,8 +45,7 @@ export async function handleCompactCommand(args, ctx) {
         }
         const enabled = value === "on";
         setGroupingEnabled(enabled);
-        if (!enabled)
-            resetGrouping();
+        regroupFromTranscript(ctx.sessionManager);
         notify(ctx, `分组已${enabled ? "开启" : "关闭"}（运行时生效；写盘请改 config.json）`);
         return;
     }

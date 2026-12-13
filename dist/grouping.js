@@ -1,6 +1,7 @@
 import { planImageDetach } from "./detach.js";
 import { messageBreaksGroup, planHistoricalGroups } from "./history.js";
 import { isGroupKind } from "./policy.js";
+import { isSettled } from "./state.js";
 const members = new Map();
 /**
  * Ids that belong to the transcript Pi restored. Rendering one of those rows again
@@ -9,9 +10,12 @@ const members = new Map();
  */
 const historicalIds = new Set();
 const scheduledGroups = new Set();
+const scheduledMembers = new Set();
 const headScheduled = new Set();
 let currentGroup;
 let nextGroupId = 1;
+/** The message whose text already closed the current run (see message_update). */
+let breakingMessage;
 function makeMember(id, toolName, args, startedAt = Date.now()) {
     return {
         id,
@@ -68,23 +72,28 @@ export function seedHistoricalGroups(entries, options = {}) {
     for (const id of plan.toolCallIds)
         historicalIds.add(id);
     if (existing) {
-        for (const member of existing.values())
-            member.invalidate?.();
+        // A preserved registry can still hold rows from an earlier rebuild whose
+        // message was compacted away. Drop them so repeated /reload stays bounded.
+        for (const id of existing.keys()) {
+            if (!plan.toolCallIds.has(id))
+                members.delete(id);
+        }
+        for (const [id, member] of existing) {
+            if (members.has(id))
+                member.invalidate?.();
+        }
     }
 }
 function scheduleInvalidate(member) {
     if (!member?.invalidate)
         return;
-    const group = member.group;
-    if (group && scheduledGroups.has(group))
+    // Dedupe per member, not per group: repainting one member of a group must not
+    // swallow the repaint another member (image detach, seed rebind) still needs.
+    if (scheduledMembers.has(member.id))
         return;
-    if (group)
-        scheduledGroups.add(group);
+    scheduledMembers.add(member.id);
     queueMicrotask(() => {
-        if (group)
-            scheduledGroups.delete(group);
-        if (group && member.group !== group)
-            return;
+        scheduledMembers.delete(member.id);
         member.invalidate?.();
     });
 }
@@ -168,6 +177,14 @@ export function beginTool(toolCallId, toolName, args) {
 export function memberOf(toolCallId) {
     return members.get(toolCallId);
 }
+/**
+ * True for a row Pi restored from the transcript rather than a live call. Restored
+ * rows never get `setArgsComplete()`, so their `argsComplete` stays false forever
+ * and must not be mistaken for "arguments still streaming".
+ */
+export function isHistoricalCall(toolCallId) {
+    return toolCallId !== undefined && historicalIds.has(toolCallId);
+}
 export function attachMember(member, base, state, context) {
     if (!member)
         return;
@@ -203,7 +220,8 @@ export function noteResult(member, hasImage) {
     const group = member.group;
     if (!group)
         return;
-    if (group.endedAt === undefined && group.members.every((candidate) => candidate.state.hasResult)) {
+    // A streaming result that is not settled yet must not freeze the run's end time.
+    if (group.endedAt === undefined && group.members.every((candidate) => isSettled(candidate.state))) {
         group.endedAt = Date.now();
     }
     requestHeadRender(group);
@@ -237,7 +255,7 @@ export function detachFrom(member) {
         for (const candidate of group.members)
             removeMember(candidate);
     }
-    if (group.endedAt === undefined && group.members.every((candidate) => candidate.state.hasResult)) {
+    if (group.endedAt === undefined && group.members.every((candidate) => isSettled(candidate.state))) {
         group.endedAt = Date.now();
     }
     group.closed = true;
@@ -248,7 +266,7 @@ export function detachFrom(member) {
             id: nextGroupId++,
             members: rest,
             startedAt: rest[0]?.startedAt ?? group.startedAt,
-            endedAt: rest.every((candidate) => candidate.state.hasResult) ? Date.now() : undefined,
+            endedAt: rest.every((candidate) => isSettled(candidate.state)) ? Date.now() : undefined,
             closed: !wasCurrent,
         };
         for (const candidate of rest) {
@@ -270,7 +288,28 @@ export function detachFrom(member) {
 function removeMember(member) {
     member.group = undefined;
     member.detached = true;
+    member.viewCache = undefined;
     scheduleInvalidate(member);
+}
+/**
+ * Apply a grouping change to rows that are already on screen. Clearing the
+ * registry alone would leave restored groups as standalone rows forever (a
+ * repaint never re-registers a member), so prefer rebuilding from the transcript.
+ */
+export function regroupFromTranscript(source) {
+    let entries;
+    try {
+        entries = source?.buildContextEntries();
+    }
+    catch {
+        // A failed transcript read must not leave the rows in their old grouping:
+        // fall back to a clean reset, which at least renders standalone rows.
+        entries = undefined;
+    }
+    if (entries)
+        seedHistoricalGroups(entries);
+    else
+        resetGrouping();
 }
 export function resetGrouping(options = {}) {
     const stale = [...members.values()];
@@ -279,11 +318,15 @@ export function resetGrouping(options = {}) {
     members.clear();
     historicalIds.clear();
     scheduledGroups.clear();
+    scheduledMembers.clear();
     headScheduled.clear();
     currentGroup = undefined;
     nextGroupId = 1;
+    breakingMessage = undefined;
     if (options.repaint === false || stale.length === 0)
         return;
+    for (const member of stale)
+        member.viewCache = undefined;
     queueMicrotask(() => {
         for (const member of stale)
             member.invalidate?.();
@@ -312,12 +355,20 @@ export function registerGroupingEvents(pi) {
             requestHeadRender(memberOf(event.toolCallId)?.group);
     });
     pi.on("message_start", (event) => {
+        breakingMessage = undefined;
         if (messageBreaksGroup(event.message))
             closeGroup();
     });
     pi.on("message_update", (event) => {
-        if (messageBreaksGroup(event.message))
+        // The streaming message object is reused across token updates; scanning its
+        // growing content on every token would be quadratic. Closing is idempotent,
+        // so remember the message that already broke the run and skip it.
+        if (event.message === breakingMessage)
+            return;
+        if (messageBreaksGroup(event.message)) {
+            breakingMessage = event.message;
             closeGroup();
+        }
     });
     // turn_end is deliberately not a boundary. Consecutive exploration calls can
     // span several assistant turns; only visible user/assistant text, custom

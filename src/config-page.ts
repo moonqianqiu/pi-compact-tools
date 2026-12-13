@@ -28,16 +28,19 @@ import {
 	type PresetName,
 	type UiLanguage,
 } from "./config.js";
-import { resetGrouping } from "./grouping.js";
+import { regroupFromTranscript, type TranscriptSource } from "./grouping.js";
 import { resolvePolicy } from "./policy.js";
 
 export interface ConfigPageContext {
 	ui: Pick<ExtensionUIContext, "custom" | "notify">;
+	/** Present in real TUI commands; lets a grouping toggle rebuild history at once. */
+	sessionManager?: TranscriptSource;
 }
 
 export interface ConfigChange {
 	config: CompactConfig;
-	resetGrouping: boolean;
+	/** Rows on screen must be regrouped (the grouping setting changed). */
+	regroup: boolean;
 }
 
 const TOOL_PREFIX = "tool:";
@@ -131,6 +134,39 @@ function modeOf(config: CompactConfig, name: string): string {
 	return normalized === "diff" && name !== "edit" ? "preview" : normalized;
 }
 
+const NATIVE_HINT: Record<UiLanguage, string> = {
+	"zh-CN": "native 只影响之后的新调用；已显示的旧行需 /reload 重建",
+	en: "native applies to new calls only; run /reload to rebuild rows already on screen",
+};
+
+function isNativeEntry(config: CompactConfig, name: string): boolean {
+	const mode = config.tools[name]?.mode;
+	return Boolean(mode && normalizeDisplayMode(mode) === "native");
+}
+
+function isNativeDefault(config: CompactConfig): boolean {
+	const mode = config.default.mode ? normalizeDisplayMode(config.default.mode) : undefined;
+	return mode === "native";
+}
+
+/**
+ * A tool's renderer is captured when Pi builds its row, so switching to (or away
+ * from) `native` never rewrites rows that are already on screen. Everything else
+ * can be repainted in place. Callers use this to say so instead of letting the
+ * switch look applied when only new calls change.
+ */
+export function nativeModeChanged(before: CompactConfig, after: CompactConfig): boolean {
+	const names = new Set([...Object.keys(before.tools), ...Object.keys(after.tools)]);
+	for (const name of names) {
+		if (isNativeEntry(before, name) !== isNativeEntry(after, name)) return true;
+	}
+	return isNativeDefault(before) !== isNativeDefault(after);
+}
+
+export function nativeModeHint(language: UiLanguage): string {
+	return NATIVE_HINT[language];
+}
+
 function presetOf(config: CompactConfig): PresetName | "custom" {
 	for (const name of PRESET_NAMES) {
 		const preset = applyPresetConfig(config, name);
@@ -199,32 +235,32 @@ export function applyConfigChange(base: CompactConfig, id: string, value: string
 		const language = value === "中文" ? "zh-CN" : value === "English" ? "en" : value;
 		if (!isUiLanguage(language)) throw new Error(`未知语言：${value}`);
 		config.language = language;
-		return { config, resetGrouping: false };
+		return { config, regroup: false };
 	}
 
 	if (id === "preset") {
 		if (!isPresetName(value)) throw new Error(`未知预设：${value}`);
-		return { config: applyPresetConfig(config, value), resetGrouping: false };
+		return { config: applyPresetConfig(config, value), regroup: false };
 	}
 
 	if (id === "grouping") {
 		if (value !== "on" && value !== "off") throw new Error(`分组只能是 on/off：${value}`);
 		config.grouping = { ...config.grouping, enabled: value === "on" };
-		return { config, resetGrouping: value === "off" };
+		return { config, regroup: true };
 	}
 
 	if (id === "default") {
 		const mode = normalizeDisplayMode(value);
 		if (!mode) throw new Error(`未知密度：${value}`);
 		config.default = { mode };
-		return { config, resetGrouping: false };
+		return { config, regroup: false };
 	}
 
 	if (id === "previewMaxChars") {
 		const parsed = Number(value);
 		if (!Number.isInteger(parsed) || parsed <= 0) throw new Error(`预览上限必须是正整数：${value}`);
 		config.previewMaxChars = parsed;
-		return { config, resetGrouping: false };
+		return { config, regroup: false };
 	}
 
 	if (id.startsWith(TOOL_PREFIX)) {
@@ -233,7 +269,7 @@ export function applyConfigChange(base: CompactConfig, id: string, value: string
 		const mode = normalizeDisplayMode(value);
 		if (!mode) throw new Error(`未知密度：${value}`);
 		config.tools[name] = { mode };
-		return { config, resetGrouping: false };
+		return { config, regroup: false };
 	}
 
 	throw new Error(`未知配置项：${id}`);
@@ -317,17 +353,20 @@ class ConfigPage extends Container {
 
 	private onChange(id: string, value: string): void {
 		try {
+			const before = this.config;
 			const next = applyConfigChange(this.config, id, value);
 			// Persist first: a failed write must not leave runtime and disk out of sync.
 			saveConfig(next.config);
 			this.config = next.config;
 			setConfig(next.config);
-			if (next.resetGrouping) resetGrouping();
+			if (next.regroup) regroupFromTranscript(this.ctx.sessionManager);
 			if (id === "language") {
 				this.build("language");
 			} else {
 				this.refreshItems();
-				this.status.setText("");
+				// Zeros for native never land on rows that already exist; say so instead
+				// of leaving a switch that silently only affects new calls.
+				this.status.setText(nativeModeChanged(before, this.config) ? nativeModeHint(this.config.language) : "");
 			}
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);

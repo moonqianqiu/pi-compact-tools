@@ -8,7 +8,7 @@ A render-only [Pi](https://pi.dev) extension that compacts tool rows without cha
 
 It collapses tool calls to **one title line + optional one-line preview**. Consecutive exploration calls (`read` / `grep` / `find` / `ls`) merge into a group card. Click a row or press `Ctrl+O` to expand; each tool gets its native renderer back, including syntax highlighting, diffs, and images.
 
-> Current: v0.7.3 stops repaints from adopting restored rows into live groups, keeps `native` rows visible inside groups, corrects `read` ranges plus `grep`/`find`/`ls` counts, ignores nested `ctx.executeTool()` calls, and writes the config file atomically. v0.7.2 fixed group card backgrounds and group timing after image results, aligned `write` line counts, and hardened terminal labels/previews against bidi and zero-width spoofing. v0.7.1 fixed Pi 1.10 `read` line counts and previews when the result has no header, and adds real TUI screenshots. v0.7.0 adds search scope, `+` / `lines truncated` markers, and running group state. Display modes: `compact` / `preview` / `diff` / `native`.
+> Current: v0.7.4 treats streamed partial results as running instead of settled, counts image reads as `1 image`, shows `0 lines` for empty files, clips long group member bodies, rebuilds historical groups when grouping is toggled or config is reloaded, and loads the config before `/reload` rebuilds the transcript. v0.7.3 stops repaints from adopting restored rows into live groups, keeps `native` rows visible inside groups, corrects `read` ranges plus `grep`/`find`/`ls` counts, ignores nested `ctx.executeTool()` calls, and writes the config file atomically. v0.7.2 fixed group card backgrounds and group timing after image results, aligned `write` line counts, and hardened terminal labels/previews against bidi and zero-width spoofing. v0.7.1 fixed Pi 1.10 `read` line counts and previews when the result has no header, and adds real TUI screenshots. v0.7.0 adds search scope, `+` / `lines truncated` markers, and running group state. Display modes: `compact` / `preview` / `diff` / `native`.
 
 [中文 README](README.zh-CN.md) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md)
 
@@ -58,7 +58,7 @@ A single `read` stays a normal row. `bash` / `edit` / `write`, user messages, `c
 - `compact`: one title line with tool stats, no preview.
 - `preview`: title + one preview line.
 - `diff`: title + at most two diff lines, `-` before `+`; only meaningful for `edit`.
-- `native`: hand the tool back to its native renderer.
+- `native`: hand the tool back to its native renderer. Pi captures a row's renderer when it builds the row, so switching to (or away from) `native` only affects new calls; run `/reload` to rebuild rows already on screen. The settings page and `/compact-tools reload` say so explicitly.
 
 `bash` / `powershell` default to `compact`; set them to `preview` for the old last-output-line behavior. Unknown or invalid config falls back to defaults with a warning.
 

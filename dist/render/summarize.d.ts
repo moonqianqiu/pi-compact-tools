@@ -19,6 +19,8 @@ interface SummarizeInput {
     context: ToolRenderContext;
     policy: ToolPolicy;
     width: number;
+    /** Restored rows never receive `setArgsComplete()`, so their flag cannot mean "streaming". */
+    historical?: boolean;
 }
 export declare function targetOf(toolName: string, args: unknown, cwd: string): string;
 export declare function buildSummary(input: SummarizeInput): Summary;

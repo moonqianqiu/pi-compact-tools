@@ -53,6 +53,20 @@ function isNoticeLine(line) {
     const trimmed = line.trim();
     return trimmed.startsWith("[") && NOTICE_PATTERNS.some((pattern) => pattern.test(trimmed));
 }
+// Pi annotates an image read with a caption and optional resize hints in the text
+// block that sits next to the image. They describe the image, not a line of it, so
+// ranges and counts must ignore them exactly like a truncation notice.
+const READ_IMAGE_NOTES = [
+    /^Read image file \[/,
+    /^\[Image converted from /,
+    /^\[Image: original /,
+];
+function isReadImageNote(line) {
+    const trimmed = line.trim();
+    return trimmed.startsWith("[") || trimmed.startsWith("Read image file")
+        ? READ_IMAGE_NOTES.some((pattern) => pattern.test(trimmed))
+        : false;
+}
 function contentLinesOf(lines) {
     let end = lines.length;
     while (end > 0 && isNoticeLine(lines[end - 1] ?? ""))
@@ -249,14 +263,18 @@ function readStats(args, details, headerLine, lines) {
     // A header line is metadata, not file content; counting it would shift ranges.
     const body = header ? lines.slice(1) : lines;
     const content = contentLinesOf(body);
-    if (content.every((line) => line.trim().length === 0))
-        return undefined;
-    // Blank lines inside a file are real lines; only trailing blanks were dropped.
-    const visible = content.length;
     const truncation = details.truncation && typeof details.truncation === "object"
         ? details.truncation
         : undefined;
     const total = notice?.total ?? header?.total ?? numeric(truncation?.totalLines);
+    // An empty file still has a meaningful count: one row saying `0 lines` beats a
+    // blank title. A file made only of blank lines stays uncounted because the
+    // trailing blanks were trimmed above.
+    if (content.length === 0) {
+        return total === 0 || lines.length === 0 ? "0 lines" : undefined;
+    }
+    // Blank lines inside a file are real lines; only trailing blanks were dropped.
+    const visible = content.length;
     // Pi's offset is 1-indexed and treats 0 as "from the start"; never show `0-…`.
     const start = Math.max(1, offset ?? notice?.start ?? header?.start ?? 1);
     const end = Math.max(start, Math.min(total ?? Number.POSITIVE_INFINITY, notice?.end ?? header?.end ?? start + visible - 1));
@@ -280,6 +298,12 @@ function readContentLines(lines) {
 }
 function editStats(args, state, lines) {
     const details = (state.result?.details ?? {});
+    // Pi's edit details carry exact counts when it records them; prefer them over
+    // re-parsing the rendered diff, which can disagree with the real change size.
+    const added = numeric(details.added);
+    const removed = numeric(details.removed);
+    if (added !== undefined || removed !== undefined)
+        return `+${added ?? 0} -${removed ?? 0}`;
     const diff = typeof details.diff === "string" ? details.diff : lines.join("\n");
     const counts = countDiff(diff);
     if (counts.added || counts.removed)
@@ -300,13 +324,16 @@ function editStats(args, state, lines) {
                 return `+${plus} -${minus}`;
         }
     }
-    const record = recordOf(args);
-    const editCount = Array.isArray(record.edits) ? record.edits.length : 0;
-    if (editCount > 0)
-        return `${editCount} ${plural(editCount, "edit", "edits")}`;
-    if (typeof record.oldText === "string" && typeof record.newText === "string")
-        return "1 edit";
+    const blocks = editCount(args);
+    if (blocks > 0)
+        return `${blocks} ${plural(blocks, "edit", "edits")}`;
     return undefined;
+}
+function editCount(args) {
+    const record = recordOf(args);
+    if (Array.isArray(record.edits))
+        return record.edits.length;
+    return typeof record.oldText === "string" && typeof record.newText === "string" ? 1 : 0;
 }
 function grepStats(text, lines, markers) {
     // Pi's empty result is exactly this sentence. Matching it anywhere would also
@@ -435,7 +462,25 @@ export function buildSummary(input) {
     const lines = result ? textLines(result, limit) : [];
     const resultDetails = (result?.details ?? {});
     const limitMarkers = resultLimitMarkers(resultDetails, toolName);
-    const running = !state.hasResult || context.isPartial;
+    // Once a result exists, its own partial flag is authoritative: a captured render
+    // context may still say "partial" from the previous frame.
+    const streaming = state.hasResult ? state.isPartial === true : context.isPartial === true;
+    const running = !state.hasResult || streaming;
+    // While PI streams the call's arguments there is nothing trustworthy to summarize:
+    // a half-written path or command would flash a wrong target. One placeholder row
+    // keeps the layout stable until the arguments are complete. Only the pre-execution
+    // window qualifies: a running call or a restored result may legitimately report
+    // `argsComplete === false` and must keep its real target.
+    const pendingArgs = input.historical !== true && context.argsComplete === false && context.executionStarted !== true;
+    if (pendingArgs && !state.hasResult) {
+        return { toolName, target: "…", previewKind: "muted", status: "pending" };
+    }
+    // A restored call whose result never made it into the transcript is not running
+    // now: show its target and nothing else instead of a "reading…" that will never
+    // finish. The args are complete even though Pi never marked them so.
+    if (input.historical === true && !state.hasResult) {
+        return { toolName, target: targetOf(toolName, args, context.cwd) };
+    }
     // Counters read the full result, previews stay inside previewMaxChars. Only a
     // settled row may be cached: streaming output mutates the result in place.
     const statsSource = statsContent(result, !running);
@@ -457,22 +502,34 @@ export function buildSummary(input) {
     }
     switch (toolName) {
         case "read": {
-            const contentLines = readContentLines(lines);
-            const header = contentLines.length === lines.length ? undefined : lines[0];
-            stats = readStats(args, resultDetails, header, statsSource.lines);
-            // A read of an image has no text lines; say so instead of leaving the row blank.
             const images = result ? result.content.filter((part) => part.type === "image").length : 0;
-            if (!stats && images > 0)
-                stats = `${images} ${plural(images, "image", "images")}`;
+            // Image captions and resize hints live in the text block next to the image.
+            // Treat them as metadata, otherwise a one-image read counts as one line.
+            const statsLines = images > 0 ? statsSource.lines.filter((line) => !isReadImageNote(line)) : statsSource.lines;
+            const contentLines = readContentLines(statsLines);
+            const header = contentLines.length === statsLines.length ? undefined : statsLines[0];
+            stats = readStats(args, resultDetails, header, statsLines);
+            const imageCount = `${images} ${plural(images, "image", "images")}`;
+            // A read of an image has no text lines; say so instead of leaving the row blank.
+            if (images > 0 && (!stats || stats === "0 lines"))
+                stats = imageCount;
             if (running)
                 stats = "reading…";
-            if (wantsPreview)
-                preview = contentLines[0] ?? lines[0] ?? (images > 0 ? `[${images} image${images === 1 ? "" : "s"}]` : undefined);
+            if (wantsPreview) {
+                preview =
+                    contentLines[0] ??
+                        statsLines[0] ??
+                        (images > 0 ? `[${images} image${images === 1 ? "" : "s"}]` : undefined);
+            }
             break;
         }
         case "edit": {
-            stats = editStats(args, state, statsSource.lines);
-            if (running)
+            // Args are complete before execution, so a running edit already knows its
+            // block count: show `1 edit` while streaming and only fall back to the
+            // generic label when there is nothing to count.
+            const blocks = editCount(args);
+            stats = running && blocks > 0 ? `${blocks} ${plural(blocks, "edit", "edits")}` : editStats(args, state, statsSource.lines);
+            if (!stats && running)
                 stats = "editing…";
             if (wantsPreview) {
                 if (policy.density === "diff") {

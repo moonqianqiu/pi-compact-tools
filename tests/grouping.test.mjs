@@ -78,6 +78,33 @@ test("user/custom/assistant text closes the run, tool-result messages do not", (
 	assert.notEqual(c?.group, memberOf("a")?.group);
 });
 
+test("streaming assistant text closes the run once and tolerates later updates", () => {
+	resetGrouping();
+	const handlers = new Map();
+	registerGroupingEvents({
+		on(event, handler) {
+			handlers.set(event, handler);
+			return () => undefined;
+		},
+	});
+	beginTool("s1", "read", {});
+	beginTool("s2", "read", {});
+
+	const message = { role: "assistant", content: [] };
+	handlers.get("message_start")({ message });
+	handlers.get("message_update")({ message });
+	assert.equal(memberOf("s1")?.group?.closed, false, "an empty message must not close the run");
+
+	message.content.push({ type: "text", text: "done" });
+	handlers.get("message_update")({ message });
+	assert.equal(memberOf("s1")?.group?.closed, true);
+
+	// Repeated updates for the same message are deduplicated by the handler.
+	handlers.get("message_update")({ message });
+	assert.equal(memberOf("s1")?.group?.closed, true);
+	assert.equal(memberOf("s1")?.group?.members.length, 2);
+});
+
 test("turn_end does not break a run; a user message still does", () => {
 	resetGrouping();
 	const handlers = new Map();

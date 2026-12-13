@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import {
 	applyConfigChange,
+	nativeModeChanged,
+	nativeModeHint,
 } from "../dist/config-page.js";
 import {
 	createDefaultConfig,
@@ -26,7 +28,7 @@ test("config page preset keeps grouping, preview limit, language and custom tool
 	assert.equal(next.config.grouping.enabled, false);
 	assert.equal(next.config.previewMaxChars, 128);
 	assert.equal(next.config.tools.custom.mode, "native");
-	assert.equal(next.resetGrouping, false);
+	assert.equal(next.regroup, false);
 });
 
 test("config page can switch the page language", () => {
@@ -37,10 +39,10 @@ test("config page can switch the page language", () => {
 	assert.throws(() => applyConfigChange(createDefaultConfig(), "language", "fr"));
 });
 
-test("config page grouping off asks for a reset", () => {
+test("config page grouping off asks for a regrouping pass", () => {
 	const next = applyConfigChange(createDefaultConfig(), "grouping", "off");
 	assert.equal(next.config.grouping.enabled, false);
-	assert.equal(next.resetGrouping, true);
+	assert.equal(next.regroup, true);
 });
 
 test("config page can set default, per-tool mode and preview limit", () => {
@@ -58,6 +60,17 @@ test("config page rejects invalid values", () => {
 	assert.throws(() => applyConfigChange(createDefaultConfig(), "tool:read", "wat"));
 	assert.throws(() => applyConfigChange(createDefaultConfig(), "previewMaxChars", "0"));
 	assert.throws(() => applyConfigChange(createDefaultConfig(), "nope", "on"));
+});
+
+test("only a native switch needs the rebuild warning", () => {
+	const base = createDefaultConfig();
+	const toNative = applyConfigChange(base, "tool:read", "native").config;
+	assert.equal(nativeModeChanged(base, toNative), true, "compact → native rewrites no existing row");
+	assert.equal(nativeModeChanged(toNative, base), true, "native → compact leaves native rows alone");
+	assert.equal(nativeModeChanged(base, applyConfigChange(base, "tool:read", "preview").config), false);
+	assert.equal(nativeModeChanged(base, applyConfigChange(base, "previewMaxChars", "128").config), false);
+	assert.equal(nativeModeChanged(base, applyConfigChange(base, "default", "native").config), true);
+	assert.equal(nativeModeHint("zh-CN"), "native 只影响之后的新调用；已显示的旧行需 /reload 重建");
 });
 
 test("saveConfig writes a loadable config under the agent dir", () => {

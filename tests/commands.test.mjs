@@ -1,10 +1,37 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { handleCompactCommand } from "../dist/commands.js";
-import { createDefaultConfig, setConfig } from "../dist/config.js";
+import { createDefaultConfig, setConfig, setGroupingEnabled } from "../dist/config.js";
+import { memberOf, resetGrouping } from "../dist/grouping.js";
 import { isGroupKind, resolvePolicy } from "../dist/policy.js";
 
 beforeEach(() => setConfig(createDefaultConfig()));
+
+function readCalls(...ids) {
+	return {
+		type: "message",
+		id: `e${Math.random()}`,
+		parentId: null,
+		timestamp: "2026-12-12T00:00:00.000Z",
+		message: {
+			role: "assistant",
+			content: ids.map((id) => ({ type: "toolCall", id, name: "read", arguments: { path: `${id}.ts` } })),
+			api: "openai-completions",
+			provider: "test",
+			model: "test",
+			usage: {
+				input: 1,
+				output: 1,
+				cacheRead: 0,
+				cacheWrite: 0,
+				totalTokens: 2,
+				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+			},
+			stopReason: "toolUse",
+			timestamp: Date.parse("2026-12-12T00:00:00.000Z"),
+		},
+	};
+}
 
 function makeContext() {
 	const messages = [];
@@ -131,4 +158,26 @@ test("unknown command and invalid preset are warnings", async () => {
 	assert.equal(messages.at(-1)?.type, "warning");
 	await handleCompactCommand("preset loud", ctx);
 	assert.equal(messages.at(-1)?.type, "warning");
+});
+
+test("group on rebuilds existing history groups instead of dropping them", async () => {
+	setGroupingEnabled(false);
+	resetGrouping();
+	const ctx = {
+		ui: {
+			notify() {},
+			async custom() {
+				return undefined;
+			},
+		},
+		sessionManager: { buildContextEntries: () => [readCalls("t1", "t2")] },
+	};
+	// Without a re-seed the rows would stay standalone forever: a repaint never
+	// re-registers a historical member.
+	await handleCompactCommand("group on", ctx);
+	const first = memberOf("t1");
+	const second = memberOf("t2");
+	assert.ok(first?.group, "history member must join a group");
+	assert.equal(first.group, second?.group);
+	assert.equal(first.group.members.length, 2);
 });

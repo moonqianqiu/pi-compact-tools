@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { beforeEach, test } from "node:test";
 import { stripTerminalSequences } from "@earendil-works/pi-tui";
 import {
 	ToolExecutionComponent,
@@ -55,6 +55,9 @@ const harness = makeHarness();
 const readDefinition = harness.resolver("read", () => createReadToolDefinition(cwd));
 const grepDefinition = harness.resolver("grep", () => createGrepToolDefinition(cwd));
 const bashDefinition = harness.resolver("bash", () => createBashToolDefinition(cwd));
+
+// The extension factory loads config.json; render tests must start from defaults.
+beforeEach(() => setConfig(createDefaultConfig()));
 
 const readResult = (name) => ({ content: [{ type: "text", text: `${name}\n1|line` }], details: {} });
 
@@ -269,4 +272,53 @@ test("a native read is not seeded into the historical plan", () => {
 	} finally {
 		setConfig(createDefaultConfig());
 	}
+});
+
+test("an image detach repaints every member of the trailing run", async () => {
+	resetGrouping();
+	const components = ["a", "b", "c", "d", "e"].map((id) => row("read", `i-${id}`, { path: `${id}.ts` }, readDefinition));
+	await tick();
+
+	const invalidated = new Set();
+	for (const id of ["d", "e"]) memberOf(`i-${id}`).invalidate = () => invalidated.add(id);
+
+	const image = components[2];
+	image.updateResult({ content: [{ type: "image", data: "abc", mimeType: "image/png" }], details: {} }, false);
+	await tick();
+
+	assert.ok(invalidated.has("d"), "the new head of the trailing run must repaint");
+	assert.ok(invalidated.has("e"), "every hidden member of the trailing run must repaint too");
+	assert.equal(memberOf("i-c").group, undefined, "the image row stands alone");
+	assert.deepEqual(memberOf("i-d").group.members.map((member) => member.id), ["i-d", "i-e"]);
+});
+
+test("preserveMembers drops rows that left the rebuilt transcript", async () => {
+	resetGrouping();
+	row("read", "ghost", { path: "ghost.ts" }, readDefinition);
+	seedHistoricalGroups([assistantCall("h1", "h2"), assistantText("done")], { preserveMembers: true });
+	await tick();
+
+	assert.equal(memberOf("ghost"), undefined, "a member outside the new plan must not accumulate");
+	assert.ok(memberOf("h1")?.group, "the seeded plan still binds its own members");
+});
+
+test("a restored call without a result shows its real target, not the streaming placeholder", async () => {
+	resetGrouping();
+	seedHistoricalGroups([assistantCall("orphan")]);
+	// Pi restores a row by building the component and calling updateResult only;
+	// setArgsComplete() never runs, so argsComplete stays false forever.
+	const component = new ToolExecutionComponent(
+		"read",
+		"orphan",
+		{ path: "orphan.ts" },
+		{},
+		readDefinition,
+		ui,
+		cwd,
+	);
+	await tick();
+
+	const line = plain(component.render(78))[1] ?? "";
+	assert.match(line, /^▸ read orphan\.ts$/);
+	assert.doesNotMatch(line, /…/);
 });

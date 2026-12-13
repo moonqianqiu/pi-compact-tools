@@ -1,6 +1,6 @@
 # pi-compact-tools · 设计稿
 
-> 状态：**已实现**，当前版本 `0.7.3`。版本历史见 [CHANGELOG](../CHANGELOG.md)。
+> 状态：**已实现**，当前版本 `0.7.4`。版本历史见 [CHANGELOG](../CHANGELOG.md)。
 > 用户向行为摘要见 [behavior.zh-CN.md](behavior.zh-CN.md)，配置与命令见 [configuration.zh-CN.md](configuration.zh-CN.md)，取舍记录见 [decisions.zh-CN.md](decisions.zh-CN.md)。
 
 ---
@@ -90,14 +90,16 @@
 ```
 
 - 统计取精确范围：`offset` + 尾部 `[Showing lines a-b of T]` / `[N more lines … offset=M]` / `details.truncation.totalLines`；尾部 `[...]` 通知块不计入内容行。完整文件显示 `120 lines`，局部显示 `41-80/120`。旧版 `path · lines a-b of T` 头部仍兼容。
+- 空文件显示 `0 lines`；只有空行的文件不计数，避免误报。
 - 运行中：`▸ read src/auth.ts · reading…`
+- 参数还在流式到达（`ctx.argsComplete === false`、`executionStarted` 仍为 false 且尚无结果）：只画 `▸ read …` 一行占位，不显示目标、统计或预览。已经开跑的行不看这个标志；恢复的历史行由 `isHistoricalCall(toolCallId)` 排除——宿主恢复 transcript 时从不调用 `setArgsComplete()`，它们的 `argsComplete` 永远是 false，不能当成“参数还在流”。恢复后仍没有结果的行（历史孤立调用）只显示目标，不显示 `reading…`：它现在没有在跑。
 - 失败：
   ```
   ▸ read src/auth.ts
     ✗ E_NOENT: src/auth.ts does not exist
   ```
 - 展开：标题 + 原生内容（行号/锚点原样）。
-- 图片：`▸ read shot.png · 1 image`；图片本身由 Pi 在行下方追加（受宿主 `showImages` 设置控制，与折叠状态无关），折叠行只负责标注数量。
+- 图片：`▸ read shot.png · 1 image`；图片本身由 Pi 在行下方追加（受宿主 `showImages` 设置控制，与折叠状态无关），折叠行只负责标注数量。`Read image file [image/png]`、`[Image converted from …]`、`[Image: original …]` 是图片说明，不是文件行，不参与行数统计。
 
 ### 3.2 edit（3 行；纯增/纯删 2 行）
 
@@ -109,7 +111,7 @@
   + const token = await refresh();
 ```
 
-- 统计优先 `details.added/removed`；没有则从 `oldText/newText` 或结果首行 `(-N +M)` 解析。
+- 统计优先 `details.added/removed`；没有则数 `details.diff`（或结果正文）里的 `+` / `-` 行，再退回参数里的 `oldText/newText` 或 `N edits`。
 - 默认 `diff` 模式：取第一个变更块的首个 `-` 和首个 `+`，最多两行；只有一边时只显示一边。
 - `preview` 模式仍只取一行：优先 `+`，没有则 `-`；`compact` 只留标题。
 - 运行中：
@@ -245,6 +247,8 @@
 - 带图片结果的调用不进组：图片由宿主在 renderer 外追加，0 行成员仍会漏出图片，破坏分组。遇到图片结果时，图片成员单独一行；前面的有效前缀继续成组，后面的连续成员 ≥2 个时重新成组。
 - 组头展开时按当前宽度调用成员的 renderer，不把成员组件嵌套进 TUI 树；避免双重挂载、Ctrl+O 管不到和组件状态互相污染。
 - 实现上组头用一个 `GroupCard` 统一画折叠/展开两态；成员的 `renderCall/renderResult` 把 base 组件存进 state 并返回 `Zero`，`GroupCard.render(width)` 再按当前宽度调用它们。成员超长时只渲染前 4 行；`GroupCard` 记录可点击行，点击后把该成员的 `bodyExpanded` 置为 true 并请求重绘。`renderResult` 只更新 state，不重复画组头。
+- 一位成员的完成会重画整张卡，所以成员行必须缓存：`GroupCard` 每帧重建，但已绘制的行存在 `member.viewCache`，签名覆盖 `theme / width / pad / background / toolName / args / cwd / base / result / hasResult / isPartial / isError / bodyExpanded / config`。流式分片每帧换新的 `content` 数组，签名必然失效，不会画出上一帧的旧正文。`npm run bench` 是可重复的基准（见 `docs/backlog.zh-CN.md` #3）。
+- 折叠态只需要每个成员的目标，`targetOf` 的路径解析按 `member.derived`（`args` 引用 + `cwd`）缓存；组头计数仍是 O(n)，但常数只有几次比较。
 
 ---
 
@@ -267,13 +271,16 @@ args 流式到达 ──► renderCall（pending）
   type RowState = {
     hasResult: boolean;
     isError: boolean;
+    /** 最后一个结果是流式分片，尚未 settle。 */
+    isPartial?: boolean;
     startedAt?: number;
     result?: AgentToolResult<unknown>;
     callBase?: Component;
     resultBase?: Component;
   };
   ```
-- `renderCall` 首次执行时写入 `hasResult = false`、`startedAt`；`renderResult` 置 `hasResult = true` 并记录 `isError`。展开壳的底部空行依赖 `hasResult`。
+- `renderCall` 首次执行时写入 `hasResult = false`、`startedAt`；`renderResult` 置 `hasResult = true` 并记录 `isError`、`isPartial`。展开壳的底部空行依赖 `hasResult`。
+- “有结果”不等于“已完成”：流式工具会先送分片。组头 running、组耗时和成员状态一律用 `isSettled(state)`（`hasResult && !isPartial`），不要只看 `hasResult`。
 - `expanded` 由宿主传入，不用自己维护；点击与 `Ctrl+O` 都走宿主。
 - `callBase` / `resultBase` 缓存原生组件，展开时直接复用；`result` 用来避免同一结果重复计算统计。
 - 失败时 `isError` 决定背景与 `✗`；错误文本只取首行，展开看全部。
@@ -293,7 +300,7 @@ args 流式到达 ──► renderCall（pending）
   - 看起来像 diff 的（`@@`、`+`、`-`）按行着色；
   - 不做语法高亮，不伪造行号。
 - base renderer 抛错：回退为纯文本 + 错误提示，展开仍可用。
-- 图片：折叠行只显示 `N images`；展开交给 base renderer（没有 base 时显示一行 `[image]`，不吞掉）。
+- 图片：折叠行只显示 `1 image` / `N images`；展开交给 base renderer（没有 base 时显示一行 `[image]`，不吞掉）。
 
 ---
 
@@ -337,10 +344,9 @@ args 流式到达 ──► renderCall（pending）
 ```
 pi.registerToolRenderer(name, next)
   │
-  ├─ resolvePolicy(name)              // config + 默认表
-  ├─ beginTool(toolCallId, name, args)
+  ├─ resolvePolicy(name)              // config + 默认表；native 直接交回 base
   │
-  ├─ renderCall(args, theme, ctx)
+  ├─ renderCall(args, theme, ctx)     // 首绘时才 beginTool(toolCallId, name, args)
   │    ├─ group 非 head → 0 行
   │    └─ CompactLines(title, stats, state)
   │
@@ -353,7 +359,9 @@ pi.registerToolRenderer(name, next)
 
 ### 7.3 生命周期
 
-- `session_start`：加载配置；从 `sessionManager.buildContextEntries()` 生成历史分组计划并 seed；`/reload` 时把计划重新绑定到 Pi 已经画出的成员，避免重置。
+- 扩展工厂（`loadExtensions` 时执行）：先 `loadConfig()` 一次。Pi 在 `/reload` 里先重建聊天、再触发 `session_start`，工厂里不加载的话重建出来的行会用默认密度。
+- `session_start`：再加载配置并报告 warning；从 `sessionManager.buildContextEntries()` 生成历史分组计划并 seed；`/reload` 时把计划重新绑定到 Pi 已经画出的成员，避免重置。
+- 分组设置变化（`/compact-tools reload` 检测到 `grouping` 变化、`group on|off`、配置页的分组开关）：调用 `regroupFromTranscript(ctx.sessionManager)` 重新计算并重绑历史组。宿主的命令上下文在 TUI、SDK、RPC 下都带 `sessionManager`（非持久会话是 `SessionManager.inMemory()`），所以这条路径始终可用；`resetGrouping()` 回退只针对没有该字段的旧宿主，会失去历史组。
 - `session_tree`：分支切换后、Pi 重新渲染聊天前，按新分支重新 seed。
 - `tool_execution_start`：登记 toolCallId → 组；标记开始时间；历史成员直接复用，不重复建组。带 `parentToolCallId` 的嵌套调用（`ctx.executeTool()`）不建成员。
 - `tool_execution_end`：标记完成；`invalidate` head（microtask 合并）。
@@ -366,7 +374,7 @@ pi.registerToolRenderer(name, next)
 Pi 恢复旧会话时走 `renderInitialMessages()`，不会重放 `tool_execution_start`，因此不能只靠 live 事件建组。实现拆成两层：
 
 1. `src/history.ts` 的纯函数扫描 `buildContextEntries()`，产出 `HistoricalPlan`：所有可见 toolCallId，以及成员数 ≥2 的完整组。边界与 live 规则对齐：用户消息、`custom` / `custom_message`、cache-warming 通知、`compaction`、`branch_summary`、非空 assistant 文本、非分组工具都断组；`toolResult` 与 thinking 不断组。
-2. `src/grouping.ts` 的 `seedHistoricalGroups()` 预建组和成员，并把计划里的所有 toolCallId 记入常驻的 `historicalIds`。`beginTool()` 对这些 id 永远返回 `undefined`（渲染为独立行），不会把它们并进当前 live 组；`/reload` 时 `preserveMembers` 会把计划重新绑定到已渲染的成员上。
+2. `src/grouping.ts` 的 `seedHistoricalGroups()` 预建组和成员，并把计划里的所有 toolCallId 记入常驻的 `historicalIds`。`beginTool()` 对这些 id 永远返回 `undefined`（渲染为独立行），不会把它们并进当前 live 组；`/reload` 时 `preserveMembers` 会把计划重新绑定到已渲染的成员上，并删除已不在 transcript 里的成员，避免重复重载累积幽灵成员。
 
 图片按 Pi 的 `detachFrom()` 语义处理：图片成员单独一行；前面的有效前缀若仍有 ≥2 个则继续成组；后面的成员若仍有 ≥2 个则重新成组。组的时间戳用 session entry 的 `startedAt/endedAt`，避免恢复后组头耗时变成“旧时间到现在”。
 
@@ -380,8 +388,8 @@ Pi 恢复旧会话时走 `renderInitialMessages()`，不会重放 `tool_executio
 4. `lastComponent` 必须解包成内部组件再交给 base renderer（内置 bash 会 `setText` 复用）。
 5. 0 行 = 整行消失，只在 `renderShell:"self"` 成立；分组隐藏依赖这一点。隐藏时返回一个 `render()` 为 `[]` 的 `Zero` 组件，**不要返回 `undefined`**（宿主会 `addChild(undefined)`）。
 6. base renderer 必须 `try/catch`；失败回退纯文本，不能让整行空白。
-7. 预览只读前 64KB；不要对整段结果 `JSON.parse` 或全文 `split`。
-8. 缓存键：`width + args 引用 + result.content 引用 + isPartial + expanded + outputPad + theme 版本`。
+7. 预览只读 `previewMaxChars`（默认 64KB）；统计另按 256KB 读一份副本；不要对整段结果 `JSON.parse`。
+8. 统计缓存按 `result.content` 引用缓存，且只在行 settle 之后写入（流式分片会原地改同一个 result）；组件本身不缓存，每帧读共享 `RowState`。
 9. `keyText("app.tools.expand")` 取键名，旧版回退 `ctrl+o`。
 10. 不调 `setToolsExpanded(false)`；只让自己的行默认折叠。
 11. 不注册 `app.tools.expand` / `ctrl+o`：Pi 把 `app.tools.expand` 列为扩展不可覆盖的保留键（`runner.js` 的 `RESERVED_KEYBINDINGS_FOR_EXTENSION_CONFLICTS`），注册会被跳过并告警。折叠/展开交给宿主。
