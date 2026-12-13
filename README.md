@@ -18,6 +18,16 @@
 
 > 两张图是按真实 renderer 输出整理的终端示意，不是伪装成真实会话的截图。
 
+下面四张是真实 TUI 截图：Pi 1.10.0 在云主机 Xvfb + xterm 中运行，隔离的 OpenAI-compatible mock provider 回放工具调用，`Ctrl+O` 展开组卡。不是渲染器拼图，也不是伪造的会话记录。
+
+| 连续 `read` 组展开 | `grep` / `find` / `ls` 搜索范围 |
+|---|---|
+| ![连续读取组展开](docs/assets/tui/read-sequential.png) | ![搜索范围](docs/assets/tui/search-scope.png) |
+| **limit / truncated 标记** | **`grep` 长行截断** |
+| ![limit 与截断标记](docs/assets/tui/limits.png) | ![grep 长行截断](docs/assets/tui/grep-lines.png) |
+
+复现方式见 [mock lab](docs/mock-lab.zh-CN.md)。
+
 ## 安装
 
 ```powershell
