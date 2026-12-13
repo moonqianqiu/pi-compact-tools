@@ -5,6 +5,7 @@ import { buildSummary, renderMemberTitle, targetOf, } from "./summarize.js";
 import { getConfig } from "../config.js";
 import { isSettled } from "../state.js";
 import { formatDuration, textOf } from "../util.js";
+import { diffBodyLines } from "./result-text.js";
 const MAX_VISIBLE_BODY_LINES = 4;
 function groupMembers(group) {
     return group.members.filter((member) => !member.detached);
@@ -113,10 +114,26 @@ function renderBaseLines(member, theme, width, maxLines = Number.POSITIVE_INFINI
                 lastComponent: undefined,
             };
             const component = base.renderResult(prepared.result, { expanded: true, isPartial: false }, theme, context);
-            return { lines: trimBlank(component.render(Math.max(1, width))), extra: prepared.extra };
+            const lines = trimBlank(component.render(Math.max(1, width)));
+            // A host renderer that cannot read this tool's result shape draws an empty
+            // block here too; fall through to the text instead of leaving the body blank.
+            if (lines.length > 0)
+                return { lines, extra: prepared.extra };
         }
         catch {
             // Fall through to plain result text.
+        }
+    }
+    // Pi's edit renderer keeps the diff in `details` and only returns a summary line,
+    // so a grouped edit has no body unless the diff payload is drawn here. Clip it like
+    // the text path: collapsed bodies only ever show a handful of rows.
+    const diffLines = diffBodyLines(prepared.result, theme);
+    if (diffLines) {
+        const limit = maxLines + BODY_CLIP_MARGIN;
+        const kept = Number.isFinite(limit) ? diffLines.slice(0, limit) : diffLines;
+        const lines = trimBlank(kept);
+        if (lines.length > 0) {
+            return { lines, extra: diffLines.length - kept.length };
         }
     }
     return { lines: trimBlank(textOf(prepared.result).split(/\r?\n/)), extra: prepared.extra };

@@ -23,6 +23,11 @@ export function sanitizeLabel(value: unknown): string {
 		.trim();
 }
 
+/** Strip terminal escapes, bidi controls and raw control characters from any text block. */
+export function sanitizeText(value: string): string {
+	return stripUnsafeFormatting(stripTerminalSequences(value)).replace(CONTROL_CHARS, "");
+}
+
 export function textOf(result: { content?: readonly { type: string; text?: string }[] }, limit = PREVIEW_MAX_CHARS): string {
 	const parts: string[] = [];
 	let used = 0;
@@ -35,7 +40,7 @@ export function textOf(result: { content?: readonly { type: string; text?: strin
 		used += chunk.length;
 	}
 	const text = parts.join("\n").replace(/\r\n?/g, "\n");
-	return stripUnsafeFormatting(stripTerminalSequences(text)).replace(CONTROL_CHARS, "");
+	return sanitizeText(text);
 }
 
 export function textLines(result: { content?: readonly { type: string; text?: string }[] }, limit = PREVIEW_MAX_CHARS): string[] {

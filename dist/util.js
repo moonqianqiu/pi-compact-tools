@@ -19,6 +19,10 @@ export function sanitizeLabel(value) {
         .replace(/\s+/g, " ")
         .trim();
 }
+/** Strip terminal escapes, bidi controls and raw control characters from any text block. */
+export function sanitizeText(value) {
+    return stripUnsafeFormatting(stripTerminalSequences(value)).replace(CONTROL_CHARS, "");
+}
 export function textOf(result, limit = PREVIEW_MAX_CHARS) {
     const parts = [];
     let used = 0;
@@ -33,7 +37,7 @@ export function textOf(result, limit = PREVIEW_MAX_CHARS) {
         used += chunk.length;
     }
     const text = parts.join("\n").replace(/\r\n?/g, "\n");
-    return stripUnsafeFormatting(stripTerminalSequences(text)).replace(CONTROL_CHARS, "");
+    return sanitizeText(text);
 }
 export function textLines(result, limit = PREVIEW_MAX_CHARS) {
     return textOf(result, limit)

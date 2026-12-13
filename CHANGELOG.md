@@ -2,6 +2,12 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### Fixed
+
+- 展开 `edit` 时，如果宿主渲染器读不懂结果形状（只认 `edits[].oldText/newText` 与 `details.diff`）而画出一个空块，现在改用结果原文渲染：diff 正文、`undone` 提示和帮助文本都能看到。分组内的成员正文走同一条回退，并且会优先把 `details.diff` 画出来，原生 edit 在组内的完整 diff 不再丢失。原生 `edit` 那种“摘要已由调用区预览呈现、结果区本就为空”的情况仍保持逐像素一致。
+
 ## [0.7.6] - 2026-12-13
 
 ### Added

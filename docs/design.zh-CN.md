@@ -129,7 +129,7 @@
     ✗ E_STALE: k3f no longer matches any line
   ```
 
-- 展开：标题 + 完整 diff；`+` 绿、`-` 红、`@@` muted、锚点 `│` 前部分 dim。Pi 内置 diff 用终端反色强调变更词，在部分终端会变成饱和红绿背景块；这里只把反色替换成加粗，保留红绿前景，不改 diff 内容。
+- 展开：标题 + 完整 diff；`+` 绿、`-` 红、`@@` muted、锚点 `│` 前部分 dim。Pi 内置 diff 用终端反色强调变更词，在部分终端会变成饱和红绿背景块；这里只把反色替换成加粗，保留红绿前景，不改 diff 内容。若宿主渲染器读不懂结果形状而画出空块，回退为结果原文（diff 正文、`undone` 提示、帮助文本），组内成员正文同样回退并优先画 `details.diff`。
 
 ### 3.3 bash / powershell（成功 1 行，失败 2 行）
 
@@ -283,7 +283,7 @@ args 流式到达 ──► renderCall（pending）
 - `renderCall` 首次执行时写入 `hasResult = false`、`startedAt`；`renderResult` 置 `hasResult = true` 并记录 `isError`、`isPartial`。展开壳的底部空行依赖 `hasResult`。
 - “有结果”不等于“已完成”：流式工具会先送分片。组头 running、组耗时和成员状态一律用 `isSettled(state)`（`hasResult && !isPartial`），不要只看 `hasResult`。
 - `expanded` 由宿主传入，不用自己维护；点击与 `Ctrl+O` 都走宿主。
-- `callBase` / `resultBase` 缓存原生组件，展开时直接复用；`result` 用来避免同一结果重复计算统计。
+- `callBase` / `resultBase` 缓存原生组件，展开时直接复用；`result` 用来避免同一结果重复计算统计。`state.resultBase` 始终保存宿主自己的组件，给宿主下一次渲染复用；展示用的空块回退包装只存在于返回给 TUI 的组件里。
 - 失败时 `isError` 决定背景与 `✗`；错误文本只取首行，展开看全部。
 
 ---
@@ -337,7 +337,9 @@ args 流式到达 ──► renderCall（pending）
 | `src/render/line.ts` | 背景、缩进、截断、补宽 |
 | `src/render/summarize.ts` | 标题、统计、预览、diff 摘要 |
 | `src/render/group.ts` | `GroupCard`、成员展开、点击区域 |
+| `src/render/guard.ts` | 宿主渲染器画空时的文本回退包装 |
 | `src/render/no-inverse.ts` | 把宿主 diff 反色改成加粗 |
+| `src/render/result-text.ts` | 结果文本按行上色、`details.diff` 提取与清理 |
 | `src/render/zero.ts` | 0 行组件 |
 
 ### 7.2 数据流

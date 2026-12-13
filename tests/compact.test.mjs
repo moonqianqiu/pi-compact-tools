@@ -306,6 +306,103 @@ test("expanded edit strips reverse video even without self shell", () => {
 	assert.ok(!lines.some((line) => line.includes("\x1b[7m")));
 });
 
+test("expanded native edit stays pixel-identical to native Pi", () => {
+	resetGrouping();
+	const definition = createEditToolDefinition(cwd);
+	const args = { path: "src/a.ts", edits: [{ oldText: "a", newText: "b" }] };
+	const result = {
+		content: [{ type: "text", text: "edited src/a.ts (+1 -1)" }],
+		details: { diff: "@@ -1,1 +1,1 @@\n-a\n+b", firstChangedLine: 1 },
+	};
+	const nativeLines = renderWith("edit", args, result, { definition, expanded: true });
+	const compactLines = render("edit", args, result, { base: definition, expanded: true });
+	assert.deepEqual(compactLines, nativeLines);
+});
+
+test("expanded edit shows the result text when the host renderer draws an empty block", () => {
+	const base = {
+		renderCall() {
+			return { render: () => ["▸ edit demo.md"], invalidate() {} };
+		},
+		renderResult() {
+			return { render: () => [], invalidate() {} };
+		},
+	};
+	const component = createComponent("edit", { path: "demo.md", edits: [{ from: "0hr", text: "beta" }] }, {
+		content: [{ type: "text", text: "edited demo.md (-1 +1)\n- 0hr|alpha\n+ p0x|beta" }],
+		details: { path: "demo.md", added: 1, removed: 1, publication: "PUBLISHED" },
+	}, { definition: resolver("edit", () => base) });
+	component.setExpanded(true);
+	const body = plain(component.render(78)).join("\n");
+	assert.match(body, /edited demo\.md \(-1 \+1\)/);
+	assert.match(body, /0hr\|alpha/);
+	assert.match(body, /p0x\|beta/);
+});
+
+test("expanded edit shows a single-line foreign result instead of an empty block", () => {
+	const base = {
+		renderCall() {
+			return { render: () => ["▸ edit demo.md"], invalidate() {} };
+		},
+		renderResult() {
+			return { render: () => [], invalidate() {} };
+		},
+	};
+	const component = createComponent("edit", { path: "demo.md", undo: true }, {
+		content: [{ type: "text", text: "undone demo.md" }],
+		details: { path: "demo.md", publication: "PUBLISHED" },
+	}, { definition: resolver("edit", () => base) });
+	component.setExpanded(true);
+	assert.match(plain(component.render(78)).join("\n"), /undone demo\.md/);
+});
+
+test("fallback text stays inside 40 columns", () => {
+	const base = {
+		renderCall() {
+			return { render: () => ["▸ edit demo.md"], invalidate() {} };
+		},
+		renderResult() {
+			return { render: () => [], invalidate() {} };
+		},
+	};
+	const component = createComponent("edit", { path: "demo.md" }, {
+		content: [{
+			type: "text",
+			text: `edited demo.md\n- 0hr│${"长".repeat(40)}\n+ p0x│${"字".repeat(40)}`,
+		}],
+		details: {},
+	}, { definition: resolver("edit", () => base) });
+	component.setExpanded(true);
+	for (const line of component.render(40)) {
+		assert.ok(visibleWidth(stripTerminalSequences(line)) <= 40, `overflow: ${JSON.stringify(line)}`);
+	}
+});
+
+test("host result renderer keeps its own component across repaints", () => {
+	const seen = [];
+	const host = { render: () => [""], invalidate() {}, setText() {} };
+	const base = {
+		renderCall() {
+			return { render: () => ["▸ edit demo.md"], invalidate() {} };
+		},
+		renderResult(_result, _options, _theme, context) {
+			seen.push(context.lastComponent);
+			return host;
+		},
+	};
+	const component = createComponent("edit", { path: "demo.md", edits: [{ from: "0hr", text: "beta" }] }, {
+		content: [{ type: "text", text: "edited demo.md (-1 +1)\n- 0hr|alpha\n+ p0x|beta" }],
+		details: { path: "demo.md", added: 1, removed: 1 },
+	}, { definition: resolver("edit", () => base) });
+	component.setExpanded(true);
+	component.invalidate();
+	const lines = component.render(78);
+	assert.ok(seen.length >= 2, "the result renderer runs on every repaint");
+	assert.equal(seen[0], undefined, "first paint has no previous component");
+	assert.ok(seen.slice(1).every((previous) => previous === host), "repaints hand back the host component, not the guard");
+	assert.match(plain(lines).join("\n"), /0hr\|alpha/);
+});
+
 test("quiet preset collapses bash and edit to one content line", () => {
 	setConfig(presetConfig("quiet"));
 	try {
@@ -433,6 +530,95 @@ test("consecutive reads collapse into a group card and expand all members", asyn
 	assert.ok(expanded.some((line) => /^✓ read src\/a\.ts/.test(line)));
 	assert.ok(expanded.some((line) => /^✓ read src\/b\.ts/.test(line)));
 	assert.ok(expanded.some((line) => line.includes("src/a.ts · lines 1-40 of 120")));
+});
+
+test("an expanded group member shows text when the host renders an empty block", async () => {
+	resetGrouping();
+	const config = createDefaultConfig();
+	config.grouping.kinds = ["edit"];
+	setConfig(config);
+	try {
+		const base = {
+			renderCall() {
+				return { render: () => ["edit demo.md"], invalidate() {} };
+			},
+			renderResult() {
+				return { render: () => [], invalidate() {} };
+			},
+		};
+		const definition = resolver("edit", () => base);
+		const result = (name) => ({
+			content: [{ type: "text", text: `edited ${name} (-1 +1)\n- 0hr|alpha\n+ p0x|beta` }],
+			details: { path: name, added: 1, removed: 1 },
+		});
+		const a = createComponent("edit", { path: "demo1.md", edits: [{ from: "0hr", text: "beta" }] }, result("demo1.md"), { definition });
+		createComponent("edit", { path: "demo2.md", edits: [{ from: "0hr", text: "beta" }] }, result("demo2.md"), { definition });
+		await tick();
+
+		a.setExpanded(true);
+		const expanded = plain(a.render(78));
+		assert.match(expanded[1] ?? "", /^▾ 2 calls · edit 2/, "the two edits form a group");
+		assert.ok(expanded.some((line) => line.includes("0hr|alpha")), "member body falls back to the receipt");
+	} finally {
+		setConfig(createDefaultConfig());
+	}
+});
+
+test("an expanded grouped edit draws the diff kept in details", async () => {
+	resetGrouping();
+	const config = createDefaultConfig();
+	config.grouping.kinds = ["edit"];
+	setConfig(config);
+	try {
+		const definition = resolver("edit", () => createEditToolDefinition(cwd));
+		const result = (name) => ({
+			content: [{ type: "text", text: `edited ${name} (+1 -1)` }],
+			details: { diff: "@@ -1,1 +1,1 @@\n-a\n+b", firstChangedLine: 1 },
+		});
+		const a = createComponent("edit", { path: "src/a.ts", edits: [{ oldText: "a", newText: "b" }] }, result("src/a.ts"), { definition });
+		createComponent("edit", { path: "src/b.ts", edits: [{ oldText: "a", newText: "b" }] }, result("src/b.ts"), { definition });
+		await tick();
+
+		a.setExpanded(true);
+		const body = plain(a.render(78)).join("\n");
+		assert.match(body, /^▾ 2 calls · edit 2/m, "the two edits form a group");
+		assert.match(body, /@@ -1,1 \+1,1 @@/, "the member body shows the diff payload");
+		assert.match(body, /^\+b$/m);
+	} finally {
+		setConfig(createDefaultConfig());
+	}
+});
+
+test("a grouped edit body clips its diff and counts the hidden rows", async () => {
+	resetGrouping();
+	const config = createDefaultConfig();
+	config.grouping.kinds = ["edit"];
+	setConfig(config);
+	try {
+		const base = {
+			renderCall() {
+				return { render: () => ["edit demo.md"], invalidate() {} };
+			},
+			renderResult() {
+				return { render: () => [], invalidate() {} };
+			},
+		};
+		const definition = resolver("edit", () => base);
+		const diff = ["@@ -1,40 +1,40 @@", ...Array.from({ length: 40 }, (_, index) => `-old${index}`)].join("\n");
+		const result = (name) => ({
+			content: [{ type: "text", text: `edited ${name}` }],
+			details: { path: name, diff },
+		});
+		const a = createComponent("edit", { path: "demo1.md" }, result("demo1.md"), { definition });
+		createComponent("edit", { path: "demo2.md" }, result("demo2.md"), { definition });
+		await tick();
+
+		a.setExpanded(true);
+		const expanded = plain(a.render(78)).join("\n");
+		assert.match(expanded, /… 37 more lines · click to expand/, "41 diff rows: 4 visible plus 37 hidden");
+	} finally {
+		setConfig(createDefaultConfig());
+	}
 });
 
 test("group card paints its title rows to the full width", async () => {

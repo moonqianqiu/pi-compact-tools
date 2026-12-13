@@ -1,6 +1,8 @@
 export declare const PREVIEW_MAX_CHARS: number;
 export declare function stripUnsafeFormatting(value: string): string;
 export declare function sanitizeLabel(value: unknown): string;
+/** Strip terminal escapes, bidi controls and raw control characters from any text block. */
+export declare function sanitizeText(value: string): string;
 export declare function textOf(result: {
     content?: readonly {
         type: string;

@@ -22,9 +22,11 @@ import { rowState, isSettled, type RowState } from "../state.js";
 import { textOf } from "../util.js";
 import type { ToolRenderContext } from "./context.js";
 import { Frame } from "./frame.js";
+import { EmptyFallback } from "./guard.js";
 import { GroupCard } from "./group.js";
 import { CompactLines } from "./line.js";
 import { NoInverse } from "./no-inverse.js";
+import { resultTextLines } from "./result-text.js";
 import { buildSummary, renderPreviewLines, renderTitleLine } from "./summarize.js";
 import { Zero } from "./zero.js";
 
@@ -55,6 +57,13 @@ function innerContext(
 		outputPad,
 		lastComponent,
 	};
+}
+
+function hasDiffBody(text: string): boolean {
+	for (const line of text.split(/\r?\n/)) {
+		if (line.startsWith("+") || line.startsWith("-")) return true;
+	}
+	return false;
 }
 
 function editEmphasis(toolName: string, component: Component): Component {
@@ -100,23 +109,8 @@ function resultBase(
 	}
 }
 
-function fallbackResult(result: AgentToolResult<unknown>, theme: Theme): Component {
-	const text = textOf(result);
-	const images = result.content.filter((part) => part.type === "image").length;
-	if (!text.trim() && images === 0) {
-		return new Text(theme.fg("muted", "(no output)"), 0, 0);
-	}
-	const rawLines = text.trim() ? text.split(/\r?\n/) : [];
-	const lines = rawLines.map((line) => {
-		if (line.startsWith("+++") || line.startsWith("---") || line.startsWith("@@")) {
-			return theme.fg("toolDiffContext", line);
-		}
-		if (line.startsWith("+")) return theme.fg("toolDiffAdded", line);
-		if (line.startsWith("-")) return theme.fg("toolDiffRemoved", line);
-		return theme.fg("toolOutput", line);
-	});
-	if (images > 0) lines.push(theme.fg("muted", `[${images} ${images === 1 ? "image" : "images"}]`));
-	return new Text(lines.join("\n"), 0, 0);
+function fallbackResult(result: AgentToolResult<unknown>, theme: Theme, padX = 0): Component {
+	return new Text(resultTextLines(result, theme).join("\n"), padX, 0);
 }
 
 function createCompactRenderers(toolName: string, base: ToolRenderers | undefined): ToolRenderers {
@@ -228,10 +222,22 @@ function createCompactRenderers(toolName: string, base: ToolRenderers | undefine
 			if (group) return ZERO;
 
 			if (context.expanded) {
-				const inner =
+				const padX = selfShell ? 1 : 0;
+				const rendered =
 					resultBase(base, result, options, theme, context, state, selfShell ? context.outputPad : 0) ??
-					fallbackResult(result, theme);
-				state.resultBase = inner;
+					fallbackResult(result, theme, padX);
+				// A host renderer that cannot read the tool's result shape returns an empty
+				// component instead of undefined. Keep its tree, but show the text.
+				// `state.resultBase` must stay the host's own component: Pi's renderers reuse
+				// `lastComponent` and call setters on it, so handing them the wrapper on the
+				// next repaint would break their update path.
+				const text = textOf(result);
+				const previewOwnsBody = typeof (result.details as { diff?: unknown } | undefined)?.diff === "string" && !hasDiffBody(text);
+				state.resultBase = rendered;
+				const inner =
+					base?.renderResult && text.trim() && !previewOwnsBody
+						? new EmptyFallback(rendered, () => fallbackResult(result, theme, padX))
+						: rendered;
 				if (selfShell && base?.renderResult) {
 					return editEmphasis(toolName, inner);
 				}
