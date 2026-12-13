@@ -329,7 +329,8 @@ function editDiffPreview(
 function writeStats(args: unknown): string | undefined {
 	const content = recordOf(args).content;
 	if (typeof content !== "string") return undefined;
-	return `+${lineCount(content)} ${plural(lineCount(content), "line", "lines")} · ${formatBytes(Buffer.byteLength(content, "utf8"))}`;
+	const lines = lineCount(content);
+	return `+${lines} ${plural(lines, "line", "lines")} · ${formatBytes(Buffer.byteLength(content, "utf8"))}`;
 }
 
 function runningStats(toolName: string, state: RowState, context: ToolRenderContext): string | undefined {

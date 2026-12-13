@@ -289,7 +289,8 @@ function writeStats(args) {
     const content = recordOf(args).content;
     if (typeof content !== "string")
         return undefined;
-    return `+${lineCount(content)} ${plural(lineCount(content), "line", "lines")} · ${formatBytes(Buffer.byteLength(content, "utf8"))}`;
+    const lines = lineCount(content);
+    return `+${lines} ${plural(lines, "line", "lines")} · ${formatBytes(Buffer.byteLength(content, "utf8"))}`;
 }
 function runningStats(toolName, state, context) {
     if (state.hasResult && !context.isPartial)

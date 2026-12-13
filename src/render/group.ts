@@ -11,7 +11,7 @@ import {
 	type MemberStatus,
 	type Summary,
 } from "./summarize.js";
-import { textOf } from "../util.js";
+import { formatDuration, textOf } from "../util.js";
 
 const MAX_VISIBLE_BODY_LINES = 4;
 
@@ -90,9 +90,7 @@ function groupDuration(group: ToolGroup): string | undefined {
 	if (group.endedAt === undefined) return undefined;
 	const elapsed = group.endedAt - group.startedAt;
 	if (!Number.isFinite(elapsed) || elapsed < 1) return undefined;
-	if (elapsed < 1000) return `${Math.max(1, Math.round(elapsed))}ms`;
-	if (elapsed < 60_000) return `${(elapsed / 1000).toFixed(1)}s`;
-	return `${Math.round(elapsed / 60_000)}m ${Math.round((elapsed % 60_000) / 1000)}s`;
+	return formatDuration(elapsed);
 }
 
 function groupCounts(members: readonly GroupMember[]): string {
@@ -191,10 +189,10 @@ export class GroupCard implements Component {
 		const prefix = " ".repeat(Math.max(0, this.pad));
 		const groupBg = groupBackground(members);
 		const painted = (line: string, background: ThemeBg) => {
-			const content = line === "" ? " ".repeat(innerWidth) : truncateToWidth(line, innerWidth, "…", false);
-			return this.theme.bg(background, `${prefix}${content}`);
+			const content = line === "" ? " ".repeat(innerWidth) : truncateToWidth(line, innerWidth, "…", true);
+			return this.theme.bg(background, truncateToWidth(`${prefix}${content}`, width, "…", true));
 		};
-		const transparent = () => `${prefix}${" ".repeat(innerWidth)}`;
+		const transparent = () => truncateToWidth(`${prefix}${" ".repeat(innerWidth)}`, width, "…", true);
 
 		if (!this.expanded) {
 			for (const member of members) member.bodyExpanded = false;

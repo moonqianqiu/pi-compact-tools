@@ -38,6 +38,10 @@ test("textOf and textLines honor limits and normalize output", () => {
 	assert.deepEqual(textLines({ content: [{ type: "text", text: " a\tb\n\n c " }] }), [" a    b", " c"]);
 	assert.equal(lineCount(""), 0);
 	assert.equal(lineCount("a\nb"), 2);
+	assert.equal(lineCount("a\nb\n"), 2);
+	assert.equal(lineCount("a\n\n"), 2);
+	assert.equal(lineCount("a\r\nb\r\n"), 2);
+	assert.equal(lineCount("\n"), 1);
 });
 
 test("duration and byte formatting cover boundaries", () => {

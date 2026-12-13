@@ -38,7 +38,10 @@ export function textLines(result, limit = PREVIEW_MAX_CHARS) {
 export function lineCount(text) {
     if (!text)
         return 0;
-    return text.split(/\r?\n/).length;
+    const lines = text.split(/\r?\n/);
+    if (lines.length > 1 && lines.at(-1) === "")
+        lines.pop();
+    return lines.length;
 }
 export function formatDuration(ms) {
     if (ms === undefined || !Number.isFinite(ms) || ms < 0)

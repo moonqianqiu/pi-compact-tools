@@ -41,7 +41,9 @@ export function textLines(result: { content?: readonly { type: string; text?: st
 
 export function lineCount(text: string): number {
 	if (!text) return 0;
-	return text.split(/\r?\n/).length;
+	const lines = text.split(/\r?\n/);
+	if (lines.length > 1 && lines.at(-1) === "") lines.pop();
+	return lines.length;
 }
 
 export function formatDuration(ms: number | undefined): string | undefined {

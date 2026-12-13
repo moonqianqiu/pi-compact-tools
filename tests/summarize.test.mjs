@@ -126,6 +126,11 @@ test("write, shell success and shell failure expose their own stats", () => {
 	}));
 	assert.equal(write.stats, "+2 lines · 3 B");
 
+	const trailingNewline = summary("write", { path: "a.ts", content: "a\nb\n" }, state({
+		result: result("Successfully wrote to a.ts"),
+	}));
+	assert.equal(trailingNewline.stats, "+2 lines · 4 B");
+
 	const bash = summary("bash", { command: "pnpm test" }, state({
 		result: result("start\ndone"),
 		startedAt: Date.now(),

@@ -13,7 +13,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import extension from "../dist/index.js";
 import { createDefaultConfig, presetConfig, setConfig } from "../dist/config.js";
-import { resetGrouping } from "../dist/grouping.js";
+import { memberOf, resetGrouping } from "../dist/grouping.js";
 
 initTheme("dark", false);
 
@@ -344,6 +344,57 @@ test("consecutive reads collapse into a group card and expand all members", asyn
 	assert.ok(expanded.some((line) => /^✓ read src\/a\.ts/.test(line)));
 	assert.ok(expanded.some((line) => /^✓ read src\/b\.ts/.test(line)));
 	assert.ok(expanded.some((line) => line.includes("src/a.ts · lines 1-40 of 120")));
+});
+
+test("group card paints its title rows to the full width", async () => {
+	resetGrouping();
+	const definition = resolver("read", () => createReadToolDefinition(cwd));
+	const a = createComponent("read", { path: "src/a.ts" }, {
+		content: [{ type: "text", text: "src/a.ts · lines 1-1 of 1\n1|a" }],
+		details: {},
+	}, { definition });
+	createComponent("read", { path: "src/b.ts" }, {
+		content: [{ type: "text", text: "src/b.ts · lines 1-1 of 1\n1|b" }],
+		details: {},
+	}, { definition });
+	await tick();
+
+	const collapsed = a.render(78);
+	assert.equal(visibleWidth(stripTerminalSequences(collapsed[1])), 78);
+
+	a.setExpanded(true);
+	const expanded = a.render(78);
+	const titleRows = expanded.filter((line) => {
+		const text = stripTerminalSequences(line).trim();
+		return text.startsWith("▾") || text.startsWith("✓ read");
+	});
+	assert.ok(titleRows.length >= 2);
+	for (const line of titleRows) {
+		assert.equal(visibleWidth(stripTerminalSequences(line)), 78);
+	}
+});
+
+test("group duration uses the shared minute formatting", async () => {
+	resetGrouping();
+	const definition = resolver("read", () => createReadToolDefinition(cwd));
+	const a = createComponent("read", { path: "src/a.ts" }, {
+		content: [{ type: "text", text: "src/a.ts · lines 1-1 of 1\n1|a" }],
+		details: {},
+	}, { definition });
+	createComponent("read", { path: "src/b.ts" }, {
+		content: [{ type: "text", text: "src/b.ts · lines 1-1 of 1\n1|b" }],
+		details: {},
+	}, { definition });
+	await tick();
+
+	const group = memberOf(a.toolCallId)?.group;
+	assert.ok(group);
+	group.endedAt = Date.now();
+	group.startedAt = group.endedAt - 119_600;
+
+	const line = plain(a.render(78))[1];
+	assert.match(line, /· 2m 0s$/);
+	assert.doesNotMatch(line, /60s/);
 });
 
 test("an already-painted first read upgrades to the five-call group", async () => {
