@@ -2,7 +2,7 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
-## [0.7.4] - 2026-12-13
+## [0.7.5] - 2026-12-13
 
 ### Fixed
 
@@ -28,6 +28,7 @@
 - `scripts/probe-group.mjs` 的图片成员改用 Pi 1.10 的真实文案（`Read image file [image/png]`），探针输出与真实会话一致。
 - `native` 密度往返（配置页、`/compact-tools reload`）会明确提示只影响新调用、旧行需 `/reload` 重建；此前切换看起来“没生效”。
 - 新增 `npm run bench`（`scripts/bench-group.mjs`）：10–500 成员的折叠/展开耗时、行数与 retained heap 可重复测量。
+- 渲染层内部去重：折叠行每帧只解析一次策略、只构建一次 summary，组背景改由 `memberBackground` 统一推导；输出与耗时不变。
 
 ### Documentation
 

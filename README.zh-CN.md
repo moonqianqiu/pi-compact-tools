@@ -8,7 +8,7 @@
 
 默认把工具调用压成 **1 行标题 + 可选 1 行预览**；连续的读取/搜索类调用（`read` / `grep` / `find` / `ls`）会合并成一张组卡。点击或用宿主 `Ctrl+O` 展开后，恢复各工具原本的渲染器，语法高亮、diff、图片都不丢。
 
-> 当前：v0.7.4 把流式分片当作运行中而不是已完成，图片读取显示 `1 image`，空文件显示 `0 lines`，组内成员正文按需裁剪，切换分组或重载配置时按会话记录重建历史组，并在 `/reload` 重建聊天之前先加载配置。v0.7.3 修复整屏重绘把历史行吞进 live 组、`native` 行在组内消失、`read` 范围与 `grep`/`find`/`ls` 计数、嵌套 `ctx.executeTool()` 干扰，并把配置写盘改为原子写入。v0.7.2 修复组卡背景和图片结果后的组耗时，校正 `write` 行数统计，并加固终端标签/预览，阻止 bidi 和零宽字符伪装。v0.7.1 修复 Pi 1.10 `read` 结果无 header 时统计少 1 行、预览从第二行开始的问题，并加入真实 TUI 截图。v0.7.0 增加 `grep` / `find` 搜索范围、`+` / `lines truncated` 截断标记和组头 running 状态。显示模式：`compact` / `preview` / `diff` / `native`。
+> 当前：v0.7.5 把流式分片当作运行中而不是已完成，图片读取显示 `1 image`，空文件显示 `0 lines`，组内成员正文按需裁剪，切换分组或重载配置时按会话记录重建历史组，并在 `/reload` 重建聊天之前先加载配置。v0.7.3 修复整屏重绘把历史行吞进 live 组、`native` 行在组内消失、`read` 范围与 `grep`/`find`/`ls` 计数、嵌套 `ctx.executeTool()` 干扰，并把配置写盘改为原子写入。v0.7.2 修复组卡背景和图片结果后的组耗时，校正 `write` 行数统计，并加固终端标签/预览，阻止 bidi 和零宽字符伪装。v0.7.1 修复 Pi 1.10 `read` 结果无 header 时统计少 1 行、预览从第二行开始的问题，并加入真实 TUI 截图。v0.7.0 增加 `grep` / `find` 搜索范围、`+` / `lines truncated` 截断标记和组头 running 状态。显示模式：`compact` / `preview` / `diff` / `native`。
 
 [English README](README.md) · [文档索引](docs/README.md) · [版本记录](CHANGELOG.md)
 

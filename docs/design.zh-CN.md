@@ -1,6 +1,6 @@
 # pi-compact-tools · 设计稿
 
-> 状态：**已实现**，当前版本 `0.7.4`。版本历史见 [CHANGELOG](../CHANGELOG.md)。
+> 状态：**已实现**，当前版本 `0.7.5`。版本历史见 [CHANGELOG](../CHANGELOG.md)。
 > 用户向行为摘要见 [behavior.zh-CN.md](behavior.zh-CN.md)，配置与命令见 [configuration.zh-CN.md](configuration.zh-CN.md)，取舍记录见 [decisions.zh-CN.md](decisions.zh-CN.md)。
 
 ---
