@@ -57,7 +57,7 @@ export function isGroupKind(toolName) {
     const config = getConfig();
     if (!config.grouping.enabled)
         return false;
-    if (!config.grouping.kinds.some((kind) => kindMatches(kind, toolName)))
+    if (matchKind(config.grouping.kinds, toolName) === undefined)
         return false;
     // A native row is rendered by its base renderer and never goes through our
     // renderCall, so it can never own a group head. Registering it anyway would

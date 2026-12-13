@@ -169,21 +169,23 @@ function groupCounts(members: readonly GroupMember[]): string {
 	// Count by the configured kind that covers the call, not by the raw tool name:
 	// a wildcard kind such as `mcp` then reads as `mcp 3` instead of one part per
 	// `mcp__<server>__<tool>`, which keeps long MCP names from crowding out the
-	// target and duration. A kind that left `grouping.kinds` while the run was
-	// open still gets counted by name at the end so the parts add up to the total.
+	// target and duration.
 	const counts = new Map<string, number>();
 	for (const member of members) {
 		const label = matchKind(order, member.toolName) ?? member.toolName;
 		counts.set(label, (counts.get(label) ?? 0) + 1);
 	}
-	const rank = (label: string) => {
-		const index = order.indexOf(label);
-		return index < 0 ? order.length : index;
-	};
-	return [...counts.keys()]
-		.sort((a, b) => rank(a) - rank(b))
-		.map((label) => `${label} ${counts.get(label)}`)
-		.join(" · ");
+	const parts: string[] = [];
+	for (const kind of order) {
+		const count = counts.get(kind);
+		if (count === undefined) continue;
+		parts.push(`${kind} ${count}`);
+		counts.delete(kind);
+	}
+	// Kinds that left `grouping.kinds` while the run was open keep their own name
+	// at the end, so the parts still add up to the total.
+	for (const [label, count] of counts) parts.push(`${label} ${count}`);
+	return parts.join(" · ");
 }
 
 function pendingCount(members: readonly GroupMember[]): number {
