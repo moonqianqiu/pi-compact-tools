@@ -55,6 +55,21 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-mock-lab.ps1 -NoLaunch
 | `scenario: error` | 读取不存在的文件，观察失败组 |
 | `scenario: single-read` | 单次 `read` 的基线 |
 
+也可以只输入场景名，例如 `limits`、`grep-lines`。裸场景名是给终端自动化用的：`:` 需要按 Shift，某些自动化工具会留下 Shift 状态，导致 Enter 变成换行。
+
+## 截图参数
+
+README 中的 PNG 由 Pi 1.10.0 + Xvfb + xterm 实拍，统一使用 `126x34` 字符、约 `1264x650` 像素；`COLORTERM=truecolor`，`TERM=xterm-256color`。
+
+| 主题 | Pi 参数 | xterm 背景 / 前景 |
+| --- | --- | --- |
+| 浅色 | `--use-theme light` | `#EFF1F5` / `#4C4F69` |
+| 深色 | `--use-theme dark` | `#0C0C0C` / `#CCCCCC` |
+
+不要用 `system` 主题拍宣传图：终端如果没有正确报告背景色或真彩色，Pi 会回退到 ANSI 索引色，工具成功背景会变成刺眼的 `#005F00`。显式指定 `light` / `dark` 才能得到实际的 `#DEE9E1` / `#254131`。
+
+拍摄时先等待 TUI 完全启动，再输入场景名并用真实 Enter 提交；完成后按 `Ctrl+O` 展开工具输出，再按组卡范围裁剪。
+
 ## 边界
 
 - mock provider 只回放预置工具调用，不验证模型推理或真实工具选择。

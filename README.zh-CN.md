@@ -64,17 +64,32 @@ pi install npm:@moonqianqiu/pi-compact-tools
 
 ## 截图
 
-前两张是按真实 renderer 输出整理的终端示意；后四张是 Pi 1.10.0 在云主机 Xvfb + xterm 中的真实 TUI 截图，由隔离 mock provider 回放工具调用，不是伪造的会话记录。
+两张 SVG 是按真实 renderer 输出整理的终端示意；PNG 是 Pi 1.10.0 在云主机 Xvfb + xterm 中的真实 TUI 截图，由隔离 mock provider 回放工具调用，不是伪造的会话记录。默认展示浅色；深色折叠在下方。
 
-![连续读取与搜索的折叠/展开对比](docs/assets/group-before-after.svg)
-
-![edit diff 前后对比](docs/assets/edit-diff-before-after.svg)
+| 连续读取与搜索的折叠/展开对比 | edit diff 前后对比 |
+|---|---|
+| ![连续读取与搜索的折叠/展开对比，浅色](docs/assets/group-before-after.light.svg) | ![edit diff 前后对比，浅色](docs/assets/edit-diff-before-after.light.svg) |
 
 | 连续 `read` 组展开 | 搜索范围 |
 |---|---|
-| ![连续读取组展开](docs/assets/tui/read-sequential.png) | ![搜索范围](docs/assets/tui/search-scope.png) |
+| ![连续读取组展开，浅色](docs/assets/tui/read-sequential.light.png) | ![搜索范围，浅色](docs/assets/tui/search-scope.light.png) |
 | **limit / truncated 标记** | **`grep` 长行截断** |
-| ![limit 与截断标记](docs/assets/tui/limits.png) | ![grep 长行截断](docs/assets/tui/grep-lines.png) |
+| ![limit 与截断标记，浅色](docs/assets/tui/limits.light.png) | ![grep 长行截断，浅色](docs/assets/tui/grep-lines.light.png) |
+
+<details>
+<summary>深色主题</summary>
+
+| 连续读取与搜索的折叠/展开对比 | edit diff 前后对比 |
+|---|---|
+| ![连续读取与搜索的折叠/展开对比，深色](docs/assets/group-before-after.dark.svg) | ![edit diff 前后对比，深色](docs/assets/edit-diff-before-after.dark.svg) |
+
+| 连续 `read` 组展开 | 搜索范围 |
+|---|---|
+| ![连续读取组展开，深色](docs/assets/tui/read-sequential.dark.png) | ![搜索范围，深色](docs/assets/tui/search-scope.dark.png) |
+| **limit / truncated 标记** | **`grep` 长行截断** |
+| ![limit 与截断标记，深色](docs/assets/tui/limits.dark.png) | ![grep 长行截断，深色](docs/assets/tui/grep-lines.dark.png) |
+
+</details>
 
 复现方式见 [mock lab](docs/mock-lab.zh-CN.md)。
 

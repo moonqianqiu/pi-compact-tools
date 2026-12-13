@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="500" viewBox="0 0 1100 500" role="img" aria-labelledby="title desc">
+  <title id="title">pi-compact-tools edit diff before and after</title>
+  <desc id="desc">Terminal-style illustration contrasting Pi's native reverse-video diff blocks with compact foreground-colored diff lines.</desc>
+  <defs>
+    <style>
+      .mono { font-family: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+      .ui { font-family: Inter, "Segoe UI", "Microsoft YaHei", sans-serif; }
+      .muted { fill: #6C6F85; }
+      .text { fill: #4C4F69; }
+      .dim { fill: #8C8FA1; }
+      .red { fill: #D20F39; }
+      .green { fill: #40A02B; }
+      .label { fill: #6C6F85; font-size: 13px; letter-spacing: 1.5px; }
+      .caption { fill: #8C8FA1; font-size: 13px; }
+    </style>
+  </defs>
+
+  <rect width="1100" height="500" rx="18" fill="#E6E9EF"/>
+  <rect x="18" y="18" width="1064" height="464" rx="13" fill="#F7F8FA" stroke="#CCD0DA"/>
+  <circle cx="44" cy="45" r="6" fill="#ff5f56"/>
+  <circle cx="65" cy="45" r="6" fill="#ffbd2e"/>
+  <circle cx="86" cy="45" r="6" fill="#27c93f"/>
+  <text x="112" y="50" class="ui muted" font-size="14">pi · edit diff</text>
+  <text x="1030" y="50" class="ui caption" text-anchor="end">terminal illustration</text>
+  <line x1="18" y1="66" x2="1082" y2="66" stroke="#DCE0E8"/>
+
+  <text x="44" y="102" class="ui label">BEFORE · NATIVE REVERSE-VIDEO BLOCKS</text>
+  <rect x="44" y="120" width="1012" height="40" rx="5" fill="#FBE4E7"/>
+  <rect x="44" y="168" width="1012" height="40" rx="5" fill="#E4F2E4"/>
+  <g class="mono" font-size="19">
+    <text x="62" y="147" class="red">-</text><text x="88" y="147" fill="#7C1D2B">1 not-a-real-regex-content</text>
+    <text x="62" y="195" class="green">+</text><text x="88" y="195" fill="#24612B">1 edited-by-compact-tools-test</text>
+  </g>
+
+  <text x="44" y="258" class="ui label">AFTER · COMPACT DIFF WITH FOREGROUND COLOR</text>
+  <rect x="44" y="276" width="1012" height="126" rx="7" fill="#EEF1F5" stroke="#CCD0DA"/>
+  <g class="mono" font-size="20">
+    <text x="62" y="309" class="dim">▸</text>
+    <text x="86" y="309" class="text" font-weight="700">edit</text>
+    <text x="140" y="309" class="accent" fill="#1E66F5">pi-lab/demo/notes.md</text>
+    <text x="380" y="309" class="muted">· +1 -1</text>
+    <text x="80" y="343" class="red">-1 not-a-real-regex-content</text>
+    <text x="80" y="377" class="green">+1 edited-by-compact-tools-test</text>
+  </g>
+
+  <text x="44" y="456" class="ui caption">No red/green background rectangles; the changed lines stay readable in dark and light themes.</text>
+</svg>

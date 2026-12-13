@@ -64,17 +64,32 @@ A single `read` stays a normal row. `bash` / `edit` / `write`, user messages, `c
 
 ## Screenshots
 
-The first two are illustrations built from the real renderer output; the last four are real TUI captures from Pi 1.10.0 under Xvfb + xterm, driven by the isolated mock provider.
+Two SVGs illustrate the renderer output; the PNGs are real TUI captures from Pi 1.10.0 under Xvfb + xterm, driven by the isolated mock provider. Light theme is shown first; dark theme is folded below.
 
-![group before/after](docs/assets/group-before-after.svg)
-
-![edit diff before/after](docs/assets/edit-diff-before-after.svg)
+| Group card | Edit diff |
+|---|---|
+| ![group card before/after, light](docs/assets/group-before-after.light.svg) | ![edit diff before/after, light](docs/assets/edit-diff-before-after.light.svg) |
 
 | Expanded `read` group | Search scope |
 |---|---|
-| ![expanded read group](docs/assets/tui/read-sequential.png) | ![search scope](docs/assets/tui/search-scope.png) |
+| ![expanded read group, light](docs/assets/tui/read-sequential.light.png) | ![search scope, light](docs/assets/tui/search-scope.light.png) |
 | **limit / truncated markers** | **`grep` long-line truncation** |
-| ![limit and truncation markers](docs/assets/tui/limits.png) | ![grep long-line truncation](docs/assets/tui/grep-lines.png) |
+| ![limit and truncation markers, light](docs/assets/tui/limits.light.png) | ![grep long-line truncation, light](docs/assets/tui/grep-lines.light.png) |
+
+<details>
+<summary>Dark theme</summary>
+
+| Group card | Edit diff |
+|---|---|
+| ![group card before/after, dark](docs/assets/group-before-after.dark.svg) | ![edit diff before/after, dark](docs/assets/edit-diff-before-after.dark.svg) |
+
+| Expanded `read` group | Search scope |
+|---|---|
+| ![expanded read group, dark](docs/assets/tui/read-sequential.dark.png) | ![search scope, dark](docs/assets/tui/search-scope.dark.png) |
+| **limit / truncated markers** | **`grep` long-line truncation** |
+| ![limit and truncation markers, dark](docs/assets/tui/limits.dark.png) | ![grep long-line truncation, dark](docs/assets/tui/grep-lines.dark.png) |
+
+</details>
 
 Reproduce them with the [mock lab](docs/mock-lab.zh-CN.md).
 
