@@ -58,7 +58,11 @@ export function resolvePolicy(toolName: string): ToolPolicy {
 
 export function isGroupKind(toolName: string): boolean {
 	const config = getConfig();
-	return config.grouping.enabled && config.grouping.kinds.includes(toolName);
+	if (!config.grouping.enabled || !config.grouping.kinds.includes(toolName)) return false;
+	// A native row is rendered by its base renderer and never goes through our
+	// renderCall, so it can never own a group head. Registering it anyway would
+	// leave the group with an unpaintable head and hide every following row.
+	return resolvePolicy(toolName).density !== "native";
 }
 
 export function groupKindOrder(): readonly string[] {

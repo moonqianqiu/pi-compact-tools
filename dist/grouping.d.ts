@@ -33,6 +33,8 @@ export interface GroupingEvent {
     toolName?: string;
     args?: unknown;
     message?: unknown;
+    /** Set when another tool made this call through `ctx.executeTool()`. */
+    parentToolCallId?: string;
 }
 export interface GroupingHost {
     on(event: string, handler: (event: GroupingEvent) => void): unknown;
@@ -47,8 +49,9 @@ export interface HistoricalSeedOptions {
 }
 /**
  * Seed the registry from the compacted history Pi is about to render. Only
- * complete runs are materialized; all other historical calls stay standalone
- * through historicalToolCalls, so beginTool() cannot fold them into a new run.
+ * complete runs are materialized; every other historical call is recorded in
+ * `historicalIds`, so beginTool() renders it standalone instead of folding it
+ * into a new run.
  */
 export declare function seedHistoricalGroups(entries: readonly SessionEntry[], options?: HistoricalSeedOptions): void;
 /**
@@ -69,7 +72,11 @@ export declare function closeGroup(): void;
  * let later members form a fresh group when there are at least two of them.
  */
 export declare function detachFrom(member: GroupMember): void;
-export declare function resetGrouping(): void;
+export interface ResetGroupingOptions {
+    /** Repaint the removed rows so they fall back to standalone display. */
+    repaint?: boolean;
+}
+export declare function resetGrouping(options?: ResetGroupingOptions): void;
 /** Public Pi events keep grouping boundaries independent of render order. */
 export declare function registerGroupingEvents(pi: GroupingHost): void;
 //# sourceMappingURL=grouping.d.ts.map

@@ -61,7 +61,12 @@ test("duration and byte formatting cover boundaries", () => {
 	assert.equal(formatDuration(Number.NaN), undefined);
 	assert.equal(formatDuration(0), "1ms");
 	assert.equal(formatDuration(999), "999ms");
+	assert.equal(formatDuration(999.4), "999ms");
+	assert.equal(formatDuration(999.6), "1.0s");
 	assert.equal(formatDuration(1000), "1.0s");
+	assert.equal(formatDuration(59_949), "59.9s");
+	assert.equal(formatDuration(59_950), "1m 0s");
+	assert.equal(formatDuration(59_999), "1m 0s");
 	assert.equal(formatDuration(60_000), "1m 0s");
 	assert.equal(formatBytes(-1), "0 B");
 	assert.equal(formatBytes(0), "0 B");

@@ -124,7 +124,15 @@ function createCompactRenderers(toolName: string, base: ToolRenderers | undefine
 		renderShell: "self",
 		renderCall(args, theme, context) {
 			const state = rowState(context);
-			const member = beginTool(context.toolCallId, toolName, args);
+			// Only the first paint of a row may register a call. Pi re-runs renderCall on
+			// every repaint (settings toggles, group refresh), and a repaint of a restored
+			// row must never be adopted by the live run that happens to be open.
+			const member =
+				memberOf(context.toolCallId) ??
+				(context.lastComponent ? undefined : beginTool(context.toolCallId, toolName, args));
+			// A row can be created before its argument deltas finish streaming; keep the
+			// member's args current so group titles and stats reflect the final call.
+			if (member && args !== undefined && member.args !== args) member.args = args;
 			attachMember(member, base, state, context);
 			state.startedAt ??= Date.now();
 
@@ -188,8 +196,9 @@ function createCompactRenderers(toolName: string, base: ToolRenderers | undefine
 		},
 		renderResult(result, options, theme, context) {
 			const state = rowState(context);
-			const member =
-				memberOf(context.toolCallId) ?? beginTool(context.toolCallId, toolName, context.args);
+			// Registration only happens in renderCall / tool_execution_start. A result
+			// without a member is a restored or unknown row: render it standalone.
+			const member = memberOf(context.toolCallId);
 			attachMember(member, base, state, context);
 			const previous = state.result;
 			const changed =

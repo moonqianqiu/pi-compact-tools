@@ -2,7 +2,28 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
-## [Unreleased]
+## [0.7.3] - 2026-12-13
+
+### Fixed
+
+- 历史行与 live 组不再互相串组：只有一次首绘的调用可以登记，`/reload`、设置开关等整屏重绘只会复用已登记的成员或渲染为独立行。此前一个新建的 live 组会把重绘中的历史行一并吞进组里。
+- `density: "native"` 与分组同时启用时，组内 native 工具的行不再整段消失（历史恢复同样）。native 密度工具现在既不加入组，也不进入历史分组计划。
+- `read` 折叠统计改用真实范围：`offset=41, limit=40` 显示 `41-80/120`，被 2000 行截断显示 `1-2000/2500`，尾部 `[Showing lines …]` / `[N more lines …]` 提示行不再计为内容行，也不再依赖不存在的 `details.lines` 字段；`offset=0` 按文件开头处理，不再显示 `0-…`。
+- `read` 的尾注只认最后一条非空行：文件内容里恰好引用 `[Showing lines 5-6 of 99]` 之类的文本不会被当成真实范围。
+- `find` / `ls` 的 `[N results|entries limit reached]` 尾注不再被当成一条结果；`(empty directory)` 计为 `0 entries`。
+- `grep` 只有整条结果等于 `No matches found` 时才报告 `0 matches`；搜索字面量 “no matches” 不再被吞掉。
+- `edit` 统计与预览改用 Pi 1.10 的 `edits[].oldText/newText`，不再读取旧的 `from/text` 或 `details.added/removed`。
+- 通过 `ctx.executeTool()` 发出的嵌套调用（带 `parentToolCallId`）不再产生永远 pending 的组成员，也不会因为嵌套的非分组工具把当前 run 切断。
+- `closeGroup()` 会请求重绘组头，收起 running 并显示最终耗时；组耗时只在组关闭后出现。
+- `resetGrouping()` 先清空登记再重绘，`/reload` 后整屏重绘不会把多条历史行塌成一张组卡。
+- `seedHistoricalGroups({ preserveMembers })` 不再丢弃排队中的重绘，并会重置成员的展开状态。
+- `formatDuration()` 先按目标单位取整再选单位：`999.6ms` 显示 `1.0s` 而不是 `1000ms`，`59.95s` 显示 `1m 0s` 而不是 `60.0s`。
+- 配置页在窄终端下不再残留半截 `… to change` 提示；`ui.custom` 缺失、RPC 模式或 `custom()` 抛错时给出明确 warning，而不是静默无反应或把异常抛给命令层。
+- 组内结果更新只重绘组头，长时间运行的组不再每次结果都重绘全部成员。
+- 流式结果不再使用统计缓存，bash/grep 运行中的计数与预览会随输出刷新；只有已完成的行才缓存。
+- `read` 读取图片时标题显示 `1 image`，不再是一行空白标题。
+- `saveConfig()` 改为先写临时文件再 `rename`，写盘中断不会留下半截 JSON 让下次启动回退默认值。
+- 发布包补充 `src`，`dist` 的 source map 与 declaration map 不再指向未随包发布的文件。
 
 ### Changed
 

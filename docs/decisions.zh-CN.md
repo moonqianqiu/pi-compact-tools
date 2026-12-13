@@ -14,9 +14,15 @@
 | 2026-12-11 | 分组用 head-only + 0 行隐藏，不画大边框、不遍历 TUI 组件树 | 遍历 `chat.children` 聚合真实行；整卡边框 | `renderShell:"self"` 的 0 行语义被上游改掉，或分组在真实会话里误判超过 1/10 |
 | 2026-12-12 | 分组默认开启，只合并连续的 read/grep/find/ls，≥2 个才成组；bash/edit 永不进组 | 默认关闭；对所有工具分组；按 turn 强行合并 | 真实使用中"行消失"造成误判/找不到调用；其他专用工具需要纳入分组 |
 | 2026-12-12 | `turn_end` 不切组；只有用户消息、custom 消息/条目、非空 assistant 文本和非分组工具切组。live 与历史重建使用同一套边界 | 在 `turn_end` 关闭当前组；按 assistant turn 计数强行切组 | 出现同一 user turn 内跨多个 assistant 循环误合并，或历史重建与 live 再次不一致 |
-| 2026-12-12 | 组从 1 个成员增长时重绘整组所有已挂载成员，不只重绘 head | 只 invalidate head；依赖 Pi 保证 head 组件一定存在 | 整组重绘在长会话中造成可感知卡顿，或 Pi 改成每次组变化自动重绘 |
+| 2026-12-13 | 结果变化只重绘组头；只有成员进出组（图片拆分、历史重绑）才重绘全部成员。组头是唯一绘制者，隐藏成员恒为 0 行 | 每次结果都 invalidate 整组（v0.7.2 及以前）；只重绘 head 且不管成员进出 | 真实 TUI 中出现组头没跟上新结果，或成员进出后残留旧行 |
+| 2026-12-13 | 只有一次首绘能登记调用；整屏重绘（设置开关、`/reload`）只查询已有成员，历史 id 永不被 live 组收养 | 任何未登记的 `renderCall` 都当作新调用（v0.7.2 及以前）；靠一次性 `historicalToolCalls` 快照 | Pi 改变 `lastComponent`/`updateDisplay` 的重绘语义，或出现新的"行被重建但不是新调用"路径 |
+| 2026-12-13 | `density: "native"` 的工具不参与分组，也不进历史分组计划 | 先建组、渲染时再跳过（导致组头无人绘制，整段行消失） | Pi 提供组卡之外的绘制者，或 native 行需要纳入组计数 |
+| 2026-12-13 | 带 `parentToolCallId` 的嵌套调用（`ctx.executeTool()`）在 start/update/end 全部忽略 | 让嵌套调用成为组成员；只在 end 时补结果 | Pi 给嵌套调用单独的事件通道，或交互 UI 开始为它们建行 |
+| 2026-12-13 | 统计缓存只在行完成后生效，键用 `result.content` 数组；流式中每帧重读 | 以 `{content, details}` 包装为键缓存（宿主每次重绘都新建包装，永不命中）；完全不缓存 | Pi 开始复用同一个 result 包装对象，或流式输出改为整数组替换而非原地改写 |
+| 2026-12-13 | `read` 尾部 notice 只认最后一条非空行 | 向上扫最多 4 行（文件内容引用 notice 文本时会误判范围） | Pi 在 notice 之后还会追加别的输出 |
+| 2026-12-13 | `saveConfig()` 先写 `.tmp` 再 `rename` | 直接覆盖写（进程中断会留下半截 JSON，下次启动回退默认值） | Windows 上 rename 覆盖失败，或需要保留配置文件符号链接 |
 | 2026-12-12 | `grep` / `find` 在非默认 path 时显示 `in <相对路径>`；默认 cwd、空 path、`.` 省略，`glob` 第一版不进标题 | 始终显示 cwd；把 glob 也拼进标题 | 真实会话中仍无法判断搜索范围，或 glob 成为主要过滤条件 |
-| 2026-12-12 | 结果被 limit / byte truncation 截断时，在可见计数后加 `+`，表示下界；`grep` 的 `linesTruncated` 追加 `· lines truncated` | 显示精确总数（当前数据做不到）；只写 `limit` 不标数字 | 上游 details 提供精确 total，或 `+` 被误解成数量本身 |
+| 2026-12-12 | 结果被 limit / byte truncation 截断时，在可见计数后加 `+`，表示下界；`grep` 的 `linesTruncated` 追加 `· lines truncated` | 显示精确总数（当前数据做不到）；只写 `limit` 不标数字 | 上游 details 提供精确 total，或 `+` 被误解成数量本身。2026-12-13 已部分触发：`read` 用 `details.truncation.totalLines` 与尾部 notice 给出精确范围；`find`/`ls`/`grep` 仍只有 limit 标记，继续用 `+` |
 | 2026-12-12 | 组头 running 只在 live 且组未关闭时显示；全部 pending 用 `running…`，部分用 `N running`，running 期间抑制耗时 | 历史 closed 组也显示 running；运行中持续显示 elapsed | 历史恢复出现 pending 背景却没有 running 导致误判，或长任务中 running 不够显眼 |
 | 2026-12-12 | 组头按信息优先级分档：counts `≥60`、失败/通过/running `≥50`、唯一目标 `≥70`、耗时 `≥50`；40 列只留 `▸ N calls` | 所有宽度统一显示全部 parts；只保留 counts | 真实窄终端中 running 或失败数被挤掉，或宽终端仍显得信息不足 |
 | 2026-12-12 | 只承诺最新 Pi：peer `>=1.10.0`；devDependencies 用 `^1.10.0`，CI 和 publish 前都安装 npm `@latest` 再跑测试 | 继续固定 1.9.1 并维护多版本矩阵 | 上游出现破坏性 API 变更时，先修兼容再放宽；不为旧版本回退 |

@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 
@@ -261,7 +261,11 @@ export function applyPresetConfig(config: CompactConfig, name: PresetName): Comp
 export function saveConfig(config: CompactConfig = current, agentDir = getAgentDir()): string {
 	const path = getConfigPath(agentDir);
 	mkdirSync(dirname(path), { recursive: true });
-	writeFileSync(path, `${JSON.stringify(config, null, 2)}\n`, "utf8");
+	// Write-then-rename: a crash mid-write must not leave a truncated config that
+	// the next load would discard in favour of defaults.
+	const temp = `${path}.tmp`;
+	writeFileSync(temp, `${JSON.stringify(config, null, 2)}\n`, "utf8");
+	renameSync(temp, path);
 	return path;
 }
 

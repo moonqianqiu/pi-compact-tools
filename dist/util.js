@@ -52,11 +52,16 @@ export function lineCount(text) {
 export function formatDuration(ms) {
     if (ms === undefined || !Number.isFinite(ms) || ms < 0)
         return undefined;
-    if (ms < 1000)
-        return `${Math.max(1, Math.round(ms))}ms`;
-    if (ms < 60_000)
-        return `${(ms / 1000).toFixed(1)}s`;
-    const totalSeconds = Math.round(ms / 1000);
+    // Pick the unit after rounding, so 999.6ms becomes 1.0s instead of 1000ms and
+    // 59.96s becomes 1m 0s instead of 60.0s.
+    if (ms < 1000) {
+        const rounded = Math.max(1, Math.round(ms));
+        return rounded >= 1000 ? "1.0s" : `${rounded}ms`;
+    }
+    const tenths = Math.round(ms / 100);
+    if (tenths < 600)
+        return `${(tenths / 10).toFixed(1)}s`;
+    const totalSeconds = Math.round(tenths / 10);
     const minutes = Math.floor(totalSeconds / 60);
     const seconds = totalSeconds % 60;
     return `${minutes}m ${seconds}s`;

@@ -87,7 +87,9 @@ function hasText(value: string | undefined): value is string {
 }
 
 function groupDuration(group: ToolGroup): string | undefined {
-	if (group.endedAt === undefined) return undefined;
+	// Only a finished run reports its total; while it is open the header shows
+	// running/pending state instead of a number that keeps changing.
+	if (!group.closed || group.endedAt === undefined) return undefined;
 	const elapsed = group.endedAt - group.startedAt;
 	if (!Number.isFinite(elapsed) || elapsed < 1) return undefined;
 	return formatDuration(elapsed);

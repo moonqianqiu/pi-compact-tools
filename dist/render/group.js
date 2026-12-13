@@ -66,7 +66,9 @@ function hasText(value) {
     return Boolean(value && value.trim());
 }
 function groupDuration(group) {
-    if (group.endedAt === undefined)
+    // Only a finished run reports its total; while it is open the header shows
+    // running/pending state instead of a number that keeps changing.
+    if (!group.closed || group.endedAt === undefined)
         return undefined;
     const elapsed = group.endedAt - group.startedAt;
     if (!Number.isFinite(elapsed) || elapsed < 1)

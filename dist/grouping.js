@@ -2,10 +2,16 @@ import { planImageDetach } from "./detach.js";
 import { messageBreaksGroup, planHistoricalGroups } from "./history.js";
 import { isGroupKind } from "./policy.js";
 const members = new Map();
+/**
+ * Ids that belong to the transcript Pi restored. Rendering one of those rows again
+ * (settings toggles repaint every row, `/reload` re-renders the chat) is not a new
+ * tool call: it may only reuse its seeded group, never start or join a live run.
+ */
+const historicalIds = new Set();
 const scheduledGroups = new Set();
+const headScheduled = new Set();
 let currentGroup;
 let nextGroupId = 1;
-let historicalToolCalls;
 function makeMember(id, toolName, args, startedAt = Date.now()) {
     return {
         id,
@@ -19,20 +25,20 @@ function makeMember(id, toolName, args, startedAt = Date.now()) {
 }
 /**
  * Seed the registry from the compacted history Pi is about to render. Only
- * complete runs are materialized; all other historical calls stay standalone
- * through historicalToolCalls, so beginTool() cannot fold them into a new run.
+ * complete runs are materialized; every other historical call is recorded in
+ * `historicalIds`, so beginTool() renders it standalone instead of folding it
+ * into a new run.
  */
 export function seedHistoricalGroups(entries, options = {}) {
     const plan = planHistoricalGroups(entries);
     let existing;
     if (options.preserveMembers) {
         existing = new Map(members);
-        historicalToolCalls = undefined;
         currentGroup = undefined;
-        scheduledGroups.clear();
         for (const member of members.values()) {
             member.group = undefined;
             member.detached = false;
+            member.bodyExpanded = false;
         }
     }
     else {
@@ -58,7 +64,9 @@ export function seedHistoricalGroups(entries, options = {}) {
             members.set(member.id, member);
         }
     }
-    historicalToolCalls = plan.toolCallIds.size > 0 ? plan.toolCallIds : undefined;
+    historicalIds.clear();
+    for (const id of plan.toolCallIds)
+        historicalIds.add(id);
     if (existing) {
         for (const member of existing.values())
             member.invalidate?.();
@@ -81,17 +89,32 @@ function scheduleInvalidate(member) {
     });
 }
 /**
- * A group can grow after its head was already painted as a standalone row. Pi
- * keeps one component per tool call, so the head's component must repaint when
- * the first sibling arrives; later members are only hidden by their own zero-row
- * renderers. Invalidate every attached member, not just the head: this also
- * repairs a row whose head component was replaced or whose membership changed
- * after an image detach. Hidden members stay at zero rows.
+ * Repaint every member: needed when membership itself changed (image detach,
+ * seed rebind), because a row that just left a group must fall back to a
+ * standalone row and a row that just joined must become zero rows.
  */
 function requestGroupRender(group) {
     if (!group || group.members.length < 2)
         return;
     scheduleGroupInvalidate(group);
+}
+/**
+ * Only the head paints the card, so a new result or a new member repaints one row
+ * instead of every member. Hidden members read as zero rows either way, which
+ * keeps a long run at O(n) repaints instead of O(n²).
+ */
+function requestHeadRender(group) {
+    if (!group || group.members.length < 2)
+        return;
+    const head = group.members[0];
+    if (!head || scheduledGroups.has(group) || headScheduled.has(group))
+        return;
+    headScheduled.add(group);
+    queueMicrotask(() => {
+        headScheduled.delete(group);
+        if (head.group === group)
+            head.invalidate?.();
+    });
 }
 function scheduleGroupInvalidate(group) {
     if (scheduledGroups.has(group))
@@ -116,15 +139,11 @@ export function beginTool(toolCallId, toolName, args) {
             existing.args = args;
         return existing;
     }
-    if (historicalToolCalls) {
-        if (historicalToolCalls.has(toolCallId)) {
-            closeGroup();
-            return undefined;
-        }
-        // The first unknown call means Pi has moved from the restored transcript
-        // to live execution. Do not let old history influence the new run.
-        historicalToolCalls = undefined;
-    }
+    // A restored row repaints through renderCall again (settings toggles walk every
+    // chat child); it must keep rendering standalone or in its seeded group instead of
+    // being adopted by whatever live run happens to be open.
+    if (historicalIds.has(toolCallId))
+        return undefined;
     if (!isGroupKind(toolName)) {
         closeGroup();
         return undefined;
@@ -143,7 +162,7 @@ export function beginTool(toolCallId, toolName, args) {
     group.members.push(member);
     group.endedAt = undefined;
     members.set(toolCallId, member);
-    requestGroupRender(group);
+    requestHeadRender(group);
     return member;
 }
 export function memberOf(toolCallId) {
@@ -187,13 +206,17 @@ export function noteResult(member, hasImage) {
     if (group.endedAt === undefined && group.members.every((candidate) => candidate.state.hasResult)) {
         group.endedAt = Date.now();
     }
-    requestGroupRender(group);
+    requestHeadRender(group);
 }
 export function closeGroup() {
-    if (!currentGroup)
+    const group = currentGroup;
+    if (!group)
         return;
-    currentGroup.closed = true;
+    group.closed = true;
     currentGroup = undefined;
+    // A closed run hides "running" and may now show its final duration, so the
+    // header has to repaint even though no new result arrived.
+    requestHeadRender(group);
 }
 /**
  * Images are appended by the host outside renderers, so a zero-row member could
@@ -249,31 +272,44 @@ function removeMember(member) {
     member.detached = true;
     scheduleInvalidate(member);
 }
-export function resetGrouping() {
-    historicalToolCalls = undefined;
-    for (const member of members.values()) {
-        member.group = undefined;
-        member.detached = true;
-        member.invalidate?.();
-    }
+export function resetGrouping(options = {}) {
+    const stale = [...members.values()];
+    // Clear first: repainting while the map still holds the old members would bind
+    // those rows back to detached members and make the reset look like a no-op.
     members.clear();
+    historicalIds.clear();
     scheduledGroups.clear();
+    headScheduled.clear();
     currentGroup = undefined;
     nextGroupId = 1;
+    if (options.repaint === false || stale.length === 0)
+        return;
+    queueMicrotask(() => {
+        for (const member of stale)
+            member.invalidate?.();
+    });
 }
 /** Public Pi events keep grouping boundaries independent of render order. */
 export function registerGroupingEvents(pi) {
     pi.on("tool_execution_start", (event) => {
+        // Nested calls made through ctx.executeTool() never own a chat row, so they
+        // would sit in a group as members that can never report a result.
+        if (event.parentToolCallId)
+            return;
         if (event.toolCallId && event.toolName)
             beginTool(event.toolCallId, event.toolName, event.args);
     });
     pi.on("tool_execution_update", (event) => {
+        if (event.parentToolCallId)
+            return;
         if (event.toolCallId)
-            requestGroupRender(memberOf(event.toolCallId)?.group);
+            requestHeadRender(memberOf(event.toolCallId)?.group);
     });
     pi.on("tool_execution_end", (event) => {
+        if (event.parentToolCallId)
+            return;
         if (event.toolCallId)
-            requestGroupRender(memberOf(event.toolCallId)?.group);
+            requestHeadRender(memberOf(event.toolCallId)?.group);
     });
     pi.on("message_start", (event) => {
         if (messageBreaksGroup(event.message))
@@ -287,6 +323,6 @@ export function registerGroupingEvents(pi) {
     // span several assistant turns; only visible user/assistant text, custom
     // messages, and non-group tools close the run. Closing here made the first
     // read render alone while the following reads formed a new group.
-    pi.on("session_shutdown", () => resetGrouping());
+    pi.on("session_shutdown", () => resetGrouping({ repaint: false }));
 }
 //# sourceMappingURL=grouping.js.map

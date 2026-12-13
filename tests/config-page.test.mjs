@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -70,6 +70,13 @@ test("saveConfig writes a loadable config under the agent dir", () => {
 		const written = JSON.parse(readFileSync(path, "utf8"));
 		assert.equal(written.tools.read.mode, "native");
 		assert.equal(written.grouping.enabled, true);
+		// Write-then-rename must not leave the temporary file behind...
+		assert.equal(existsSync(`${path}.tmp`), false);
+		// ...and a second save must replace the existing file in place.
+		config.tools.read = { mode: "compact" };
+		saveConfig(config, dir);
+		assert.equal(JSON.parse(readFileSync(path, "utf8")).tools.read.mode, "compact");
+		assert.equal(existsSync(`${path}.tmp`), false);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}

@@ -35,14 +35,25 @@ function summary(toolName, args, stateValue, policyValue = policy, contextValue 
 	});
 }
 
-test("read summary prefers details.lines and offset/limit", () => {
+test("read summary reads a legacy ranged header", () => {
 	const value = summary(
 		"read",
 		{ path: "src/a.ts", offset: 2, limit: 3 },
-		state({ result: result("src/a.ts · lines 2-4 of 10\n1|a", { lines: 10 }) }),
+		state({ result: result("src/a.ts · lines 2-4 of 10\n1|a") }),
 	);
 	assert.equal(value.target, "src/a.ts");
 	assert.equal(value.stats, "2-4/10");
+});
+
+test("a file line that quotes a notice never rewrites the read range", () => {
+	const body = [
+		'log.info("[Showing lines 5-6 of 99]")',
+		"{",
+		'}("plain tail")',
+	].join("\n");
+	const value = summary("read", { path: "src/a.ts" }, state({ result: result(body) }));
+	// Only the last non-empty line counts as a notice; this file has none.
+	assert.equal(value.stats, "3 lines");
 });
 
 test("running summaries use progress labels without a result", () => {
@@ -194,3 +205,112 @@ test("read summary drops an old header but keeps its total", () => {
 	assert.equal(value.stats, "8 lines");
 	assert.equal(value.preview, "abc|L1");
 });
+
+function fileLines(count, from = 1) {
+	return Array.from({ length: count }, (_, index) => `${from + index}\tline ${from + index}`).join("\n");
+}
+
+test("read summary uses offset/limit plus the trailing continuation notice", () => {
+	const ranged = summary(
+		"read",
+		{ path: "src/a.ts", offset: 41, limit: 40 },
+		state({ result: result(`${fileLines(40, 41)}\n\n[40 more lines in file. Use offset=81 to continue.]`) }),
+	);
+	assert.equal(ranged.stats, "41-80/120");
+
+	const zeroOffset = summary(
+		"read",
+		{ path: "src/a.ts", offset: 0, limit: 40 },
+		state({ result: result(`${fileLines(40)}\n\n[60 more lines in file. Use offset=41 to continue.]`) }),
+	);
+	assert.equal(zeroOffset.stats, "1-40/100");
+
+	const truncated = summary(
+		"read",
+		{ path: "src/big.ts" },
+		state({
+			result: result(`${fileLines(2000)}\n\n[Showing lines 1-2000 of 2500. Use offset=2001 to continue.]`, {
+				truncation: { truncated: true, totalLines: 2500, outputLines: 2000 },
+			}),
+		}),
+	);
+	assert.equal(truncated.stats, "1-2000/2500");
+
+	const complete = summary(
+		"read",
+		{ path: "src/small.ts" },
+		state({
+			result: result(fileLines(20), { truncation: { truncated: false, totalLines: 20, outputLines: 20 } }),
+		}),
+	);
+	assert.equal(complete.stats, "20 lines");
+});
+
+test("read, find and ls counts ignore the trailing notice block", () => {
+	const find = summary(
+		"find",
+		{ pattern: "*.ts" },
+		state({ result: result("src/a.ts\nsrc/b.ts\nsrc/c.ts\n\n[3 results limit reached]", { resultLimitReached: 3 }) }),
+	);
+	assert.equal(find.stats, "3+ files");
+
+	const ls = summary(
+		"ls",
+		{ path: "src" },
+		state({ result: result("a.ts\nb.ts\n\n[2 entries limit reached]", { entryLimitReached: 2 }) }),
+	);
+	assert.equal(ls.stats, "2+ entries");
+
+	const empty = summary("ls", { path: "empty" }, state({ result: result("(empty directory)") }));
+	assert.equal(empty.stats, "0 entries");
+});
+
+test("grep keeps a literal \"no matches\" hit", () => {
+	const value = summary(
+		"grep",
+		{ pattern: "no matches" },
+		state({ result: result('src/a.ts:5:const message = "no matches found";') }),
+	);
+	assert.equal(value.stats, "1 match · 1 file");
+	assert.equal(value.target, '"no matches"');
+});
+
+test("read of an image reports the image instead of an empty row", () => {
+	const value = summary(
+		"read",
+		{ path: "shots/demo.png" },
+		state({
+			result: { content: [{ type: "image", data: "abc", mimeType: "image/png" }], details: {} },
+		}),
+		{ density: "preview" },
+	);
+	assert.equal(value.stats, "1 image");
+	assert.equal(value.preview, "[1 image]");
+});
+
+test("streaming results are re-read instead of cached", () => {
+	const streamed = result("start");
+	const context = { cwd, isPartial: true, isError: false, expanded: false, outputPad: 0 };
+	const first = summary("bash", { command: "pnpm test" }, state({ result: streamed }), policy, context);
+	assert.equal(first.preview, "start");
+
+	streamed.content[0].text = "start\nfinished";
+	const second = summary("bash", { command: "pnpm test" }, state({ result: streamed }), policy, context);
+	assert.equal(second.preview, "finished");
+
+	// A settled row may cache: this is what keeps long transcripts cheap to repaint.
+	const settled = summary("bash", { command: "pnpm test" }, state({ result: streamed }), policy);
+	assert.equal(settled.preview, "finished");
+});
+
+test("edit summary reads Pi 1.10 edit argument fields", () => {
+	const value = summary(
+		"edit",
+		{ path: "src/a.ts", edits: [{ oldText: "const a = 1;\n", newText: "const a = 2;\n" }] },
+		state({ result: result("Successfully replaced 1 block(s) in src/a.ts.") }),
+		{ density: "preview" },
+	);
+	assert.equal(value.stats, "1 edit");
+	assert.equal(value.preview, "const a = 1; → 1 line");
+});
+

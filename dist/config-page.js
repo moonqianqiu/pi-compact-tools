@@ -1,5 +1,5 @@
 import { getSettingsListTheme, DynamicBorder, } from "@earendil-works/pi-coding-agent";
-import { Container, Spacer, SettingsList, Text, stripTerminalSequences, } from "@earendil-works/pi-tui";
+import { Container, Spacer, SettingsList, Text, } from "@earendil-works/pi-tui";
 import { applyPresetConfig, cloneConfig, DISPLAY_MODES, getConfig, isPresetName, isUiLanguage, normalizeDisplayMode, PRESET_NAMES, saveConfig, setConfig, } from "./config.js";
 import { resetGrouping } from "./grouping.js";
 import { resolvePolicy } from "./policy.js";
@@ -200,14 +200,11 @@ export function applyConfigChange(base, id, value) {
 class ConfigSettingsList extends SettingsList {
     render(width) {
         const lines = [...super.render(width)];
-        const last = lines.at(-1);
-        // SettingsList always appends its own key-hint line. The page already
-        // renders a single localized hint above the list, so drop the duplicate.
-        if (last && /to change.*to cancel/.test(stripTerminalSequences(last))) {
+        // The page renders one localized hint above the list; SettingsList always
+        // appends its own key-hint line. Its theme blanks that line (see openConfigPage),
+        // so dropping the trailing blank pair is deterministic at any width.
+        while (lines.length > 0 && lines[lines.length - 1] === "")
             lines.pop();
-            if (lines.at(-1) === "")
-                lines.pop();
-        }
         return lines;
     }
 }
@@ -220,6 +217,7 @@ class ConfigPage extends Container {
     list;
     items = [];
     status;
+    listTheme;
     config;
     constructor(tui, theme, ctx, done) {
         super();
@@ -229,6 +227,14 @@ class ConfigPage extends Container {
         this.done = done;
         this.config = getConfig();
         this.status = new Text("", 1, 0);
+        const baseTheme = getSettingsListTheme();
+        // SettingsList always appends "… to change · … to cancel". The page owns that
+        // hint, so blank the line before it is rendered: matching the rendered text
+        // breaks as soon as a narrow terminal truncates it.
+        this.listTheme = {
+            ...baseTheme,
+            hint: (text) => (/to change/.test(text) ? "" : baseTheme.hint(text)),
+        };
         this.build("preset");
     }
     text() {
@@ -239,7 +245,7 @@ class ConfigPage extends Container {
         this.clear();
         this.items = buildItems(this.config);
         const enableSearch = this.items.length > 20;
-        this.list = new ConfigSettingsList(this.items, 10, getSettingsListTheme(), (id, value) => this.onChange(id, value), () => this.done(undefined), { enableSearch });
+        this.list = new ConfigSettingsList(this.items, 10, this.listTheme, (id, value) => this.onChange(id, value), () => this.done(undefined), { enableSearch });
         this.addChild(new DynamicBorder((line) => this.theme.fg("borderMuted", line)));
         this.addChild(new Text(this.theme.fg("accent", this.theme.bold(text.title)), 1, 0));
         const hint = enableSearch ? `${text.hint} · ${text.searchHint}` : text.hint;
@@ -289,8 +295,26 @@ class ConfigPage extends Container {
     }
 }
 export async function openConfigPage(ctx) {
-    await ctx.ui.custom((tui, theme, _keybindings, done) => {
-        return new ConfigPage(tui, theme, ctx, done);
-    });
+    const custom = ctx.ui.custom?.bind(ctx.ui);
+    if (typeof custom !== "function") {
+        ctx.ui.notify("pi-compact-tools：配置页需要交互终端；请用 /compact-tools show|reload|group|preset", "warning");
+        return;
+    }
+    let built = false;
+    try {
+        await custom((tui, theme, _keybindings, done) => {
+            built = true;
+            return new ConfigPage(tui, theme, ctx, done);
+        });
+    }
+    catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        ctx.ui.notify(`pi-compact-tools：配置页打开失败：${message}`, "warning");
+        return;
+    }
+    // RPC mode answers custom() with undefined instead of mounting the page.
+    if (!built) {
+        ctx.ui.notify("pi-compact-tools：当前模式不支持配置页；请用 /compact-tools show|reload|group|preset", "warning");
+    }
 }
 //# sourceMappingURL=config-page.js.map

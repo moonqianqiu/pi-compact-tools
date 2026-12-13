@@ -19,6 +19,17 @@ function makeContext() {
 				},
 				async custom(factory) {
 					customCalls.push(factory);
+					// Real UIs build the page synchronously; only the build call matters here.
+					const theme = {
+						fg: () => (text) => text,
+						bg: () => (text) => text,
+						bold: (text) => text,
+					};
+					try {
+						factory({ requestRender() {} }, theme, {}, () => {});
+					} catch {
+						// The page itself is covered by config-page-ui.test.mjs.
+					}
 				},
 			},
 		},
@@ -69,6 +80,49 @@ test("preset verbose shows previews for known tools", async () => {
 	await handleCompactCommand("preset verbose", ctx);
 	assert.equal(resolvePolicy("read").density, "preview");
 	assert.equal(resolvePolicy("bash").density, "preview");
+});
+
+test("config page falls back to a warning when the UI cannot mount it", async () => {
+	const messages = [];
+	await handleCompactCommand("", {
+		ui: {
+			notify(message, type = "info") {
+				messages.push({ message, type });
+			},
+		},
+	});
+	assert.equal(messages.at(-1)?.type, "warning");
+	assert.match(messages.at(-1)?.message ?? "", /交互终端/);
+
+	const rpcMessages = [];
+	await handleCompactCommand("config", {
+		ui: {
+			notify(message, type = "info") {
+				rpcMessages.push({ message, type });
+			},
+			async custom() {
+				return undefined;
+			},
+		},
+	});
+	assert.equal(rpcMessages.at(-1)?.type, "warning");
+	assert.match(rpcMessages.at(-1)?.message ?? "", /不支持配置页/);
+});
+
+test("a custom() failure is reported instead of escaping the command", async () => {
+	const messages = [];
+	await handleCompactCommand("", {
+		ui: {
+			notify(message, type = "info") {
+				messages.push({ message, type });
+			},
+			async custom() {
+				throw new Error("dialog busy");
+			},
+		},
+	});
+	assert.equal(messages.at(-1)?.type, "warning");
+	assert.match(messages.at(-1)?.message ?? "", /配置页打开失败.*dialog busy/);
 });
 
 test("unknown command and invalid preset are warnings", async () => {

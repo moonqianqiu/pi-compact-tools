@@ -1,6 +1,6 @@
 # pi-compact-tools · 设计稿
 
-> 状态：**已实现**，当前版本 `0.7.2`。版本历史见 [CHANGELOG](../CHANGELOG.md)。
+> 状态：**已实现**，当前版本 `0.7.3`。版本历史见 [CHANGELOG](../CHANGELOG.md)。
 > 用户向行为摘要见 [behavior.zh-CN.md](behavior.zh-CN.md)，配置与命令见 [configuration.zh-CN.md](configuration.zh-CN.md)，取舍记录见 [decisions.zh-CN.md](decisions.zh-CN.md)。
 
 ---
@@ -89,7 +89,7 @@
 ▸ read src/auth.ts · 120 lines
 ```
 
-- 统计优先取 `details.lines`；没有就取结果首行 `... of N` / 数内容行。
+- 统计取精确范围：`offset` + 尾部 `[Showing lines a-b of T]` / `[N more lines … offset=M]` / `details.truncation.totalLines`；尾部 `[...]` 通知块不计入内容行。完整文件显示 `120 lines`，局部显示 `41-80/120`。旧版 `path · lines a-b of T` 头部仍兼容。
 - 运行中：`▸ read src/auth.ts · reading…`
 - 失败：
   ```
@@ -97,7 +97,7 @@
     ✗ E_NOENT: src/auth.ts does not exist
   ```
 - 展开：标题 + 原生内容（行号/锚点原样）。
-- 图片：`▸ read shot.png · 1 image`；展开显示图片。
+- 图片：`▸ read shot.png · 1 image`；图片本身由 Pi 在行下方追加（受宿主 `showImages` 设置控制，与折叠状态无关），折叠行只负责标注数量。
 
 ### 3.2 edit（3 行；纯增/纯删 2 行）
 
@@ -355,17 +355,18 @@ pi.registerToolRenderer(name, next)
 
 - `session_start`：加载配置；从 `sessionManager.buildContextEntries()` 生成历史分组计划并 seed；`/reload` 时把计划重新绑定到 Pi 已经画出的成员，避免重置。
 - `session_tree`：分支切换后、Pi 重新渲染聊天前，按新分支重新 seed。
-- `tool_execution_start`：登记 toolCallId → 组；标记开始时间；历史成员直接复用，不重复建组。
+- `tool_execution_start`：登记 toolCallId → 组；标记开始时间；历史成员直接复用，不重复建组。带 `parentToolCallId` 的嵌套调用（`ctx.executeTool()`）不建成员。
 - `tool_execution_end`：标记完成；`invalidate` head（microtask 合并）。
 - `message_update`：跟踪 assistant 文本，非空则封口当前组。
-- `session_shutdown`：清分组状态与定时器。
+- `closeGroup`：封口时重绘 head，收起 running 并显示最终耗时。
+- `session_shutdown`：清分组状态与定时器（`repaint:false`，不重绘即将消失的行）。
 
 ### 7.4 历史恢复
 
 Pi 恢复旧会话时走 `renderInitialMessages()`，不会重放 `tool_execution_start`，因此不能只靠 live 事件建组。实现拆成两层：
 
 1. `src/history.ts` 的纯函数扫描 `buildContextEntries()`，产出 `HistoricalPlan`：所有可见 toolCallId，以及成员数 ≥2 的完整组。边界与 live 规则对齐：用户消息、`custom` / `custom_message`、cache-warming 通知、`compaction`、`branch_summary`、非空 assistant 文本、非分组工具都断组；`toolResult` 与 thinking 不断组。
-2. `src/grouping.ts` 的 `seedHistoricalGroups()` 预建组和成员，并用 `historicalToolCalls` 标记所有历史调用。`beginTool()` 对已预建成员直接返回；对历史 standalone 调用只封口、不折叠；遇到第一个未知调用才清掉历史标记，交回 live 逻辑。
+2. `src/grouping.ts` 的 `seedHistoricalGroups()` 预建组和成员，并把计划里的所有 toolCallId 记入常驻的 `historicalIds`。`beginTool()` 对这些 id 永远返回 `undefined`（渲染为独立行），不会把它们并进当前 live 组；`/reload` 时 `preserveMembers` 会把计划重新绑定到已渲染的成员上。
 
 图片按 Pi 的 `detachFrom()` 语义处理：图片成员单独一行；前面的有效前缀若仍有 ≥2 个则继续成组；后面的成员若仍有 ≥2 个则重新成组。组的时间戳用 session entry 的 `startedAt/endedAt`，避免恢复后组头耗时变成“旧时间到现在”。
 

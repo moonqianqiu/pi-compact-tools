@@ -8,7 +8,7 @@ A render-only [Pi](https://pi.dev) extension that compacts tool rows without cha
 
 It collapses tool calls to **one title line + optional one-line preview**. Consecutive exploration calls (`read` / `grep` / `find` / `ls`) merge into a group card. Click a row or press `Ctrl+O` to expand; each tool gets its native renderer back, including syntax highlighting, diffs, and images.
 
-> Current: v0.7.2 fixes group card backgrounds and group timing after image results, aligns `write` line counts, and hardens terminal labels/previews against bidi and zero-width spoofing. v0.7.1 fixed Pi 1.10 `read` line counts and previews when the result has no header, and adds real TUI screenshots. v0.7.0 adds search scope, `+` / `lines truncated` markers, and running group state. Display modes: `compact` / `preview` / `diff` / `native`.
+> Current: v0.7.3 stops repaints from adopting restored rows into live groups, keeps `native` rows visible inside groups, corrects `read` ranges plus `grep`/`find`/`ls` counts, ignores nested `ctx.executeTool()` calls, and writes the config file atomically. v0.7.2 fixed group card backgrounds and group timing after image results, aligned `write` line counts, and hardened terminal labels/previews against bidi and zero-width spoofing. v0.7.1 fixed Pi 1.10 `read` line counts and previews when the result has no header, and adds real TUI screenshots. v0.7.0 adds search scope, `+` / `lines truncated` markers, and running group state. Display modes: `compact` / `preview` / `diff` / `native`.
 
 [中文 README](README.zh-CN.md) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md)
 

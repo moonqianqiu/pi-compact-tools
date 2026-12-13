@@ -43,8 +43,62 @@ function recordOf(args: unknown): Record<string, unknown> {
 	return args && typeof args === "object" ? (args as Record<string, unknown>) : {};
 }
 
+function stringField(value: unknown): string | undefined {
+	return typeof value === "string" ? value : undefined;
+}
+
 function numeric(value: unknown): number | undefined {
 	return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+/** Counts are computed from their own copy: `previewMaxChars` is a preview budget. */
+const STATS_MAX_CHARS = 256 * 1024;
+const statsCache = new WeakMap<object, { text: string; lines: string[] }>();
+
+/**
+ * `stable` must be false while a result is still streaming: the host mutates the
+ * same result object as output arrives, so a cached copy would freeze the counts.
+ * Keyed by the content array: the host rebuilds the `{content, details}` wrapper
+ * on every repaint, so the wrapper is not a usable cache key.
+ */
+function statsContent(result: RowState["result"], stable = true): { text: string; lines: string[] } {
+	if (!result) return { text: "", lines: [] };
+	const key: object = Array.isArray(result.content) ? result.content : result;
+	const cached = stable ? statsCache.get(key) : undefined;
+	if (cached) return cached;
+	const text = textOf(result, STATS_MAX_CHARS);
+	const lines = text.split(/\r?\n/).map((line) => line.replace(/\t/g, "    ").trimEnd());
+	while (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
+	const value = { text, lines };
+	if (stable) statsCache.set(key, value);
+	return value;
+}
+
+// Pi appends one bracketed notice block after the real output (limits, byte
+// truncation, extra read lines). It is actionable text for the model, not a
+// result row, so ranges and counts must ignore it.
+const NOTICE_PATTERNS: readonly RegExp[] = [
+	/^\[\d+ (?:results?|entries?|files?) limit reached\b/,
+	/^\[\d+(?:\.\d+)? ?(?:B|KB|MB|GB) limit reached\b/,
+	/^\[\d+ matches limit reached\b/,
+	/^\[Some lines truncated to \d+ chars\b/,
+	/^\[Showing lines \d+-\d+ of \d+\b/,
+	/^\[\d+ more lines in file\. Use offset=\d+\b/,
+	/^\[Line \d+ is [^\]]+, exceeds [^\]]+\]/,
+	/^\[Truncated\]$/,
+];
+
+function isNoticeLine(line: string): boolean {
+	const trimmed = line.trim();
+	return trimmed.startsWith("[") && NOTICE_PATTERNS.some((pattern) => pattern.test(trimmed));
+}
+
+function contentLinesOf(lines: readonly string[]): string[] {
+	let end = lines.length;
+	while (end > 0 && isNoticeLine(lines[end - 1] ?? "")) end--;
+	// The blank separator Pi puts before the notice block is not a file line.
+	while (end > 0 && (lines[end - 1] ?? "").trim() === "") end--;
+	return lines.slice(0, end);
 }
 
 function capCount(count: number): string {
@@ -100,10 +154,13 @@ function searchScopeOf(args: unknown, cwd: string): string {
 }
 
 function quoted(value: string): string {
+	// Patterns and queries are model-provided text: strip formatting controls
+	// before quoting so a title cannot be visually reordered or hidden.
+	const safe = sanitizeLabel(value);
 	try {
-		return JSON.stringify(value);
+		return JSON.stringify(safe);
 	} catch {
-		return `"${sanitizeLabel(value)}"`;
+		return `"${safe}"`;
 	}
 }
 
@@ -181,23 +238,82 @@ function renderedLines(component: Component | undefined, width: number): string[
 	}
 }
 
-function readStatsWithTotal(args: unknown, total: number | undefined, lines: readonly string[]): string | undefined {
-	const record = recordOf(args);
-	const offset = numeric(record.offset) ?? 1;
-	const limit = numeric(record.limit);
-	// Pi 1.10 returns read content without a path/line-count header. Older
-	// results may still carry one; use the header only to recover the total,
-	// never subtract it from the content line count.
-	const totalLines = total ?? (lines.length > 0 ? lines.length : undefined);
-	if (totalLines && totalLines > 0) {
-		if (limit && limit > 0) {
-			const end = Math.min(totalLines, offset + limit - 1);
-			return `${offset}-${end}/${totalLines}`;
-		}
-		return `${totalLines} lines`;
+interface ReadRange {
+	start?: number;
+	end?: number;
+	total?: number;
+}
+
+/**
+ * Older Pi releases prefixed results with `path · 8 lines` or
+ * `path · lines 2-4 of 10`. Archived sessions still render those.
+ */
+function parseReadHeader(line: string | undefined): ReadRange | undefined {
+	if (!line) return undefined;
+	const ranged = /^\S.*\s·\s+lines?\s+(\d+)-(\d+)\s+of\s+(\d+)\s*$/.exec(line);
+	if (ranged) return { start: Number(ranged[1]), end: Number(ranged[2]), total: Number(ranged[3]) };
+	const whole = /^\S.*\s·\s+(\d+)\s+lines?\s*$/.exec(line);
+	if (whole) {
+		const total = Number(whole[1]);
+		return { start: 1, end: total, total };
 	}
-	if (limit && limit > 0) return `${offset}-${offset + limit - 1}`;
 	return undefined;
+}
+
+/** Pi 1.10 puts the range/total in a trailing `[...]` notice instead. */
+function parseReadNotice(lines: readonly string[]): ReadRange | undefined {
+	// Pi appends exactly one notice as the last non-empty line. Scanning further back
+	// would let a file line that happens to quote a notice rewrite the range.
+	let index = lines.length - 1;
+	while (index >= 0 && (lines[index] ?? "").trim() === "") index--;
+	if (index < 0) return undefined;
+	const line = (lines[index] ?? "").trim();
+	if (!line.startsWith("[")) return undefined;
+	const shown = /^\[Showing lines (\d+)-(\d+) of (\d+)/.exec(line);
+	if (shown) return { start: Number(shown[1]), end: Number(shown[2]), total: Number(shown[3]) };
+	const more = /^\[(\d+) more lines in file\. Use offset=(\d+)/.exec(line);
+	if (more) {
+		const next = Number(more[2]);
+		return { end: next - 1, total: next - 1 + Number(more[1]) };
+	}
+	return undefined;
+}
+
+function readStats(
+	args: unknown,
+	details: Record<string, unknown>,
+	headerLine: string | undefined,
+	lines: readonly string[],
+): string | undefined {
+	const record = recordOf(args);
+	const offset = numeric(record.offset);
+	const header = parseReadHeader(headerLine);
+	const notice = parseReadNotice(lines);
+	// A header line is metadata, not file content; counting it would shift ranges.
+	const body = header ? lines.slice(1) : lines;
+	const content = contentLinesOf(body);
+	if (content.every((line) => line.trim().length === 0)) return undefined;
+	// Blank lines inside a file are real lines; only trailing blanks were dropped.
+	const visible = content.length;
+
+	const truncation =
+		details.truncation && typeof details.truncation === "object"
+			? (details.truncation as Record<string, unknown>)
+			: undefined;
+	const total = notice?.total ?? header?.total ?? numeric(truncation?.totalLines);
+	// Pi's offset is 1-indexed and treats 0 as "from the start"; never show `0-…`.
+	const start = Math.max(1, offset ?? notice?.start ?? header?.start ?? 1);
+	const end = Math.max(
+		start,
+		Math.min(total ?? Number.POSITIVE_INFINITY, notice?.end ?? header?.end ?? start + visible - 1),
+	);
+
+	if (total !== undefined && total > 0) {
+		if (start <= 1 && end >= total) return `${total} ${plural(total, "line", "lines")}`;
+		return `${start}-${end}/${total}`;
+	}
+	if (start <= 1) return `${visible} ${plural(visible, "line", "lines")}`;
+	return `${start}-${end}`;
 }
 
 /**
@@ -206,20 +322,11 @@ function readStatsWithTotal(args: unknown, total: number | undefined, lines: rea
  */
 function readContentLines(lines: readonly string[]): string[] {
 	if (lines.length === 0) return [];
-	const first = lines[0] ?? "";
-	const looksLikeHeader =
-		/^\S.*\s·\s+(?:lines?\s+)?\d+(?:-\d+)?(?:\s+of\s+\d+)?\s+lines?\b/.test(first) ||
-		/^\S.*\s·\s+lines?\s+\d+-\d+\s+of\s+\d+\b/.test(first);
-	return looksLikeHeader ? lines.slice(1) : [...lines];
+	return parseReadHeader(lines[0]) ? lines.slice(1) : [...lines];
 }
 
 function editStats(args: unknown, state: RowState, lines: readonly string[]): string | undefined {
 	const details = (state.result?.details ?? {}) as Record<string, unknown>;
-	const added = numeric(details.added);
-	const removed = numeric(details.removed);
-	if (added !== undefined || removed !== undefined) {
-		return `+${added ?? 0} -${removed ?? 0}`;
-	}
 	const diff = typeof details.diff === "string" ? details.diff : lines.join("\n");
 	const counts = countDiff(diff);
 	if (counts.added || counts.removed) return `+${counts.added} -${counts.removed}`;
@@ -244,10 +351,12 @@ function editStats(args: unknown, state: RowState, lines: readonly string[]): st
 }
 
 function grepStats(text: string, lines: readonly string[], markers: ResultLimitMarkers): string {
-	if (/no matches/i.test(text)) return "0 matches";
+	// Pi's empty result is exactly this sentence. Matching it anywhere would also
+	// swallow a real hit for a pattern that happens to spell "no matches".
+	if (/^No matches found\b/i.test(text.trim())) return "0 matches";
 	const files = new Set<string>();
 	let matches = 0;
-	for (const line of lines) {
+	for (const line of contentLinesOf(lines)) {
 		if (line.startsWith("...") || line.startsWith("[Truncated")) continue;
 		const match = line.match(/^(.+?):(\d+)(?::\d+)?:/);
 		if (match) {
@@ -268,8 +377,13 @@ function plainCount(
 	pluralWord: string,
 	markers: ResultLimitMarkers,
 ): string {
-	if (/no (?:files|entries|results)/i.test(text)) return `0 ${pluralWord}`;
-	const visible = lines.filter((line) => !line.startsWith("...") && !line.startsWith("[Truncated"));
+	if (/^No (?:files|entries|results) found\b/i.test(text.trim())) return `0 ${pluralWord}`;
+	const visible = contentLinesOf(lines).filter(
+		(line) => line.trim().length > 0 && !line.startsWith("...") && !line.startsWith("[Truncated"),
+	);
+	if (singular === "entry" && visible.length === 1 && (visible[0] ?? "").trim() === "(empty directory)") {
+		return "0 entries";
+	}
 	const count = visible.length;
 	return `${countLabel(count, markers.more)} ${plural(count, singular, pluralWord)}`;
 }
@@ -294,14 +408,16 @@ function editPreview(args: unknown, state: RowState, lines: readonly string[], w
 	const first = edits[0];
 	if (first && typeof first === "object") {
 		const edit = first as Record<string, unknown>;
-		const from = edit.from;
-		const text = edit.text;
-		if (typeof from === "string" && from.trim()) {
-			if (typeof text === "string") {
+		// Pi 1.10 uses oldText/newText; older transcripts used from/text.
+		const from = stringField(edit.oldText) ?? stringField(edit.from);
+		const text = stringField(edit.newText) ?? stringField(edit.text);
+		const fromLine = from ? (from.split(/\r?\n/)[0] ?? "").trim() : "";
+		if (fromLine) {
+			if (text !== undefined) {
 				const count = lineCount(text);
-				return `${from} → ${count} ${plural(count, "line", "lines")}`;
+				return `${fromLine} → ${count} ${plural(count, "line", "lines")}`;
 			}
-			return `${from} → ${edits.length} ${plural(edits.length, "edit", "edits")}`;
+			return `${fromLine} → ${edits.length} ${plural(edits.length, "edit", "edits")}`;
 		}
 	}
 	if (edits.length > 0) return `${edits.length} ${plural(edits.length, "edit", "edits")}`;
@@ -370,6 +486,9 @@ export function buildSummary(input: SummarizeInput): Summary {
 	const resultDetails = (result?.details ?? {}) as Record<string, unknown>;
 	const limitMarkers = resultLimitMarkers(resultDetails, toolName);
 	const running = !state.hasResult || context.isPartial;
+	// Counters read the full result, previews stay inside previewMaxChars. Only a
+	// settled row may be cached: streaming output mutates the result in place.
+	const statsSource = statsContent(result, !running);
 	const target = targetOf(toolName, args, context.cwd);
 	const wantsPreview = policy.density === "preview" || policy.density === "diff";
 
@@ -383,7 +502,7 @@ export function buildSummary(input: SummarizeInput): Summary {
 		preview = lines[0] ?? text.split(/\r?\n/).find(Boolean) ?? "failed";
 		previewKind = "error";
 		if (toolName === "bash" || toolName === "powershell") {
-			const code = parseExitCode(text);
+			const code = parseExitCode(statsSource.text);
 			stats = code === undefined ? "failed" : `exit ${code}`;
 		}
 		return { toolName, target, stats, preview, previewKind, status: "error" };
@@ -391,25 +510,25 @@ export function buildSummary(input: SummarizeInput): Summary {
 
 	switch (toolName) {
 		case "read": {
-			const detailLines = numeric(resultDetails.lines);
 			const contentLines = readContentLines(lines);
 			const header = contentLines.length === lines.length ? undefined : lines[0];
-			const headerTotal =
-				header?.match(/\bof\s+(\d+)\b/)?.[1] ?? header?.match(/·\s+(\d+)\s+lines?\b/)?.[1];
-			stats = readStatsWithTotal(args, detailLines ?? (headerTotal ? Number(headerTotal) : undefined), contentLines);
+			stats = readStats(args, resultDetails, header, statsSource.lines);
+			// A read of an image has no text lines; say so instead of leaving the row blank.
+			const images = result ? result.content.filter((part) => part.type === "image").length : 0;
+			if (!stats && images > 0) stats = `${images} ${plural(images, "image", "images")}`;
 			if (running) stats = "reading…";
-			if (wantsPreview) preview = contentLines[0] ?? lines[0];
+			if (wantsPreview) preview = contentLines[0] ?? lines[0] ?? (images > 0 ? `[${images} image${images === 1 ? "" : "s"}]` : undefined);
 			break;
 		}
 		case "edit": {
-			stats = editStats(args, state, lines);
+			stats = editStats(args, state, statsSource.lines);
 			if (running) stats = "editing…";
 			if (wantsPreview) {
 				if (policy.density === "diff") {
-					previewLines = editDiffPreview(args, state, lines, width);
+					previewLines = editDiffPreview(args, state, statsSource.lines, width);
 					preview = previewLines?.[0];
 				} else {
-					preview = editPreview(args, state, lines, width);
+					preview = editPreview(args, state, statsSource.lines, width);
 				}
 			}
 			previewKind = "diff";
@@ -427,19 +546,19 @@ export function buildSummary(input: SummarizeInput): Summary {
 				status = "success";
 				previewKind = "normal";
 			}
-			preview = bashPreview(lines, running);
+			preview = bashPreview(statsSource.lines, running);
 			break;
 		}
 		case "grep":
-			stats = running ? "searching…" : grepStats(text, lines, limitMarkers);
+			stats = running ? "searching…" : grepStats(statsSource.text, statsSource.lines, limitMarkers);
 			if (wantsPreview) preview = lines.find((line) => /^.+?:\d+(?::\d+)?:/.test(line)) ?? lines[0];
 			break;
 		case "find":
-			stats = running ? "searching…" : plainCount(text, lines, "file", "files", limitMarkers);
+			stats = running ? "searching…" : plainCount(statsSource.text, statsSource.lines, "file", "files", limitMarkers);
 			if (wantsPreview) preview = lines[0];
 			break;
 		case "ls":
-			stats = running ? "listing…" : plainCount(text, lines, "entry", "entries", limitMarkers);
+			stats = running ? "listing…" : plainCount(statsSource.text, statsSource.lines, "entry", "entries", limitMarkers);
 			if (wantsPreview) preview = lines[0];
 			break;
 		case "write": {

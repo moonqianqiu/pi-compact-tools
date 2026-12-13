@@ -82,6 +82,16 @@ test("read collapses to one content row with range stats", () => {
 	assert.match(plain(lines)[1], /^▸ read src\/auth\.ts · 1-40\/120$/);
 });
 
+test("read of an image shows the image count instead of an empty title", async () => {
+	resetGrouping();
+	const lines = render("read", { path: "shots/demo.png" }, {
+		content: [{ type: "image", data: "abc", mimeType: "image/png" }],
+		details: {},
+	}, { base: createReadToolDefinition(cwd) });
+	assert.equal(lines.length, 2);
+	assert.match(plain(lines)[1], /^▸ read shots\/demo\.png · 1 image$/);
+});
+
 test("successful bash collapses to one status row", () => {
 	const lines = render("bash", { command: "pnpm test" }, {
 		content: [{ type: "text", text: "Test run started\nall good" }],
@@ -405,6 +415,7 @@ test("group duration uses the shared minute formatting", async () => {
 
 	const group = memberOf(a.toolCallId)?.group;
 	assert.ok(group);
+	group.closed = true;
 	group.endedAt = Date.now();
 	group.startedAt = group.endedAt - 119_600;
 
