@@ -6,12 +6,12 @@
 
 ### Added
 
-- `grouping.kinds` 支持 MCP 通配：`mcp` 覆盖全部 `mcp__<server>__<tool>`，`mcp__<server>__*` 只覆盖单个 server；组头计数按第一个命中的 kind 排序。
-- CI 增加每周定时任务（周一 03:00 UTC）对 npm `@latest` 的 Pi 跑完整检查；失败时自动开一个 `latest Pi broke the scheduled CI` issue，同标题已有 open issue 则追加评论。
+- `grouping.kinds` 支持 MCP 通配：`mcp` 覆盖全部 `mcp__<server>__<tool>`，`mcp__<server>__*` 只覆盖单个 server；单独的 `*` 不算通配（加载时给出 warning）。组头计数按命中的 kind 聚合（`mcp 3`），不再让长工具名挤掉目标与耗时。
+- CI 增加每周定时任务（周一 03:00 UTC）对 npm `@latest` 的 Pi 跑完整检查；失败时自动开一个 `latest Pi broke the scheduled CI` issue，同标题已有 open issue 则追加评论；之后的成功运行会自动关闭该 issue。
 
 ### Fixed
 
-- `grouping.kinds` 的条目会去掉首尾空白，空白项单独给出 warning；此前 `" mcp "` 之类的写法会静默匹配不到任何工具。
+- `grouping.kinds` 的条目会去掉首尾空白，空白项单独给出 warning；单独的 `"*"` 会提示“不是通配”。此前 `" mcp "` 之类的写法会静默匹配不到任何工具。
 
 ### Documentation
 

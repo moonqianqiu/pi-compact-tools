@@ -42,7 +42,7 @@
 | 2026-12-12 | 显示模式最终收敛为 `compact/preview/diff/native`；`edit` 默认 `diff`（第一个变更块的首个 `-` 和 `+`，最多两行），旧 `generic` 映射为 `preview` | 保留 `generic` 独立模式；让 `preview` 对 edit 固定两行 | 出现多个需要 diff 预览的工具，再考虑通用 `diff` 语义 |
 | 2026-12-11 | 不复制 AGPL/GPL 代码；MIT 代码可借鉴但保留声明 | 直接复用 saifymatteo / schovest 的实现 | 永不翻案（法律约束，不是偏好） |
 | 2026-12-12 | 许可证采用 MPL-2.0；保留文件级 copyleft 与 MIT/Apache 代码的兼容空间 | 继续使用本地原 MIT | 出现必须整库 relicensing 的合并或法律要求，或主要贡献者明确要求 MIT/Apache |
-| 2026-12-13 | `grouping.kinds` 支持 `mcp` 与 `mcp__<server>__*` 前缀通配，条目先 trim；组头按第一个命中的 kind 排序 | 只认精确全名（用户必须逐个列出 MCP 工具）；沿用 `config.tools` 的冒号前缀（对 `mcp__x__y` 无效） | Pi 改变 MCP 注册名格式，或上游提供统一的工具分类 |
+| 2026-12-13 | `grouping.kinds` 支持 `mcp` 与 `mcp__<server>__*` 前缀通配（单独的 `*` 不算通配），条目先 trim；组头计数按命中的 kind 聚合，按配置顺序排列 | 只认精确全名（用户必须逐个列出 MCP 工具）；沿用 `config.tools` 的冒号前缀（对 `mcp__x__y` 无效）；按原始工具名逐段计数（组头被长名挤爆） | Pi 改变 MCP 注册名格式，或上游提供统一的工具分类 |
 | 2026-12-13 | kind 不做配置页开关；行文案不做 i18n。只补文档、做 MCP 通配，并在 backlog 记录重估条件 | 配置页加 kind 列表；文案跟随 `language` 并迁移全部断言 | 非技术用户需要频繁切 kind，或配置页已有可复用二级列表；中文用户明确反馈组头文案不自然 |
 
 ## 文档地图

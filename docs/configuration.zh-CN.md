@@ -35,7 +35,9 @@
 
 `bash` / `powershell` 默认是 `compact`：成功只显示命令和状态，失败才追加首行错误。想要旧版的“最后一行输出”预览，把对应工具设为 `preview`。
 
-优先级：**精确工具名 > 子工具前缀（如 `mcp`）> 内置工具默认 > `default`**。配置写错不会崩：非法 JSON 或非法字段会回退默认值并给出 warning。
+优先级：**精确工具名 > 子工具前缀（冒号形式，如 `read:sub`）> 内置工具默认 > `default`**。配置写错不会崩：非法 JSON 或非法字段会回退默认值并给出 warning。
+
+注意 MCP 工具名是 `mcp__<server>__<tool>`，冒号前缀对它们不生效，`config.tools` 里只能写全名；本文的 `grouping.kinds` 通配只解决“哪些工具成组”，不改变每个工具的密度。
 
 ## 命令
 
@@ -61,7 +63,8 @@
 `kinds` 只决定“哪些工具能成为组头”，默认 `["read", "grep", "find", "ls"]`。没有单独的 kind 开关界面，要增删就改 `config.json`，因此有三点要留意：
 
 - **写工具真实名。** 内置工具就是 `read` / `grep` / `find` / `ls`；MCP 工具注册名是 `mcp__<server>__<tool>`，写 `search` 或 `mcp:search` 都不会命中，而且不报 warning。
-- **MCP 用通配。** `"mcp"` 覆盖所有 MCP 工具，`"mcp__docs__*"` 只覆盖某一个 server。通配只支持结尾 `*` 的前缀匹配，不支持中间通配。
+- **MCP 用通配。** `"mcp"` 覆盖所有 MCP 工具，`"mcp__docs__*"` 只覆盖某一个 server；单独的 `"*"` 不算通配（加载时会给出 warning）。通配只支持结尾 `*` 的前缀匹配，`*` 前至少要有一个字符。
+- **组头按 kind 计数。** 配了 `mcp` 后组头显示 `mcp 3`，而不是三个长工具名；展开成员仍能看到每一个具体工具。
 - **改完要 reload。** 直接改文件不会自动生效，执行 `/compact-tools reload`；检测到 `grouping` 变化时会按会话记录重排已上屏的历史组。配置页和 `/preset` 都不会覆盖 `kinds`，手改是安全的。
 
 密度为 `native` 的工具即使写进 `kinds` 也不会分组：原生行不走扩展的 renderer，无法承担组头。

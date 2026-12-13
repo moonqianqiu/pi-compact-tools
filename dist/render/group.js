@@ -1,6 +1,6 @@
 import { stripTerminalSequences, truncateToWidth } from "@earendil-works/pi-tui";
 import { isHistoricalCall } from "../grouping.js";
-import { groupKindOrder, kindMatches, resolvePolicy } from "../policy.js";
+import { groupKindOrder, matchKind, resolvePolicy } from "../policy.js";
 import { buildSummary, renderMemberTitle, targetOf, } from "./summarize.js";
 import { getConfig } from "../config.js";
 import { isSettled } from "../state.js";
@@ -135,21 +135,24 @@ function groupDuration(group) {
     return formatDuration(elapsed);
 }
 function groupCounts(members) {
-    const counts = new Map();
-    for (const member of members)
-        counts.set(member.toolName, (counts.get(member.toolName) ?? 0) + 1);
-    // Known kinds keep their configured order, including wildcard kinds: a call is
-    // ranked by the first configured kind that covers it. A kind that left
-    // `grouping.kinds` while the run was open still gets counted at the end so the
-    // parts add up to the total.
     const order = groupKindOrder();
-    const rank = (name) => {
-        const index = order.findIndex((kind) => kindMatches(kind, name));
+    // Count by the configured kind that covers the call, not by the raw tool name:
+    // a wildcard kind such as `mcp` then reads as `mcp 3` instead of one part per
+    // `mcp__<server>__<tool>`, which keeps long MCP names from crowding out the
+    // target and duration. A kind that left `grouping.kinds` while the run was
+    // open still gets counted by name at the end so the parts add up to the total.
+    const counts = new Map();
+    for (const member of members) {
+        const label = matchKind(order, member.toolName) ?? member.toolName;
+        counts.set(label, (counts.get(label) ?? 0) + 1);
+    }
+    const rank = (label) => {
+        const index = order.indexOf(label);
         return index < 0 ? order.length : index;
     };
     return [...counts.keys()]
         .sort((a, b) => rank(a) - rank(b))
-        .map((name) => `${name} ${counts.get(name)}`)
+        .map((label) => `${label} ${counts.get(label)}`)
         .join(" · ");
 }
 function pendingCount(members) {

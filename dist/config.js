@@ -145,6 +145,8 @@ function parseConfig(raw) {
                 const usable = kinds.filter((kind) => kind.length > 0);
                 if (usable.length !== kinds.length)
                     warnings.push("grouping.kinds 中存在空白项");
+                if (usable.includes("*"))
+                    warnings.push('grouping.kinds 中的 "*" 不是通配，请写具体前缀');
                 if (usable.length > 0)
                     config.grouping.kinds = [...new Set(usable)];
                 else

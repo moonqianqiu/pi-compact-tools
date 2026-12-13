@@ -60,13 +60,20 @@ export function resolvePolicy(toolName: string): ToolPolicy {
  * Whether one configured kind covers `toolName`. Exact names match as written;
  * `mcp` is shorthand for every MCP tool (Pi registers them as
  * `mcp__<server>__<tool>`), and a trailing `*` makes a prefix such as
- * `mcp__docs__*` cover one server's tools.
+ * `mcp__docs__*` cover one server's tools. A bare `*` is not a wildcard: it
+ * would pull every compact tool (bash, write, …) into one group and contradict
+ * the documented run boundaries.
  */
 export function kindMatches(kind: string, toolName: string): boolean {
 	if (kind === toolName) return true;
 	if (kind === "mcp") return toolName.startsWith("mcp__");
-	if (kind.endsWith("*")) return toolName.startsWith(kind.slice(0, -1));
+	if (kind.length > 1 && kind.endsWith("*")) return toolName.startsWith(kind.slice(0, -1));
 	return false;
+}
+
+/** The configured kind that covers `toolName`, or undefined when none does. */
+export function matchKind(kinds: readonly string[], toolName: string): string | undefined {
+	return kinds.find((kind) => kindMatches(kind, toolName));
 }
 
 export function isGroupKind(toolName: string): boolean {

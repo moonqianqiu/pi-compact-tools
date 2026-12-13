@@ -12,7 +12,7 @@ import {
 	setConfig,
 	setGroupingEnabled,
 } from "../dist/config.js";
-import { isGroupKind, resolvePolicy } from "../dist/policy.js";
+import { isGroupKind, kindMatches, resolvePolicy } from "../dist/policy.js";
 
 beforeEach(() => setConfig(createDefaultConfig()));
 
@@ -46,6 +46,12 @@ test("MCP kinds match by shorthand and by server wildcard", () => {
 	config.grouping.kinds = ["mcp"];
 	setConfig(config);
 	assert.equal(isGroupKind("mcp__docs__search"), false, "native rows never own a group head");
+
+	config.default = { mode: "preview" };
+	setConfig(config);
+	assert.equal(kindMatches("*", "read"), false, "a bare `*` must not pull every tool into a group");
+	assert.equal(kindMatches("mcp__docs__*", "mcp__docs__search"), true);
+	assert.equal(kindMatches("mcp__docs", "mcp__docs__search"), false, "without `*` it stays exact");
 });
 
 test("exact tool config beats sub-tool key and default", () => {
@@ -172,6 +178,20 @@ test("grouping.kinds trims entries and drops blanks", () => {
 		const result = loadConfig(dir);
 		assert.deepEqual(result.config.grouping.kinds, ["mcp", "read"]);
 		assert.match(result.warning ?? "", /空白项/);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("a bare `*` kind is kept but warned about", () => {
+	const dir = mkdtempSync(join(tmpdir(), "pi-compact-config-"));
+	try {
+		const path = getConfigPath(dir);
+		mkdirSync(join(dir, "extensions", "pi-compact-tools"), { recursive: true });
+		writeFileSync(path, JSON.stringify({ grouping: { kinds: ["*"] } }));
+		const result = loadConfig(dir);
+		assert.deepEqual(result.config.grouping.kinds, ["*"], "the entry is kept so `show` reflects what was written");
+		assert.match(result.warning ?? "", /不是通配/);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}

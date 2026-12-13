@@ -149,11 +149,11 @@ test("wildcard kinds cover MCP tools and keep header order", async () => {
 		row("read", "k3", { path: "b.ts" }, readDefinition);
 		await tick();
 
-		assert.match(plain(head.render(78))[1], /^▸ 3 calls · read 2 · mcp__docs__search 1/);
+		assert.match(plain(head.render(78))[1], /^▸ 3 calls · read 2 · mcp 1/, "wildcard kind is the label, not the raw tool name");
 
 		config.grouping.kinds = ["mcp", "read"];
 		setConfig(config);
-		assert.match(plain(head.render(78))[1], /^▸ 3 calls · mcp__docs__search 1 · read 2/);
+		assert.match(plain(head.render(78))[1], /^▸ 3 calls · mcp 1 · read 2/);
 	} finally {
 		setConfig(createDefaultConfig());
 	}
