@@ -1,7 +1,7 @@
 import { stripTerminalSequences, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { resolve } from "node:path";
 import { getConfig } from "../config.js";
-import { displayPath, firstStringArg, formatBytes, formatDuration, lineCount, sanitizeLabel, textLines, textOf, truncateMiddle, } from "../util.js";
+import { displayPath, firstStringArg, formatBytes, formatDuration, lineCount, sanitizeLabel, sanitizeText, textLines, textOf, truncateMiddle, } from "../util.js";
 function recordOf(args) {
     return args && typeof args === "object" ? args : {};
 }
@@ -139,12 +139,20 @@ function parseExitCode(text) {
     const value = Number(match[1]);
     return Number.isFinite(value) ? value : undefined;
 }
+function isHunkHeader(line) {
+    return line.trimStart().startsWith("@@");
+}
 function countDiff(text) {
     let added = 0;
     let removed = 0;
+    let inHunk = false;
     for (const raw of text.split(/\r?\n/)) {
         const line = raw.trimEnd();
-        if (line.startsWith("+++") || line.startsWith("---"))
+        if (isHunkHeader(line)) {
+            inHunk = true;
+            continue;
+        }
+        if (!inHunk && (line.startsWith("+++") || line.startsWith("---")))
             continue;
         if (line.startsWith("+"))
             added++;
@@ -153,18 +161,23 @@ function countDiff(text) {
     }
     return { added, removed };
 }
-function firstDiffLine(lines) {
+function firstChangedLine(lines, marker) {
+    let inHunk = false;
     for (const line of lines) {
         const text = line.trimStart();
-        if (/^\+\s|^\+\S/.test(text) && !text.startsWith("+++"))
-            return text;
-    }
-    for (const line of lines) {
-        const text = line.trimStart();
-        if (/^-\s|^-\S/.test(text) && !text.startsWith("---"))
+        if (isHunkHeader(text)) {
+            inHunk = true;
+            continue;
+        }
+        if (!inHunk && text.startsWith(marker.repeat(3)))
+            continue;
+        if (text.length > 1 && text.startsWith(marker))
             return text;
     }
     return undefined;
+}
+function firstDiffLine(lines) {
+    return firstChangedLine(lines, "+") ?? firstChangedLine(lines, "-");
 }
 /**
  * Pick the first changed block: one removed line and one added line. Staying
@@ -173,15 +186,19 @@ function firstDiffLine(lines) {
  */
 function diffPreviewLines(lines, max = 2) {
     const block = [];
+    let inHunk = false;
     for (const raw of lines) {
         const text = raw.trimStart();
-        if (!text || text.startsWith("+++") || text.startsWith("---"))
+        if (!text)
             continue;
-        if (text.startsWith("@@")) {
+        if (isHunkHeader(text)) {
+            inHunk = true;
             if (block.length > 0)
                 break;
             continue;
         }
+        if (!inHunk && (text.startsWith("+++ ") || text.startsWith("--- ")))
+            continue;
         if (text.startsWith("+") || text.startsWith("-")) {
             block.push(text);
             const hasRemoved = block.some((line) => line.startsWith("-"));
@@ -302,7 +319,7 @@ function editStats(args, state, lines) {
     const removed = numeric(details.removed);
     if (added !== undefined || removed !== undefined)
         return `+${added ?? 0} -${removed ?? 0}`;
-    const diff = typeof details.diff === "string" ? details.diff : lines.join("\n");
+    const diff = typeof details.diff === "string" ? sanitizeText(details.diff) : lines.join("\n");
     const counts = countDiff(diff);
     if (counts.added || counts.removed)
         return `+${counts.added} -${counts.removed}`;
@@ -376,7 +393,7 @@ function editPreview(args, state, lines, width) {
         return fromResult;
     const details = (state.result?.details ?? {});
     if (typeof details.diff === "string") {
-        const fromDetails = firstDiffLine(details.diff.split(/\r?\n/));
+        const fromDetails = firstDiffLine(sanitizeText(details.diff).split(/\r?\n/));
         if (fromDetails)
             return fromDetails;
     }
@@ -393,7 +410,7 @@ function editPreview(args, state, lines, width) {
         // Pi 1.10 uses oldText/newText; older transcripts used from/text.
         const from = stringField(edit.oldText) ?? stringField(edit.from);
         const text = stringField(edit.newText) ?? stringField(edit.text);
-        const fromLine = from ? (from.split(/\r?\n/)[0] ?? "").trim() : "";
+        const fromLine = from ? previewSafe(from.split(/\r?\n/)[0] ?? "").trim() : "";
         if (fromLine) {
             if (text === undefined)
                 return `${fromLine} → ${edits.length} ${plural(edits.length, "edit", "edits")}`;
@@ -408,7 +425,7 @@ function editDiffPreview(args, state, lines, width) {
     candidates.push(diffPreviewLines(lines));
     const details = (state.result?.details ?? {});
     if (typeof details.diff === "string")
-        candidates.push(diffPreviewLines(details.diff.split(/\r?\n/)));
+        candidates.push(diffPreviewLines(sanitizeText(details.diff).split(/\r?\n/)));
     candidates.push(diffPreviewLines(renderedLines(state.callBase, width)));
     for (const candidate of candidates) {
         if (candidate.length > 0)
@@ -544,7 +561,13 @@ export function buildSummary(input) {
         }
         case "bash":
         case "powershell": {
-            const elapsed = state.startedAt ? Date.now() - state.startedAt : undefined;
+            // A restored row has no trustworthy start time: render-time `startedAt`
+            // is "when this row was painted", not when the historical call ran. With
+            // no durationMs in the transcript, showing it would invent a few
+            // milliseconds on every resume.
+            const elapsed = input.historical === true || state.startedAt === undefined
+                ? undefined
+                : Date.now() - state.startedAt;
             const duration = formatDuration(context.durationMs ?? elapsed);
             if (running) {
                 stats = duration ? `running ${duration}` : "running…";
@@ -605,6 +628,13 @@ function marker(theme, expanded, error, status) {
         return theme.fg("success", "▸");
     return theme.fg("dim", "▸");
 }
+function fitTarget(toolName, target, width) {
+    if (!target)
+        return "";
+    const shell = toolName === "bash" || toolName === "powershell";
+    const search = (toolName === "grep" || toolName === "find") && target.includes(" in ");
+    return shell || search ? truncateMiddle(target, width) : truncateToWidth(target, width, "…", false);
+}
 export function renderTitleLine(theme, summary, width, expanded, error) {
     const statusMark = summary.status === "success" ? theme.fg("success", "✓") : "";
     const statsBody = [statusMark, summary.stats ? theme.fg("muted", summary.stats) : ""].filter(Boolean).join(" ");
@@ -612,52 +642,58 @@ export function renderTitleLine(theme, summary, width, expanded, error) {
     const headWidth = statsText ? Math.max(1, width - visibleWidth(statsText)) : width;
     const name = `${marker(theme, expanded, error, summary.status)} ${theme.fg("toolTitle", theme.bold(summary.toolName))}`;
     const targetWidth = summary.target ? Math.max(1, headWidth - visibleWidth(name) - 1) : 0;
-    const shellTarget = summary.toolName === "bash" || summary.toolName === "powershell";
-    const searchTarget = (summary.toolName === "grep" || summary.toolName === "find") && summary.target.includes(" in ");
-    const target = summary.target
-        ? shellTarget || searchTarget
-            ? truncateMiddle(summary.target, targetWidth)
-            : truncateToWidth(summary.target, targetWidth, "…", false)
-        : "";
+    const target = fitTarget(summary.toolName, summary.target, targetWidth);
     const head = name + (target ? ` ${theme.fg("accent", target)}` : "");
     const clipped = truncateToWidth(head, headWidth, "…", false);
     return statsText ? truncateToWidth(`${clipped}${statsText}`, width, "…", false) : clipped;
 }
 export function renderMemberTitle(theme, summary, width, status) {
     const mark = status === "error" ? theme.fg("error", "✗") : status === "success" ? theme.fg("success", "✓") : theme.fg("dim", "▸");
-    const head = `${mark} ${theme.fg("toolTitle", theme.bold(summary.toolName))}` +
-        (summary.target ? ` ${theme.fg("accent", summary.target)}` : "");
     const statsText = summary.stats && width >= 50 ? ` ${theme.fg("muted", `· ${summary.stats}`)}` : "";
+    const headWidth = statsText ? Math.max(1, width - visibleWidth(statsText)) : width;
+    const name = `${mark} ${theme.fg("toolTitle", theme.bold(summary.toolName))}`;
+    const targetWidth = summary.target ? Math.max(1, headWidth - visibleWidth(name) - 1) : 0;
+    const target = fitTarget(summary.toolName, summary.target, targetWidth);
+    const head = name + (target ? ` ${theme.fg("accent", target)}` : "");
     if (!statsText)
         return truncateToWidth(head, width, "…", false);
-    const headWidth = Math.max(1, width - visibleWidth(statsText));
     return truncateToWidth(`${truncateToWidth(head, headWidth, "…", false)}${statsText}`, width, "…", false);
 }
+/**
+ * Preview rows can come from raw `details.diff` / `write.content`, unlike result
+ * text which already went through `textOf`. Strip terminal escapes, bidi and
+ * control characters before any preview is painted; keep indentation by not
+ * collapsing runs of spaces.
+ */
+function previewSafe(text) {
+    return sanitizeText(text).replace(/\r?\n/g, " ").replace(/\t/g, "    ");
+}
 function renderPreviewText(theme, summary, text, width) {
-    let painted = theme.fg("toolOutput", text);
+    const safe = previewSafe(text);
+    let painted = theme.fg("toolOutput", safe);
     if (summary.previewKind === "error") {
-        painted = theme.fg("error", `✗ ${text}`);
+        painted = theme.fg("error", `✗ ${safe}`);
     }
     else if (summary.previewKind === "diff") {
-        if (text.startsWith("+"))
-            painted = theme.fg("toolDiffAdded", text);
-        else if (text.startsWith("-"))
-            painted = theme.fg("toolDiffRemoved", text);
-        else if (text.startsWith("@@"))
-            painted = theme.fg("toolDiffContext", text);
+        if (safe.startsWith("+"))
+            painted = theme.fg("toolDiffAdded", safe);
+        else if (safe.startsWith("-"))
+            painted = theme.fg("toolDiffRemoved", safe);
+        else if (safe.startsWith("@@"))
+            painted = theme.fg("toolDiffContext", safe);
     }
     else if (summary.previewKind === "success") {
-        painted = theme.fg("success", `✓ ${text}`);
+        painted = theme.fg("success", `✓ ${safe}`);
     }
     else if (summary.previewKind === "muted") {
-        painted = theme.fg("muted", text);
+        painted = theme.fg("muted", safe);
     }
     return truncateToWidth(painted, width, "…", false);
 }
 export function renderPreviewLines(theme, summary, width) {
     const texts = summary.previewLines ?? (summary.preview ? [summary.preview] : []);
     return texts
-        .filter((text) => text.length > 0)
+        .filter((text) => previewSafe(text).trim().length > 0)
         .map((text) => renderPreviewText(theme, summary, text, width));
 }
 //# sourceMappingURL=summarize.js.map

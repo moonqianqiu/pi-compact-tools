@@ -96,6 +96,22 @@ export declare function seedHistoricalGroups(entries: readonly SessionEntry[], o
 export declare function beginTool(toolCallId: string, toolName: string, args: unknown): GroupMember | undefined;
 export declare function memberOf(toolCallId: string): GroupMember | undefined;
 /**
+ * Whether any row has already registered. Pi can render the transcript before
+ * session_start (resume/switch/session_tree), so seeding must rebind those live
+ * members instead of clearing a registry that is still holding on-screen rows.
+ */
+export declare function hasRegisteredMembers(): boolean;
+/** Remember the repaint callback of every row our compact renderers paint. */
+export declare function trackRenderedRow(toolCallId: string, invalidate: (() => void) | undefined): void;
+/**
+ * Repaint all rows that still use our renderers. Density changes inside
+ * compact/preview/diff are layout-only and safe to apply immediately; a native
+ * round-trip is not, because Pi fixed the renderer when it created the row.
+ */
+export declare function repaintRenderedRows(): void;
+/** Shutdown hook: rows are gone, so their closures must not keep the session alive. */
+export declare function clearRenderedRows(): void;
+/**
  * True for a row Pi restored from the transcript rather than a live call. Restored
  * rows never get `setArgsComplete()`, so their `argsComplete` stays false forever
  * and must not be mistaken for "arguments still streaming".

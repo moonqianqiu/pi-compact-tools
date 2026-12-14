@@ -8,9 +8,9 @@ A render-only [Pi](https://pi.dev) extension that compacts tool rows without cha
 
 It collapses tool calls to **one title line + optional one-line preview**. Consecutive exploration calls (`read` / `grep` / `find` / `ls`) merge into a group card. Click a row or press `Ctrl+O` to expand; each tool gets its native renderer back, including syntax highlighting, diffs, and images.
 
-> Current: v0.7.7 falls back to text / diff when a wrapped renderer draws an empty expanded row (for example a non-native `edit` result), and prefers `details.diff` for group member bodies. v0.7.6 lets `grouping.kinds` use MCP wildcards (`mcp` / `mcp__<server>__*`) and counts group headers by the matched kind, and adds a weekly CI run against the latest published Pi. v0.7.5 treats streamed partial results as running, counts image reads as `1 image`, shows `0 lines` for empty files, and clips long group member bodies. Earlier versions are in the [changelog](CHANGELOG.md). Display modes: `compact` / `preview` / `diff` / `native`.
+> Current: v0.7.8 fixes history groups lost after resume / switch, invented `bash` durations on restored rows, control characters leaking into previews, and diff content mistaken for hunk headers; changing density from the settings page or commands now repaints existing rows (`native` still needs `/reload`). v0.7.7 falls back to text / diff when a wrapped renderer draws an empty expanded row; v0.7.6 adds MCP wildcards for `grouping.kinds`. Earlier versions are in the [changelog](https://github.com/moonqianqiu/pi-compact-tools/blob/main/CHANGELOG.md). Display modes: `compact` / `preview` / `diff` / `native`.
 
-[中文 README](README.zh-CN.md) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md)
+[中文 README](README.zh-CN.md) · [Documentation](docs/README.md) · [Changelog](https://github.com/moonqianqiu/pi-compact-tools/blob/main/CHANGELOG.md)
 
 ## What it does
 

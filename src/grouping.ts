@@ -94,6 +94,12 @@ const historicalIds = new Set<string>();
 const scheduledGroups = new Set<ToolGroup>();
 const scheduledMembers = new Set<string>();
 const headScheduled = new Set<ToolGroup>();
+/**
+ * Every row our renderers painted, grouped or standalone. Grouping only needs
+ * group members, but a density change must also repaint standalone rows; without
+ * this registry those rows keep their old layout until the session is reloaded.
+ */
+const renderedRows = new Map<string, () => void>();
 let currentGroup: ToolGroup | undefined;
 let nextGroupId = 1;
 /** The message whose text already closed the current run (see message_update). */
@@ -136,6 +142,7 @@ export function seedHistoricalGroups(
 	if (options.preserveMembers) {
 		existing = new Map(members);
 		currentGroup = undefined;
+		breakingMessage = undefined;
 		for (const member of members.values()) {
 			member.group = undefined;
 			member.detached = false;
@@ -170,6 +177,9 @@ export function seedHistoricalGroups(
 
 	historicalIds.clear();
 	for (const id of plan.toolCallIds) historicalIds.add(id);
+	for (const id of renderedRows.keys()) {
+		if (!plan.toolCallIds.has(id)) renderedRows.delete(id);
+	}
 
 	if (existing) {
 		// A preserved registry can still hold rows from an earlier rebuild whose
@@ -274,6 +284,35 @@ export function beginTool(toolCallId: string, toolName: string, args: unknown): 
 
 export function memberOf(toolCallId: string): GroupMember | undefined {
 	return members.get(toolCallId);
+}
+
+/**
+ * Whether any row has already registered. Pi can render the transcript before
+ * session_start (resume/switch/session_tree), so seeding must rebind those live
+ * members instead of clearing a registry that is still holding on-screen rows.
+ */
+export function hasRegisteredMembers(): boolean {
+	return members.size > 0;
+}
+
+/** Remember the repaint callback of every row our compact renderers paint. */
+export function trackRenderedRow(toolCallId: string, invalidate: (() => void) | undefined): void {
+	if (!invalidate) return;
+	renderedRows.set(toolCallId, invalidate);
+}
+
+/**
+ * Repaint all rows that still use our renderers. Density changes inside
+ * compact/preview/diff are layout-only and safe to apply immediately; a native
+ * round-trip is not, because Pi fixed the renderer when it created the row.
+ */
+export function repaintRenderedRows(): void {
+	for (const invalidate of renderedRows.values()) invalidate();
+}
+
+/** Shutdown hook: rows are gone, so their closures must not keep the session alive. */
+export function clearRenderedRows(): void {
+	renderedRows.clear();
 }
 
 /**
@@ -478,5 +517,8 @@ export function registerGroupingEvents(pi: GroupingHost): void {
 	// span several assistant turns; only visible user/assistant text, custom
 	// messages, and non-group tools close the run. Closing here made the first
 	// read render alone while the following reads formed a new group.
-	pi.on("session_shutdown", () => resetGrouping({ repaint: false }));
+	pi.on("session_shutdown", () => {
+		resetGrouping({ repaint: false });
+		clearRenderedRows();
+	});
 }

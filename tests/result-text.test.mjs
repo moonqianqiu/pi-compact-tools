@@ -9,6 +9,11 @@ test("diff payload is sanitized before painting", () => {
 	assert.deepEqual(lines, ["-a", "+b"]);
 });
 
+test("diff payload expands tabs before painting", () => {
+	const lines = diffBodyLines({ content: [], details: { diff: "-\ta" } }, theme);
+	assert.deepEqual(lines, ["-    a"]);
+});
+
 test("a non-string or blank diff payload is ignored", () => {
 	assert.equal(diffBodyLines({ content: [], details: { diff: 1 } }, theme), undefined);
 	assert.equal(diffBodyLines({ content: [], details: { diff: "   " } }, theme), undefined);

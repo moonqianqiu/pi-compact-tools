@@ -10,7 +10,7 @@ import {
 	setGroupingEnabled,
 } from "./config.js";
 import { nativeModeChanged, nativeModeHint, openConfigPage } from "./config-page.js";
-import { regroupFromTranscript, type TranscriptSource } from "./grouping.js";
+import { regroupFromTranscript, repaintRenderedRows, type TranscriptSource } from "./grouping.js";
 
 export type CommandUi = Pick<ExtensionUIContext, "notify" | "custom">;
 
@@ -67,9 +67,11 @@ export async function handleCompactCommand(args: string, ctx: CommandContext): P
 	if (command === "reload") {
 		const before = getConfig();
 		const result = loadConfig();
+		const nativeChanged = nativeModeChanged(before, result.config);
 		if (JSON.stringify(before.grouping) !== JSON.stringify(result.config.grouping)) regroupFromTranscript(ctx.sessionManager);
+		if (!nativeChanged) repaintRenderedRows();
 		const suffix = result.warning ? `\n⚠ ${result.warning}` : "";
-		const native = nativeModeChanged(before, result.config) ? `\n⚠ ${nativeModeHint(result.config.language)}` : "";
+		const native = nativeChanged ? `\n⚠ ${nativeModeHint(result.config.language)}` : "";
 		notify(ctx, `已重载配置：${result.path}${suffix}${native}`, result.warning || native ? "warning" : "info");
 		return;
 	}
@@ -94,6 +96,7 @@ export async function handleCompactCommand(args: string, ctx: CommandContext): P
 			return;
 		}
 		setConfig(applyPresetConfig(getConfig(), name));
+		repaintRenderedRows();
 		notify(ctx, `已套用 preset: ${name}（运行时生效）`);
 		return;
 	}

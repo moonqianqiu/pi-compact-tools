@@ -23,6 +23,18 @@ export function sanitizeLabel(value) {
 export function sanitizeText(value) {
     return stripUnsafeFormatting(stripTerminalSequences(value)).replace(CONTROL_CHARS, "");
 }
+function sliceWithoutSplitSurrogate(text, limit) {
+    if (limit >= text.length)
+        return text;
+    let end = Math.max(0, limit);
+    if (end > 0 && end < text.length) {
+        const code = text.charCodeAt(end - 1);
+        const next = text.charCodeAt(end);
+        if (code >= 0xd800 && code <= 0xdbff && next >= 0xdc00 && next <= 0xdfff)
+            end--;
+    }
+    return text.slice(0, end);
+}
 export function textOf(result, limit = PREVIEW_MAX_CHARS) {
     const parts = [];
     let used = 0;
@@ -32,7 +44,7 @@ export function textOf(result, limit = PREVIEW_MAX_CHARS) {
         const remaining = limit - used;
         if (remaining <= 0)
             break;
-        const chunk = part.text.slice(0, remaining);
+        const chunk = sliceWithoutSplitSurrogate(part.text, remaining);
         parts.push(chunk);
         used += chunk.length;
     }
@@ -66,8 +78,11 @@ export function formatDuration(ms) {
     if (tenths < 600)
         return `${(tenths / 10).toFixed(1)}s`;
     const totalSeconds = Math.round(tenths / 10);
-    const minutes = Math.floor(totalSeconds / 60);
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
     const seconds = totalSeconds % 60;
+    if (hours > 0)
+        return `${hours}h ${minutes}m`;
     return `${minutes}m ${seconds}s`;
 }
 export function formatBytes(bytes) {

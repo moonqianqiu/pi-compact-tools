@@ -1,8 +1,8 @@
 # Backlog
 
 > 更新时间：2026-12-14
-> 当前版本：`0.7.7`
-> 原则：只记录有真实触发条件的改进；没有需求就保持现状。0.7.x 之前的交付项见 [CHANGELOG](../CHANGELOG.md)。
+> 当前版本：`0.7.8`
+> 原则：只记录有真实触发条件的改进；没有需求就保持现状。0.7.x 之前的交付项见 [CHANGELOG](https://github.com/moonqianqiu/pi-compact-tools/blob/main/CHANGELOG.md)。
 
 ## 已交付（0.7.x）
 

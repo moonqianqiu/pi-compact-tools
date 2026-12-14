@@ -16,6 +16,7 @@ import {
 	isHistoricalCall,
 	memberOf,
 	noteResult,
+	trackRenderedRow,
 } from "../grouping.js";
 import { resolvePolicy } from "../policy.js";
 import { rowState, isSettled, type RowState } from "../state.js";
@@ -121,6 +122,7 @@ function createCompactRenderers(toolName: string, base: ToolRenderers | undefine
 		renderShell: "self",
 		renderCall(args, theme, context) {
 			const state = rowState(context);
+			trackRenderedRow(context.toolCallId, context.invalidate);
 			// Only the first paint of a row may register a call. Pi re-runs renderCall on
 			// every repaint (settings toggles, group refresh), and a repaint of a restored
 			// row must never be adopted by the live run that happens to be open.

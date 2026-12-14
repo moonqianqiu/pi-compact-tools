@@ -1,6 +1,6 @@
 # pi-compact-tools · 设计稿
 
-> 状态：**已实现**，当前版本 `0.7.7`。版本历史见 [CHANGELOG](../CHANGELOG.md)。
+> 状态：**已实现**，当前版本 `0.7.8`。版本历史见 [CHANGELOG](https://github.com/moonqianqiu/pi-compact-tools/blob/main/CHANGELOG.md)。
 > 用户向行为摘要见 [behavior.zh-CN.md](behavior.zh-CN.md)，配置与命令见 [configuration.zh-CN.md](configuration.zh-CN.md)，取舍记录见 [decisions.zh-CN.md](decisions.zh-CN.md)。
 
 ---
@@ -237,14 +237,15 @@ pi.registerToolRenderer(name, next)
 ### 7.3 生命周期
 
 - 扩展工厂（`loadExtensions` 时执行）：先 `loadConfig()` 一次。Pi 在 `/reload` 里先重建聊天、再触发 `session_start`，工厂里不加载的话重建出来的行会用默认密度。
-- `session_start`：再加载配置并报告 warning；从 `sessionManager.buildContextEntries()` 生成历史分组计划并 seed；`/reload` 时把计划重新绑定到 Pi 已经画出的成员，避免重置。
+- `session_start`：再加载配置并报告 warning；从 `sessionManager.buildContextEntries()` 生成历史分组计划并 seed。Pi 在 `/reload` 里、以及 resume / switch / fork 的部分路径里会先画出 transcript 再触发本事件；只要已有登记成员就把计划重新绑定到这些行，不能清空后让历史组退化成独立行。
 - 分组设置变化（`/compact-tools reload` 检测到 `grouping` 变化、`group on|off`、配置页的分组开关）：调用 `regroupFromTranscript(ctx.sessionManager)` 重新计算并重绑历史组。宿主的命令上下文在 TUI、SDK、RPC 下都带 `sessionManager`（非持久会话是 `SessionManager.inMemory()`），所以这条路径始终可用；`resetGrouping()` 回退只针对没有该字段的旧宿主，会失去历史组。
-- `session_tree`：分支切换后、Pi 重新渲染聊天前，按新分支重新 seed。
+- `session_tree`：分支切换可能先替换 transcript、再触发事件，也可能反过来；与 `session_start` 一样按已有登记成员决定是否 rebind。
+- 密度变化（配置页、`/compact-tools reload`、`preset`）：登记表保存每个仍由本插件绘制的行的 `invalidate`；`compact` / `preview` / `diff` 之间切换时统一重绘旧行。`native` 往返不重绘，因为 Pi 在创建行时已经固定 renderer，只能提示 `/reload` 重建。
 - `tool_execution_start`：登记 toolCallId → 组；标记开始时间；历史成员直接复用，不重复建组。带 `parentToolCallId` 的嵌套调用（`ctx.executeTool()`）不建成员。
 - `tool_execution_end`：标记完成；`invalidate` head（microtask 合并）。
 - `message_update`：跟踪 assistant 文本，非空则封口当前组。
 - `closeGroup`：封口时重绘 head，收起 running 并显示最终耗时。
-- `session_shutdown`：清分组状态与定时器（`repaint:false`，不重绘即将消失的行）。
+- `session_shutdown`：清分组状态、重绘登记与定时器（`repaint:false`，不重绘即将消失的行）。
 
 ### 7.4 历史恢复
 

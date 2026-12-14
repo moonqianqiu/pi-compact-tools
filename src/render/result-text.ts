@@ -13,7 +13,7 @@ export function resultTextLines(result: AgentToolResult<unknown>, theme: Theme):
 	const images = result.content.filter((part) => part.type === "image").length;
 	if (!text.trim() && images === 0) return [theme.fg("muted", "(no output)")];
 
-	const lines = text.trim() ? text.split(/\r?\n/).map((line) => paintLine(theme, line)) : [];
+	const lines = text.trim() ? text.split(/\r?\n/).map((line) => paintLine(theme, expandTabs(line))) : [];
 	if (images > 0) lines.push(theme.fg("muted", `[${images} ${images === 1 ? "image" : "images"}]`));
 	return lines;
 }
@@ -22,7 +22,11 @@ export function resultTextLines(result: AgentToolResult<unknown>, theme: Theme):
 export function diffBodyLines(result: AgentToolResult<unknown>, theme: Theme): string[] | undefined {
 	const diff = (result.details as { diff?: unknown } | undefined)?.diff;
 	if (typeof diff !== "string" || !diff.trim()) return undefined;
-	return sanitizeText(diff).split(/\r?\n/).map((line) => paintLine(theme, line));
+	return sanitizeText(diff).split(/\r?\n/).map((line) => paintLine(theme, expandTabs(line)));
+}
+
+function expandTabs(line: string): string {
+	return line.replace(/\t/g, "    ");
 }
 
 function paintLine(theme: Theme, line: string): string {

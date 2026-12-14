@@ -28,7 +28,7 @@ import {
 	type PresetName,
 	type UiLanguage,
 } from "./config.js";
-import { regroupFromTranscript, type TranscriptSource } from "./grouping.js";
+import { regroupFromTranscript, repaintRenderedRows, type TranscriptSource } from "./grouping.js";
 import { resolvePolicy } from "./policy.js";
 
 export interface ConfigPageContext {
@@ -359,14 +359,18 @@ class ConfigPage extends Container {
 			saveConfig(next.config);
 			this.config = next.config;
 			setConfig(next.config);
+			const nativeChanged = nativeModeChanged(before, this.config);
 			if (next.regroup) regroupFromTranscript(this.ctx.sessionManager);
+			// A native round-trip cannot be fixed by repainting: Pi fixed the renderer
+			// when it created the row. Only layout-only density changes are safe here.
+			if (!nativeChanged) repaintRenderedRows();
 			if (id === "language") {
 				this.build("language");
 			} else {
 				this.refreshItems();
 				// Zeros for native never land on rows that already exist; say so instead
 				// of leaving a switch that silently only affects new calls.
-				this.status.setText(nativeModeChanged(before, this.config) ? nativeModeHint(this.config.language) : "");
+				this.status.setText(nativeChanged ? nativeModeHint(this.config.language) : "");
 			}
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);

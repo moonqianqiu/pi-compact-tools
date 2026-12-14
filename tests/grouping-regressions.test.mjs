@@ -12,11 +12,14 @@ import {
 import extension from "../dist/index.js";
 import { createDefaultConfig, setConfig } from "../dist/config.js";
 import {
+	clearRenderedRows,
 	closeGroup,
 	memberOf,
 	registerGroupingEvents,
+	repaintRenderedRows,
 	resetGrouping,
 	seedHistoricalGroups,
+	trackRenderedRow,
 } from "../dist/grouping.js";
 
 initTheme("dark", false);
@@ -315,6 +318,22 @@ test("an image detach repaints every member of the trailing run", async () => {
 	assert.ok(invalidated.has("e"), "every hidden member of the trailing run must repaint too");
 	assert.equal(memberOf("i-c").group, undefined, "the image row stands alone");
 	assert.deepEqual(memberOf("i-d").group.members.map((member) => member.id), ["i-d", "i-e"]);
+});
+
+test("the row registry repaints standalone rows after a density change", () => {
+	clearRenderedRows();
+	let first = 0;
+	let second = 0;
+	trackRenderedRow("a", () => first++);
+	trackRenderedRow("b", () => second++);
+	// A later paint replaces the callback instead of stacking a second one.
+	trackRenderedRow("a", () => first++);
+	repaintRenderedRows();
+	assert.equal(first, 1);
+	assert.equal(second, 1);
+	clearRenderedRows();
+	repaintRenderedRows();
+	assert.equal(first, 1, "shutdown clears the registry");
 });
 
 test("preserveMembers drops rows that left the rebuilt transcript", async () => {

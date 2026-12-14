@@ -2,6 +2,19 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.7.8] - 2026-12-14
+
+### Fixed
+
+- 恢复/切换会话时 Pi 可能先渲染 transcript 再触发 `session_start` / `session_tree`；扩展现在会复用已登记的成员重新绑定历史计划，不再把它们清空成独立行，历史分组不会在 resume / switch / fork 后丢失。
+- 恢复的历史 `bash` / `powershell` 行不再把“首次绘制时间”当作真实耗时，避免每次 resume 都伪造出 `1ms` 之类的耗时；只有 `durationMs` 或真实 live 起始时间才参与计算。
+- `preview` 行统一清洗终端转义、bidi 控制符和制表符；`write` 的原始文件内容、`edit` 的 `details.diff` 与 `args.oldText` 不再可能把控制字符画进终端。
+- diff 统计与预览改为按 hunk 判断：`@@` 之后以 `+++` / `---` 开头的真实内容行不再被误当作文件头跳过。
+- 配置页与 `/compact-tools reload` / `preset` 修改密度后会重绘仍由插件渲染的旧行，`compact` / `preview` / `diff` 之间的切换立即生效；`native` 往返仍按提示需要 `/reload` 重建旧行。
+- 拒绝 `tools.__proto__` / `constructor` / `prototype` 这类会污染配置对象的工具名，并给出 warning。
+- 配置保存的写入或 rename 失败时会清理 `.tmp`，不再留下半截临时文件。
+- 超过一小时的耗时显示为 `1h 0m`，不再显示 `60m 0s`；`textOf` 按预览上限截断时不会切开 UTF-16 代理对。
+
 ## [0.7.7] - 2026-12-13
 
 ### Fixed

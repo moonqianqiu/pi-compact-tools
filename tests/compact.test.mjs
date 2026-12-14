@@ -196,6 +196,39 @@ test("bash preview mode still shows the last output line", () => {
 	}
 });
 
+test("write preview strips bidi controls from raw file content", () => {
+	const config = createDefaultConfig();
+	config.tools.write = { mode: "preview" };
+	setConfig(config);
+	try {
+		const lines = render("write", { path: "src/a.ts", content: "src/\u202Eevil.ts\nnext" }, {
+			content: [{ type: "text", text: "written" }],
+		});
+		assert.equal(lines.length, 3);
+		assert.doesNotMatch(lines.join("\n"), /\u202E/);
+		assert.match(plain(lines)[2], /^src\/evil\.ts$/);
+	} finally {
+		setConfig(createDefaultConfig());
+	}
+});
+
+test("edit preview reads a sanitized details.diff", () => {
+	const config = createDefaultConfig();
+	config.tools.edit = { mode: "diff" };
+	setConfig(config);
+	try {
+		const lines = render("edit", {}, {
+			content: [{ type: "text", text: "edited" }],
+			details: { diff: "\u202E-a\n+b" },
+		});
+		assert.equal(lines.length, 4);
+		assert.match(plain(lines)[2], /^-a$/);
+		assert.match(plain(lines)[3], /^\+b$/);
+	} finally {
+		setConfig(createDefaultConfig());
+	}
+});
+
 test("errors keep title plus first error line", () => {
 	const lines = render("read", { path: "src/auth.ts" }, {
 		content: [{ type: "text", text: "ENOENT: no such file or directory" }],

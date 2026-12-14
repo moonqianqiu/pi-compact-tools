@@ -1,7 +1,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { registerCommands, type CommandHost } from "./commands.js";
 import { loadConfig } from "./config.js";
-import { registerGroupingEvents, seedHistoricalGroups, type GroupingHost } from "./grouping.js";
+import { registerGroupingEvents, hasRegisteredMembers, seedHistoricalGroups, type GroupingHost } from "./grouping.js";
 import { compactToolsResolver } from "./render/compact.js";
 
 /**
@@ -21,15 +21,21 @@ export default function registerCompactTools(pi: ExtensionAPI): void {
 		const result = loadConfig();
 		if (result.warning) ctx.ui.notify(`pi-compact-tools 配置：${result.warning}`, "warning");
 
-		// Pi rebuilds the chat before session_start on /reload. The renderers have
-		// already created live members by then, so rebind those members to the
-		// historical plan instead of clearing them.
+		// Pi rebuilds the chat before session_start on /reload, and switches
+		// (resume/fork/session_tree) can render the new transcript before this
+		// handler runs as well. If rows already registered, rebind them to the
+		// historical plan; clearing them would leave every restored row standalone
+		// because a repaint never re-registers a member.
 		seedHistoricalGroups(ctx.sessionManager.buildContextEntries(), {
-			preserveMembers: event.reason === "reload",
+			preserveMembers: hasRegisteredMembers(),
 		});
 	});
 
 	pi.on("session_tree", (_event, ctx) => {
-		seedHistoricalGroups(ctx.sessionManager.buildContextEntries());
+		// Same ordering hazard as session_start: Pi may replace the transcript
+		// before or after this event, so never drop members that are still painted.
+		seedHistoricalGroups(ctx.sessionManager.buildContextEntries(), {
+			preserveMembers: hasRegisteredMembers(),
+		});
 	});
 }

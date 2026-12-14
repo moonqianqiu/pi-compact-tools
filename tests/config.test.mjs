@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, test } from "node:test";
@@ -9,6 +9,7 @@ import {
 	getConfigPath,
 	loadConfig,
 	presetConfig,
+	saveConfig,
 	setConfig,
 	setGroupingEnabled,
 } from "../dist/config.js";
@@ -235,6 +236,33 @@ test("invalid fields are ignored with warnings instead of crashing", () => {
 		assert.equal(result.config.tools.bash?.mode, "compact");
 		assert.equal(result.config.grouping.enabled, true);
 		assert.equal(result.config.previewMaxChars, 64 * 1024);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("a __proto__ tool key is rejected without polluting the config", () => {
+	const dir = mkdtempSync(join(tmpdir(), "pi-compact-config-"));
+	try {
+		const path = getConfigPath(dir);
+		mkdirSync(join(dir, "extensions", "pi-compact-tools"), { recursive: true });
+		writeFileSync(path, '{"tools":{"__proto__":{"mode":"native"},"read":{"mode":"native"}}}');
+		const result = loadConfig(dir);
+		assert.ok(result.warning?.includes("__proto__"));
+		assert.equal(Object.getPrototypeOf(result.config.tools), Object.prototype);
+		assert.equal(result.config.tools.read?.mode, "native");
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("a failed save removes its temporary file", () => {
+	const dir = mkdtempSync(join(tmpdir(), "pi-compact-config-"));
+	try {
+		const path = getConfigPath(dir);
+		mkdirSync(path, { recursive: true });
+		assert.throws(() => saveConfig(createDefaultConfig(), dir));
+		assert.equal(existsSync(`${path}.tmp`), false);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}

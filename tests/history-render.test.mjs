@@ -124,3 +124,40 @@ test("a historical closed group never shows running without results", () => {
 		rmSync(agentDir, { recursive: true, force: true });
 	}
 });
+
+test("session_start after a resume render keeps the history group", async () => {
+	setConfig(createDefaultConfig());
+	resetGrouping();
+	// Flush repaint microtasks queued by earlier tests so their stale components
+	// cannot register rows into this test's fresh grouping state.
+	await new Promise((resolve) => setImmediate(resolve));
+
+	const agentDir = mkdtempSync(join(tmpdir(), "pi-compact-tools-history-"));
+	const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
+	process.env.PI_CODING_AGENT_DIR = agentDir;
+	try {
+		const { resolver, handlers } = makeResolver();
+		const definition = resolver("read", () => createReadToolDefinition(cwd));
+
+		// Pi renders the resumed transcript before session_start. Both rows go
+		// through their first paint and are registered as a live run.
+		const head = new ToolExecutionComponent("read", "a", { path: "a.ts" }, {}, definition, ui, cwd);
+		const hidden = new ToolExecutionComponent("read", "b", { path: "b.ts" }, {}, definition, ui, cwd);
+		head.render(78);
+		hidden.render(78);
+		await new Promise((resolve) => setImmediate(resolve));
+		assert.match(plain(head.render(78))[1], /^▸ 2 calls/);
+
+		handlers.get("session_start")(
+			{ reason: "resume" },
+			{ ui: { notify() {} }, sessionManager: { buildContextEntries: historyEntries } },
+		);
+		await new Promise((resolve) => setImmediate(resolve));
+
+		assert.match(plain(head.render(78))[1], /^▸ 2 calls/);
+	} finally {
+		if (previousAgentDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
+		else process.env.PI_CODING_AGENT_DIR = previousAgentDir;
+		rmSync(agentDir, { recursive: true, force: true });
+	}
+});

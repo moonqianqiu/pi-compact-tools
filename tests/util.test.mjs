@@ -45,6 +45,8 @@ test("textOf and textLines honor limits and normalize output", () => {
 	assert.equal(textOf(result, 10), "abc\ndef");
 	assert.equal(textOf({ content: [{ type: "text", text: "a\u001b[31mred\u001b[0m\u202Eb" }] }), "aredb");
 	assert.equal(textOf({ content: [{ type: "text", text: "a\u0007b\rc" }] }), "ab\nc");
+	assert.equal(textOf({ content: [{ type: "text", text: "a😀b" }] }, 2), "a");
+	assert.equal(textOf({ content: [{ type: "text", text: "a😀b" }] }, 3), "a😀");
 	assert.deepEqual(textLines({ content: [{ type: "text", text: "a\u2028b\u200Bc" }] }), ["a", "bc"]);
 	assert.deepEqual(textLines({ content: [{ type: "text", text: " a\tb\n\n c " }] }), [" a    b", " c"]);
 	assert.equal(lineCount(""), 0);
@@ -68,6 +70,8 @@ test("duration and byte formatting cover boundaries", () => {
 	assert.equal(formatDuration(59_950), "1m 0s");
 	assert.equal(formatDuration(59_999), "1m 0s");
 	assert.equal(formatDuration(60_000), "1m 0s");
+	assert.equal(formatDuration(3_600_000), "1h 0m");
+	assert.equal(formatDuration(3_661_000), "1h 1m");
 	assert.equal(formatBytes(-1), "0 B");
 	assert.equal(formatBytes(0), "0 B");
 	assert.equal(formatBytes(1023), "1023 B");

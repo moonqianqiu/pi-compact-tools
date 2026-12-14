@@ -1,5 +1,5 @@
 import { Text } from "@earendil-works/pi-tui";
-import { activeGroup, attachMember, beginTool, isGroupHead, isHistoricalCall, memberOf, noteResult, } from "../grouping.js";
+import { activeGroup, attachMember, beginTool, isGroupHead, isHistoricalCall, memberOf, noteResult, trackRenderedRow, } from "../grouping.js";
 import { resolvePolicy } from "../policy.js";
 import { rowState, isSettled } from "../state.js";
 import { textOf } from "../util.js";
@@ -75,6 +75,7 @@ function createCompactRenderers(toolName, base) {
         renderShell: "self",
         renderCall(args, theme, context) {
             const state = rowState(context);
+            trackRenderedRow(context.toolCallId, context.invalidate);
             // Only the first paint of a row may register a call. Pi re-runs renderCall on
             // every repaint (settings toggles, group refresh), and a repaint of a restored
             // row must never be adopted by the live run that happens to be open.

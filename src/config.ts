@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { PREVIEW_MAX_CHARS } from "./util.js";
@@ -145,6 +145,12 @@ function parseConfig(raw: unknown): { config: CompactConfig; warnings: string[] 
 				warnings.push("tools 中存在空工具名");
 				continue;
 			}
+			// JSON.parse can carry an own "__proto__" key; assigning it onto a
+			// normal object would replace the prototype instead of adding a tool.
+			if (name === "__proto__" || name === "constructor" || name === "prototype") {
+				warnings.push(`tools.${name} 不是有效工具名`);
+				continue;
+			}
 			if (!isRecord(value)) {
 				warnings.push(`tools.${name} 必须是对象`);
 				continue;
@@ -268,8 +274,17 @@ export function saveConfig(config: CompactConfig = current, agentDir = getAgentD
 	// Write-then-rename: a crash mid-write must not leave a truncated config that
 	// the next load would discard in favour of defaults.
 	const temp = `${path}.tmp`;
-	writeFileSync(temp, `${JSON.stringify(config, null, 2)}\n`, "utf8");
-	renameSync(temp, path);
+	try {
+		writeFileSync(temp, `${JSON.stringify(config, null, 2)}\n`, "utf8");
+		renameSync(temp, path);
+	} catch (error) {
+		try {
+			unlinkSync(temp);
+		} catch {
+			// The write/rename failure is the useful error; cleanup is best effort.
+		}
+		throw error;
+	}
 	return path;
 }
 

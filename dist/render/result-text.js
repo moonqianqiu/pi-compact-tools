@@ -10,7 +10,7 @@ export function resultTextLines(result, theme) {
     const images = result.content.filter((part) => part.type === "image").length;
     if (!text.trim() && images === 0)
         return [theme.fg("muted", "(no output)")];
-    const lines = text.trim() ? text.split(/\r?\n/).map((line) => paintLine(theme, line)) : [];
+    const lines = text.trim() ? text.split(/\r?\n/).map((line) => paintLine(theme, expandTabs(line))) : [];
     if (images > 0)
         lines.push(theme.fg("muted", `[${images} ${images === 1 ? "image" : "images"}]`));
     return lines;
@@ -20,7 +20,10 @@ export function diffBodyLines(result, theme) {
     const diff = result.details?.diff;
     if (typeof diff !== "string" || !diff.trim())
         return undefined;
-    return sanitizeText(diff).split(/\r?\n/).map((line) => paintLine(theme, line));
+    return sanitizeText(diff).split(/\r?\n/).map((line) => paintLine(theme, expandTabs(line)));
+}
+function expandTabs(line) {
+    return line.replace(/\t/g, "    ");
 }
 function paintLine(theme, line) {
     if (DIFF_HEADER.test(line))

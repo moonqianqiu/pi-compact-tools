@@ -54,7 +54,7 @@
 
 - `↑/↓` 选择，`PgUp/PgDn` 翻页，`Enter/空格` 切换，`Esc/Ctrl+C` 关闭。
 - 修改会立即写入 `config.json`。
-- 单个工具的密度修改对之后新发生的工具调用生效；已经渲染在 transcript 里的旧行不会重建。`native` 切换尤其明显：宿主在创建行时就参数化了 renderer，所以配置页和 `/compact-tools reload` 在检测到 `native` 往返时会提示“需 `/reload` 重建旧行”；其它密度（`compact` / `preview` / `diff`）可以通过重绘立即生效。
+- 单个工具的密度修改保存后会重绘仍由本插件渲染的旧行，因此 `compact` / `preview` / `diff` 之间的切换立即生效；新发生的调用总是按新配置创建。`native` 往返无法靠重绘完成：宿主在创建行时就参数化了 renderer，所以配置页和 `/compact-tools reload` 检测到 `native` 变化时会提示“需 `/reload` 重建旧行”。
 - 默认 20 项以内不显示搜索框；缺失的工具 mode 直接显示实际生效值，不出现 `unset`。
 - 保存成功不额外占一行，只有失败时显示错误。
 

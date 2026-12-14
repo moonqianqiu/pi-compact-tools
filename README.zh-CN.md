@@ -8,9 +8,9 @@
 
 默认把工具调用压成 **1 行标题 + 可选 1 行预览**；连续的读取/搜索类调用（`read` / `grep` / `find` / `ls`）会合并成一张组卡。点击或用宿主 `Ctrl+O` 展开后，恢复各工具原本的渲染器，语法高亮、diff、图片都不丢。
 
-> 当前：v0.7.7 在宿主渲染器画出空展开结果时回退为文本 / diff（例如非原生形状的 `edit` 结果），组内成员正文优先使用 `details.diff`。v0.7.6 让 `grouping.kinds` 支持 MCP 通配（`mcp` / `mcp__<server>__*`），组头按命中的 kind 聚合，并新增每周对 npm `@latest` 的 Pi 巡检。v0.7.5 把流式分片当作运行中，图片读取显示 `1 image`，空文件显示 `0 lines`，组内成员正文按需裁剪。更早版本见[版本记录](CHANGELOG.md)。显示模式：`compact` / `preview` / `diff` / `native`。
+> 当前：v0.7.8 修复 resume / switch 后历史分组丢失、恢复行伪造 bash 耗时、preview 控制字符泄漏、diff hunk 内容误判等问题；配置页与命令修改密度后会重绘旧行（`native` 往返仍需 `/reload`）。v0.7.7 在宿主渲染器画出空展开结果时回退为文本 / diff；v0.7.6 让 `grouping.kinds` 支持 MCP 通配。更早版本见[版本记录](https://github.com/moonqianqiu/pi-compact-tools/blob/main/CHANGELOG.md)。显示模式：`compact` / `preview` / `diff` / `native`。
 
-[English README](README.md) · [文档索引](docs/README.md) · [版本记录](CHANGELOG.md)
+[English README](README.md) · [文档索引](docs/README.md) · [版本记录](https://github.com/moonqianqiu/pi-compact-tools/blob/main/CHANGELOG.md)
 
 ## 一眼看懂
 

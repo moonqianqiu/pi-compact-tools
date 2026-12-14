@@ -1,6 +1,6 @@
 import { applyPresetConfig, describeConfig, getConfig, isPresetName, loadConfig, PRESET_NAMES, setConfig, setGroupingEnabled, } from "./config.js";
 import { nativeModeChanged, nativeModeHint, openConfigPage } from "./config-page.js";
-import { regroupFromTranscript } from "./grouping.js";
+import { regroupFromTranscript, repaintRenderedRows } from "./grouping.js";
 const COMMAND = "compact-tools";
 function notify(ctx, message, type = "info") {
     ctx.ui?.notify(message, type);
@@ -30,10 +30,13 @@ export async function handleCompactCommand(args, ctx) {
     if (command === "reload") {
         const before = getConfig();
         const result = loadConfig();
+        const nativeChanged = nativeModeChanged(before, result.config);
         if (JSON.stringify(before.grouping) !== JSON.stringify(result.config.grouping))
             regroupFromTranscript(ctx.sessionManager);
+        if (!nativeChanged)
+            repaintRenderedRows();
         const suffix = result.warning ? `\n⚠ ${result.warning}` : "";
-        const native = nativeModeChanged(before, result.config) ? `\n⚠ ${nativeModeHint(result.config.language)}` : "";
+        const native = nativeChanged ? `\n⚠ ${nativeModeHint(result.config.language)}` : "";
         notify(ctx, `已重载配置：${result.path}${suffix}${native}`, result.warning || native ? "warning" : "info");
         return;
     }
@@ -56,6 +59,7 @@ export async function handleCompactCommand(args, ctx) {
             return;
         }
         setConfig(applyPresetConfig(getConfig(), name));
+        repaintRenderedRows();
         notify(ctx, `已套用 preset: ${name}（运行时生效）`);
         return;
     }

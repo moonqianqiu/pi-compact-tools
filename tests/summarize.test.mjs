@@ -365,6 +365,48 @@ test("a partial result still reads as running until it settles", () => {
 });
 
 
+test("a restored bash row never invents a duration from paint time", () => {
+	const restored = state({ result: result("ok"), startedAt: Date.now() - 5000 });
+	const input = {
+		toolName: "bash",
+		args: { command: "pnpm test" },
+		state: restored,
+		context,
+		policy,
+		width: 78,
+	};
+	assert.equal(buildSummary({ ...input, historical: true }).stats, undefined);
+	// A live row still counts from its start time while durationMs is absent.
+	assert.equal(buildSummary(input).stats, "5.0s");
+});
+
+test("raw details.diff is sanitized before preview selection", () => {
+	const value = buildSummary({
+		toolName: "edit",
+		args: {},
+		state: state({ result: result("edited", { diff: "\u202E-a\n+b" }) }),
+		context,
+		policy: { density: "diff" },
+		width: 78,
+	});
+	assert.deepEqual(value.previewLines, ["-a", "+b"]);
+});
+
+test("diff content that looks like a file header is counted inside a hunk", () => {
+	const value = buildSummary({
+		toolName: "edit",
+		args: {},
+		state: state({
+			result: result("edited", { diff: "--- a/x\n+++ b/x\n@@ -1 +1 @@\n--- old text\n+++ new text" }),
+		}),
+		context,
+		policy: { density: "diff" },
+		width: 78,
+	});
+	assert.equal(value.stats, "+1 -1");
+	assert.deepEqual(value.previewLines, ["--- old text", "+++ new text"]);
+});
+
 test("a restored row keeps its target even though its args never complete", () => {
 	const restored = {
 		...context,
