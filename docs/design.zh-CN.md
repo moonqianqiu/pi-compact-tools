@@ -1,6 +1,6 @@
 # pi-compact-tools · 设计稿
 
-> 状态：**已实现**，当前版本 `0.7.6`。版本历史见 [CHANGELOG](../CHANGELOG.md)。
+> 状态：**已实现**，当前版本 `0.7.7`。版本历史见 [CHANGELOG](../CHANGELOG.md)。
 > 用户向行为摘要见 [behavior.zh-CN.md](behavior.zh-CN.md)，配置与命令见 [configuration.zh-CN.md](configuration.zh-CN.md)，取舍记录见 [decisions.zh-CN.md](decisions.zh-CN.md)。
 
 ---
@@ -60,12 +60,7 @@
 
 ### 2.2 宽度规则
 
-| 宽度 | 行为 |
-|---|---|
-| ≥ 80 | 完整标题 + stats |
-| 50–79 | 保留 stats，target 截断到剩余宽度 |
-| < 50 | 丢 stats；target 截断；预览最多 1 行 |
-| 任意 | 永不换行；用 `…` 截断；按显示宽度计算，不按字符数 |
+分档（≥80 / 50–79 / <50，以及组头各段的 50 / 60 / 70 阈值）与“永不换行”的行为统一见 [显示行为](behavior.zh-CN.md#折叠形态)。设计侧只约束：宽度按显示列计算，不按字符数；用 `…` 截断，不换行。
 
 ### 2.3 状态
 
@@ -85,171 +80,50 @@
 
 ### 3.1 read（1 行）
 
-```
-▸ read src/auth.ts · 120 lines
-```
-
-- 统计取精确范围：`offset` + 尾部 `[Showing lines a-b of T]` / `[N more lines … offset=M]` / `details.truncation.totalLines`；尾部 `[...]` 通知块不计入内容行。完整文件显示 `120 lines`，局部显示 `41-80/120`。旧版 `path · lines a-b of T` 头部仍兼容。
-- 空文件显示 `0 lines`；只有空行的文件不计数，避免误报。
-- 运行中：`▸ read src/auth.ts · reading…`
-- 参数还在流式到达（`ctx.argsComplete === false`、`executionStarted` 仍为 false 且尚无结果）：只画 `▸ read …` 一行占位，不显示目标、统计或预览。已经开跑的行不看这个标志；恢复的历史行由 `isHistoricalCall(toolCallId)` 排除——宿主恢复 transcript 时从不调用 `setArgsComplete()`，它们的 `argsComplete` 永远是 false，不能当成“参数还在流”。恢复后仍没有结果的行（历史孤立调用）只显示目标，不显示 `reading…`：它现在没有在跑。
-- 失败：
-  ```
-  ▸ read src/auth.ts
-    ✗ E_NOENT: src/auth.ts does not exist
-  ```
-- 展开：标题 + 原生内容（行号/锚点原样）。
-- 图片：`▸ read shot.png · 1 image`；图片本身由 Pi 在行下方追加（受宿主 `showImages` 设置控制，与折叠状态无关），折叠行只负责标注数量。`Read image file [image/png]`、`[Image converted from …]`、`[Image: original …]` 是图片说明，不是文件行，不参与行数统计。
+- 统计取精确范围：`offset` + 尾部 `[Showing lines a-b of T]` / `[N more lines … offset=M]` / `details.truncation.totalLines`；尾部 `[...]` 通知块不计入内容行。完整文件显示 `120 lines`，局部显示 `41-80/120`；旧版 `path · lines a-b of T` 头仍兼容。
+- 空文件显示 `0 lines`；只有空行的文件不计数。
+- 参数流式未完成（`ctx.argsComplete === false` 且未开跑）只画 `▸ read …` 占位；`isHistoricalCall()` 排除恢复的历史行（宿主恢复 transcript 时不会调用 `setArgsComplete()`），历史孤立调用只显示目标，不显示 `reading…`。
+- 图片只标注数量；`Read image file [image/png]`、`[Image converted from …]` 等是图片说明，不参与行数统计。
 
 ### 3.2 edit（3 行；纯增/纯删 2 行）
 
-成功：
-
-```
-▸ edit src/auth.ts · +1 -1
-  - const oldToken = read();
-  + const token = await refresh();
-```
-
 - 统计优先 `details.added/removed`；没有则数 `details.diff`（或结果正文）里的 `+` / `-` 行，再退回参数里的 `oldText/newText` 或 `N edits`。
-- 默认 `diff` 模式：取第一个变更块的首个 `-` 和首个 `+`，最多两行；只有一边时只显示一边。
-- `preview` 模式仍只取一行：优先 `+`，没有则 `-`；`compact` 只留标题。
-- 运行中：
-
-  ```
-  ▸ edit src/auth.ts · 1 edit
-    k3f → 1 line
-  ```
-
-  `1 edit` 来自 `args.edits.length`；`k3f` 是第一个 `from` 锚点。没有 `edits` 时退回 `editing…`。
-- 失败：
-
-  ```
-  ▸ edit src/auth.ts
-    ✗ E_STALE: k3f no longer matches any line
-  ```
-
-- 展开：标题 + 完整 diff；`+` 绿、`-` 红、`@@` muted、锚点 `│` 前部分 dim。Pi 内置 diff 用终端反色强调变更词，在部分终端会变成饱和红绿背景块；这里只把反色替换成加粗，保留红绿前景，不改 diff 内容。若宿主渲染器读不懂结果形状而画出空块，回退为结果原文（diff 正文、`undone` 提示、帮助文本），组内成员正文同样回退并优先画 `details.diff`。
+- `diff` 模式取第一个变更块的首个 `-` 和首个 `+`，最多两行；只有一边时只显示一边。`preview` 只取一行（优先 `+`）；`compact` 只留标题。
+- 运行中显示 `1 edit`（来自 `args.edits.length`）和第一个 `from` 锚点；没有 `edits` 时退回 `editing…`。
+- 展开复用原生 diff：`+` 绿、`-` 红、`@@` muted、锚点 `│` 前部分 dim。只把终端反色替换成加粗，保留红绿前景，不改 diff 内容。展开与空块回退见 §5。
 
 ### 3.3 bash / powershell（成功 1 行，失败 2 行）
 
-成功：
-
-```
-▸ bash pnpm test · ✓ 1.2s
-```
-
-- 成功和运行中都只占 1 行：命令 + 状态 + 耗时。
-- 不再默认显示最后一行输出；输出可能很长、也可能是 `(no output)` 或半截路径，参考价值不稳定。要看全文就点开这一行。
-- 失败：
-
-  ```
-  ✗ bash pnpm test · exit 1
-    ✗ FAIL src/auth.test.ts: AssertionError
-  ```
-
-  失败多给一行首行错误；退出码放在标题里，红色背景和 `✗` 同时保留。
-- 预览模式：把 `tools.bash.mode` / `tools.powershell.mode` 设为 `preview` 可恢复旧的“最后一行输出”预览；`verbose` preset 也会这样。
-- 展开：原生 bash 渲染（完整命令、完整输出、truncation 提示、full output path）。
-- 超长命令在折叠标题里从中间截断，保留开头命令名与结尾路径/参数；普通 `truncateToWidth` 的末尾截断会把最有辨识度的目标丢掉。
+- 成功与运行中都只占 1 行：命令 + 状态 + 耗时。默认不显示最后一行输出；失败才多给一行首行错误，退出码放在标题里，红色背景与 `✗` 同时保留。
+- `tools.bash.mode` / `tools.powershell.mode` 设为 `preview`（或 `verbose` preset）可恢复旧版“最后一行输出”预览；展开交给原生 bash。
+- 超长命令在折叠标题里从中间截断，保留开头命令名与结尾路径/参数；普通末尾截断会丢掉最有辨识度的目标。
 
 ### 3.4 grep / find / ls（1 行）
 
-```
-▸ grep "registerToolRenderer" in src · 7 matches · 3 files
-▸ grep "foo" in src · 7+ matches · 3 files · lines truncated
-▸ find "**/*.ts" in packages · 23+ files
-▸ ls src/ · 12 entries
-```
-
-- `grep` / `find` 的 `path` 不是默认 cwd、不是空值且不是 `.` 时，标题显示 `in <相对路径>`；默认 cwd 不额外变长。`glob` 第一版不进入标题，展开仍能看到原始参数。
-- 统计从结果文本数（`path:` 行数 / 路径行数 / 条目行数），上限 999+。
-- 结果被 `matchLimitReached` / `resultLimitReached` / `entryLimitReached` 或 `truncation.truncated` 截断时，在可见计数后加 `+`，表示这是下界而不是精确总数；`grep` 的 `linesTruncated` 追加 `· lines truncated`。
-- 0 结果：`0 matches` / `0 files` / `0 entries`。
-- 失败：标题 + 错误行（2 行）。
+- `grep` / `find` 的 `path` 不是默认 cwd、不是空值且不是 `.` 时，标题显示 `in <相对路径>`；`glob` 不进标题，展开仍能看到原始参数。
+- 统计从结果文本数（`path:` 行数 / 路径行数 / 条目行数），上限 `999+`；0 结果显示 `0 matches` / `0 files` / `0 entries`。
+- 结果被 `matchLimitReached` / `resultLimitReached` / `entryLimitReached` 或 `truncation.truncated` 截断时，可见计数后加 `+`（下界），`grep` 的 `linesTruncated` 追加 `· lines truncated`。
 
 ### 3.5 write（1 行）
 
-```
-▸ write src/new.ts · +42 lines · 1.2 KB
-```
-
-- `+N lines` 从 `args.content` 数；大小按 UTF-8 字节。
-- 运行中：`▸ write src/new.ts · writing…`
-- 失败：2 行。
+- `+N lines` 从 `args.content` 数；大小按 UTF-8 字节；运行中显示 `writing…`。
 
 ### 3.6 MCP / 自定义工具（2 行）
 
-```
-▸ mcp tavily_search · 4 results
-  … first snippet line
-```
-
-- 标题：工具名原样（必要时截断），target 取第一个字符串参数（`query`/`path`/`url`）。
-- 统计：能识别 `results/items/files` 数量就显示，否则不显示。
-- 无 renderer 的通用兜底同上；**绝不把原始 JSON 参数直接铺在折叠行里**。
+- 标题：工具名原样（必要时截断），target 取第一个字符串参数（`query` / `path` / `url`）。
+- 统计：能识别 `results/items/files` 数量就显示，否则不显示。**绝不把原始 JSON 参数直接铺在折叠行里**。
 
 ### 3.7 分组实现契约（默认开启）
 
-默认合并“探索类”调用：read / grep / find / ls。bash / edit / write 永远各自成行，不会被吞进组里。
+用户可见规则（成组条件、边界、失败、图片 detach、宽度分档、running）统一见 [显示行为](behavior.zh-CN.md#连续读取--搜索合并)；这里只记实现约束：
 
-折叠：
-
-```
-▸ 5 calls · read 3 · grep 2 · src/a.ts +4 · 1.4s
-▸ 3 calls · read 3 · running…
-▸ 4 calls · read 4 · 1 failed · 2 passed · 1 running · src/a.ts +3
-```
-
-- 组头 parts 顺序固定为：工具计数 → 失败数 → 通过数 → running → 唯一目标 → 耗时。
-- 宽度 ≥70 列时，组头在状态之后追加唯一目标摘要：第一个唯一目标 + 其余唯一目标数；只有一个唯一目标时直接显示目标。40 列下只保留 `▸ 5 calls`。
-- 组头宽度按信息优先级分档：工具计数 `≥60`，失败/通过/running `≥50`，唯一目标 `≥70`，耗时 `≥50`。running 期间不显示耗时，组结束后再显示最终耗时。
-- running 只在 live 且组未关闭时显示：全部成员 pending 用 `running…`，部分 pending 用 `N running`；恢复历史会话时，已关闭的组即使没有结果也不显示 running。
-- 唯一目标从每个成员的 `targetOf()` 结果去重；`src/a.ts +4` 表示还有 4 个不同的目标，不是还有 4 个调用。
-
-有失败时（强制 2 行）：
-
-```
-▸ 5 calls · read 4 · grep 1 · 1 failed · 4 passed · src/a.ts +4 · 1.4s
-  ✗ grep "foo" · E_REGEX: invalid pattern
-```
-
-展开（每个成员默认给标题 + 最多 4 行原生输出；超长成员可按需展开全文）：
-
-```
-▾ 5 calls · read 3 · grep 2 · src/a.ts +4 · 1.4s
-  ▸ ✓ read src/a.ts · 120 lines
-    src/a.ts · lines 1-120 of 120
-    1|...
-    2|...
-    3|...
-    … 117 more lines · click to expand
-  ✓ read src/b.ts · 42 lines
-    ...42 行以内，直接显示...
-  ✓ read src/c.ts · 18 lines
-    ...18 行以内，直接显示...
-  ✓ grep "foo" · 7 matches
-    src/a.ts:12: ...
-    ...
-  ✓ grep "bar" · 0 matches
-    No matches found
-```
-
-规则：
-
-- 只合并 `grouping.kinds` 里的工具（默认 read/grep/find/ls），连续 ≥2 个才成组；单个调用保持普通行。
-- `kinds` 的匹配：精确名优先；`mcp` 覆盖所有 `mcp__*`；以 `*` 结尾的项按字面前缀匹配（`mcp__docs__*` 只覆盖该 server），单独的 `*` 不算通配。组头计数按命中的 kind 聚合（`mcp 3`，而不是每个 `mcp__<server>__<tool>` 各占一段），并按配置顺序排列；未命中的工具按原名追加在后面，保证各段计数之和等于总数。
-- 组内第一个调用是 head，只有 head 画卡片；其他成员渲染 0 行，整行消失。
-- 边界：用户消息、`custom` / `custom_message`、cache-warming 通知、非空 assistant 文本、compaction/branch summary；toolResult 与 thinking 不切组。bash/edit/write 不在 kinds 里，天然切组。
-- head 的标题计数随成员完成递增；每次 `tool_execution_end` 只刷新一次 head。
-- 组内失败不被隐藏：标题带 `N failed`，折叠态就显示错误行。
-- 展开由宿主 `ctx.expanded` 驱动：Ctrl+O 把 head 设为展开后，head 负责按当前宽度画全部成员；成员自己仍然是 0 行，避免嵌套组件导致 Ctrl+O 管不到。
-- 不做全员二级折叠：组头展开先保证每个成员至少标题可见；成员正文超过 4 行时默认截断，只有超长成员提供按需全文。点击成员标题或 `… N more lines` 展开该成员，再点标题收起；点组头仍是整体展开/收起。
-- 带图片结果的调用不进组：图片由宿主在 renderer 外追加，0 行成员仍会漏出图片，破坏分组。遇到图片结果时，图片成员单独一行；前面的有效前缀继续成组，后面的连续成员 ≥2 个时重新成组。
-- 组头展开时按当前宽度调用成员的 renderer，不把成员组件嵌套进 TUI 树；避免双重挂载、Ctrl+O 管不到和组件状态互相污染。
-- 实现上组头用一个 `GroupCard` 统一画折叠/展开两态；成员的 `renderCall/renderResult` 把 base 组件存进 state 并返回 `Zero`，`GroupCard.render(width)` 再按当前宽度调用它们。成员超长时只渲染前 4 行；`GroupCard` 记录可点击行，点击后把该成员的 `bodyExpanded` 置为 true 并请求重绘。`renderResult` 只更新 state，不重复画组头。
-- 一位成员的完成会重画整张卡，所以成员行必须缓存：`GroupCard` 每帧重建，但已绘制的行存在 `member.viewCache`，签名覆盖 `theme / width / pad / background / toolName / args / cwd / base / result / hasResult / isPartial / isError / bodyExpanded / config`。流式分片每帧换新的 `content` 数组，签名必然失效，不会画出上一帧的旧正文。`npm run bench` 是可重复的基准（见 `docs/backlog.zh-CN.md` #3）。
-- 折叠态只需要每个成员的目标，`targetOf` 的路径解析按 `member.derived`（`args` 引用 + `cwd`）缓存；组头计数仍是 O(n)，但常数只有几次比较。
+- 组内第一个调用是 head，只有 head 画卡片；其他成员的 `renderCall/renderResult` 把 base 组件存进 state 并返回 `Zero`，整行消失。
+- 展开由宿主 `ctx.expanded` 驱动：head 按当前宽度调用成员 renderer，不把成员组件嵌进 TUI 树，避免双重挂载和 `Ctrl+O` 管不到。
+- head 标题计数随成员完成递增；每次 `tool_execution_end` 只刷新一次 head。
+- 图片成员不进组：宿主在 renderer 外追加图片，0 行成员仍会漏图；检测到图片就单独成行，前后连续 ≥2 个的片段各自成组。
+- `GroupCard` 统一画折叠/展开两态；成员正文默认最多 4 行，点击标题或 `… N more lines` 展开该成员。
+- 成员行按 `member.viewCache` 缓存，签名覆盖 theme / width / pad / 背景 / 工具 / args / cwd / base / result / 状态 / bodyExpanded / config；流式分片每帧换新的 `content` 数组，签名必然失效，不会画出旧正文。`npm run bench` 是可重复基准（见 [backlog](backlog.zh-CN.md)）。
+- 折叠态 `targetOf` 按 `member.derived`（args 引用 + cwd）缓存；组头计数仍是 O(n)，常数只有几次比较。
 
 ---
 
@@ -292,14 +166,14 @@ args 流式到达 ──► renderCall（pending）
 
 先澄清一个容易记混的点：宿主工具展开只有 **boolean 两态**（collapsed / expanded），不存在“完全折叠 / 半展开 / 完全展开”的三态循环。`Ctrl+O` 在主界面是 `app.tools.expand`；在 `/tree` 里同一个默认键位是 `app.tree.filter.cycleForward`，循环的是 5 种树过滤模式，和工具输出无关。
 
-- `renderShell: "self"`，展开时自己复刻 Pi 默认壳：
-  - 顶部空行（仅展开时）、`outputPad` 缩进、状态背景色、宽度补满；
-  - 底部空行（仅 `hasResult` 时）。
+- `renderShell: "self"`，展开时自己复刻 Pi 默认壳：顶部空行（仅展开时）、`outputPad` 缩进、状态背景色、宽度补满，底部空行仅 `hasResult` 时。
 - 有 base renderer：调用 `base.renderCall/renderResult`，`lastComponent` 换成内部组件，避免内置渲染器复用包装组件。
-- 无 base renderer（如 tiny-edit）：
-  - 标题行 + 原始结果文本；
-  - 看起来像 diff 的（`@@`、`+`、`-`）按行着色；
-  - 不做语法高亮，不伪造行号。
+- 无 base renderer（如未提供 renderer 的第三方工具）：标题 + 原始结果文本，diff 行按 `@@` / `+` / `-` 着色，不做语法高亮，不伪造行号。
+- 有 base renderer 但画空（如非原生形状的 `edit` 结果：`from` / `text` / `at` 不是内置 edit 渲染器认识的 `edits[].oldText/newText`）：
+  - 先渲染 base 组件，再用 `stripTerminalSequences` 去 ANSI 后判空；0 行时换成结果文本兜底：`content` 全文按行着色（`@@` / `+++` / `---` 用 context 色，`+` / `-` 用 added / removed 色），self 壳补 1 列缩进；
+  - `details.diff` 存在、正文却没有 `+` / `-` 行时，说明摘要已经在调用区预览里，结果区保持为空，不包装，与原生的逐像素对照不受影响；
+  - 回退包装不把鼠标事件转发给已隐藏的内层组件；`state.resultBase` 仍保存 base 自己的组件，避免宿主下一次 `setText` 打在包装上。
+- 组内成员正文单独处理：成员自己渲染为空时，先取 `details.diff`（按 `maxLines + 余量` 切片后上色），没有 diff 再用 `content` 纯文本，避免整段空白。
 - base renderer 抛错：回退为纯文本 + 错误提示，展开仍可用。
 - 图片：折叠行只显示 `1 image` / `N images`；展开交给 base renderer（没有 base 时显示一行 `[image]`，不吞掉）。
 
@@ -385,17 +259,14 @@ Pi 恢复旧会话时走 `renderInitialMessages()`，不会重放 `tool_executio
 
 ## 8. 关键实现约束
 
-1. `renderShell:"self"` 下宿主不画背景/缩进；每行自己 `theme.bg(...)`、按 `outputPad` 缩进、补满宽度。
-2. 宿主在每行工具前固定加一个空行；不要试图再省，也不要重复加。
-3. `renderCall` 先于 `renderResult`；用 `state.hasResult` 决定展开壳的底部空行。
-4. `lastComponent` 必须解包成内部组件再交给 base renderer（内置 bash 会 `setText` 复用）。
-5. 0 行 = 整行消失，只在 `renderShell:"self"` 成立；分组隐藏依赖这一点。隐藏时返回一个 `render()` 为 `[]` 的 `Zero` 组件，**不要返回 `undefined`**（宿主会 `addChild(undefined)`）。
-6. base renderer 必须 `try/catch`；失败回退纯文本，不能让整行空白。
-7. 预览只读 `previewMaxChars`（默认 64KB）；统计另按 256KB 读一份副本；不要对整段结果 `JSON.parse`。
-8. 统计缓存按 `result.content` 引用缓存，且只在行 settle 之后写入（流式分片会原地改同一个 result）；组件本身不缓存，每帧读共享 `RowState`。
-9. `keyText("app.tools.expand")` 取键名，旧版回退 `ctrl+o`。
-10. 不调 `setToolsExpanded(false)`；只让自己的行默认折叠。
-11. 不注册 `app.tools.expand` / `ctrl+o`：Pi 把 `app.tools.expand` 列为扩展不可覆盖的保留键（`runner.js` 的 `RESERVED_KEYBINDINGS_FOR_EXTENSION_CONFLICTS`），注册会被跳过并告警。折叠/展开交给宿主。
+1. 宿主在每行工具前固定加一个空行；不要试图再省，也不要重复加。
+2. `renderCall` 先于 `renderResult`；用 `state.hasResult` 决定展开壳的底部空行。
+3. 0 行 = 整行消失。隐藏时返回一个 `render()` 为 `[]` 的 `Zero` 组件，**不要返回 `undefined`**（宿主会 `addChild(undefined)`）。
+4. 预览只读 `previewMaxChars`（默认 64KB）；统计另按 256KB 读一份副本；不要对整段结果 `JSON.parse`。
+5. 统计缓存按 `result.content` 引用缓存，且只在行 settle 之后写入（流式分片会原地改同一个 result）；组件本身不缓存，每帧读共享 `RowState`。
+6. `keyText("app.tools.expand")` 取键名，旧版回退 `ctrl+o`。
+7. 不调 `setToolsExpanded(false)`；只让自己的行默认折叠。
+8. 不注册 `app.tools.expand` / `ctrl+o`：Pi 把 `app.tools.expand` 列为扩展不可覆盖的保留键（`runner.js` 的 `RESERVED_KEYBINDINGS_FOR_EXTENSION_CONFLICTS`），注册会被跳过并告警。折叠/展开交给宿主。
 
 ---
 

@@ -19,15 +19,17 @@ Detailed docs are currently written in Chinese and use the `.zh-CN.md` suffix. T
 |---|---|
 | [Backlog](backlog.zh-CN.md) | Optional next steps and explicitly rejected work |
 | [Decision log](decisions.zh-CN.md) | Decisions, alternatives, and re-evaluation triggers |
-| [Plugin comparison](comparison.zh-CN.md) | Source-level review of nine Pi tool-row packages |
-| [Socket score notes](notes/socket-score.zh-CN.md) | Why Socket scored 75 and which warnings are not ours |
 | [Third-party notices](THIRD_PARTY_NOTICES.md) | Licensing and attribution notes |
 
 ## Archive
 
+Historical snapshots, kept for provenance and not maintained against later releases.
+
 | Document | Status |
 |---|---|
 | [Early project plan](archive/project-plan.zh-CN.md) | Historical v0.1–v0.7 planning; superseded by the design spec and decision log |
+| [Plugin comparison](archive/comparison.zh-CN.md) | 2026-12-11 source review of nine Pi tool-row packages; conclusions predate later Pi releases |
+| [Socket score notes](archive/socket-score.zh-CN.md) | 2026-12-12 one-off review of Socket's 75 score |
 
 ## Language policy
 

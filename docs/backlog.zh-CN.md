@@ -1,7 +1,7 @@
 # Backlog
 
-> 更新时间：2026-12-13
-> 当前版本：`0.7.6`
+> 更新时间：2026-12-14
+> 当前版本：`0.7.7`
 > 原则：只记录有真实触发条件的改进；没有需求就保持现状。0.7.x 之前的交付项见 [CHANGELOG](../CHANGELOG.md)。
 
 ## 已交付（0.7.x）
@@ -20,16 +20,16 @@
 - `native` 往返（配置页 / `/compact-tools reload`）明确提示“只影响新调用，旧行需 `/reload`”。
 - `grouping.kinds` 支持 MCP 通配：`mcp` 覆盖全部 MCP 工具，`mcp__<server>__*` 覆盖单个 server；组头计数按命中的 kind 聚合（`mcp 3`）。
 - CI 每周定时跑一次 npm `@latest` 的 Pi；失败时自动开一个 `latest Pi broke the scheduled CI` issue，已有同标题 open issue 则追加评论，不重复开单；之后的成功运行自动关闭该 issue。
+- 展开时宿主渲染器画出 0 行（第三方结果形状与内置 renderer 不匹配）不再留空白，改为文本 / diff 兜底；`state.resultBase` 仍保留宿主组件，重绘不冲突。
+- 组内成员正文优先取 `details.diff`，否则回退 `content`；diff 行统一经 `sanitizeText` 清理 ANSI / bidi / 零宽字符。
 
 ## 观察中（无真实触发不排期）
 
 ### 1. 更长会话的渲染性能
 
-- 现状：已有 `scripts/bench-group.mjs`（`npm run bench`，可重复、带 warm/cold 与 retained heap），0.7.5 起成员行按成员缓存（`member.viewCache`），组头只重画变化的成员。基准（width 100、stub theme、500 成员 / 3002 行）：折叠 ≈0.2ms、展开 ≈0.4ms（缓存前折叠 1.42ms、展开 46.8ms）。组头计数仍是逐成员的 O(n) 扫描（每个成员按 `kinds` 顺序找一次命中，`kinds` 通常 ≤5 项），但不再逐帧解析路径或渲染正文。
-- 触发条件：真实长会话出现可感知卡顿，或组重绘导致滚动掉帧。
-- 验收：50 / 100 个成员的渲染耗时、内存和展开行为有可重复基准。
-- 备注：不设 CI 硬阈值（机器差异大）；需要时手动跑 `npm run bench` 对比。暂不做成员上限清理：缓存后 1000 成员 × 8 行 retained heap ≈3.1 MB，上限会改变可见输出（截断或分页），等真实占用成为问题再设计。
-- 最后复核：2026-12-13，无真实卡顿报告，继续观察。
+- 现状：`npm run bench`（`scripts/bench-group.mjs`，带 warm/cold 与 retained heap）可重复测量；0.7.5 起成员行按 `member.viewCache` 缓存，组头只重画变化的成员。500 成员 / 3002 行、width 100 下折叠 ≈0.2ms、展开 ≈0.4ms（缓存前 1.42ms / 46.8ms）。组头计数仍是 O(n)，但不再逐帧解析路径或渲染正文。
+- 触发条件：真实长会话出现可感知卡顿，或组重绘导致滚动掉帧。验收：50 / 100 个成员的耗时、内存和展开行为有可重复基准。
+- 备注：不设 CI 硬阈值（机器差异大）；暂不做成员上限清理（1000 成员 × 8 行 retained heap ≈3.1 MB，截断会改变可见输出）。最后复核：2026-12-13，无真实卡顿报告。
 
 ## 明确不做
 

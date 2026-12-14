@@ -5,7 +5,7 @@
 ## 准备
 
 ```powershell
-cd D:\WindLight\Documents\Code\GitHub\pi-compact-tools
+# 在仓库根目录执行
 
 # 只安装一次；默认复用仓库根目录的 Pi 宿主
 npm ci

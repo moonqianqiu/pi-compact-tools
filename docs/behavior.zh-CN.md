@@ -17,7 +17,7 @@
 | `bash` / `powershell` | 1（失败 2） | 标题 + 成功/耗时；失败带退出码和首行错误 |
 | 错误 | 2 | 标题 + 首行错误；任何模式都不隐藏 |
 | MCP / 无 renderer 工具 | 2 | 标题 + 首行结果；不铺开 JSON 参数 |
-| 展开 | 原生 | 有 renderer 走 renderer；无 renderer 用轻量文本 / diff 兜底 |
+| 展开 | 原生 | 有 renderer 走 renderer；无 renderer 或渲染为空时用轻量文本 / diff 兜底 |
 | 参数未完整 | 1 | 只显示 `▸ read …`；参数到齐后再显示目标与统计（恢复的历史行不占位） |
 | 历史孤立调用 | 1 | 有 toolCall、无 toolResult：显示 `▸ read <目标>`，不加 `reading…`；展开仍可看到真实参数 |
 
@@ -86,7 +86,7 @@
 
 - 展开状态只读宿主传入的 `ctx.expanded`；`Ctrl+O` 和点击仍由 Pi 处理。扩展不注册快捷键，不替换 editor。
 - 内置 `edit` 展开时直接复用原生组件；只把 diff 变更词的终端反色改成加粗，保留红/绿前景，避免红绿背景块。
-- 没有 renderer 的第三方工具只显示标题、统计和一行结果，不把参数 JSON 当正文；展开时用轻量文本 / diff 兜底。
+- 展开兜底分两种情况：第三方工具没有 renderer 时，只显示标题、统计和一行结果，不把参数 JSON 当正文；有 renderer 但结果形状不匹配（例如第三方 `edit` 的参数不是内置渲染器认识的 `edits[].oldText/newText`）时，先让 renderer 画，画成 0 行再换成文本 / diff 兜底，不会留下只有标题的空白块。组内成员正文同理：成员自己画不出来时优先显示 `details.diff`，而不是空白。
 - 错误行始终可见，不受 preset 或折叠密度影响。
 
 ## 不做什么

@@ -8,7 +8,7 @@
 
 默认把工具调用压成 **1 行标题 + 可选 1 行预览**；连续的读取/搜索类调用（`read` / `grep` / `find` / `ls`）会合并成一张组卡。点击或用宿主 `Ctrl+O` 展开后，恢复各工具原本的渲染器，语法高亮、diff、图片都不丢。
 
-> 当前：v0.7.6 让 `grouping.kinds` 支持 MCP 通配（`mcp` / `mcp__<server>__*`），组头按命中的 kind 聚合（`mcp 3`），并新增每周对 npm `@latest` 的 Pi 巡检，失败自动开 issue、恢复后自动关闭。v0.7.5 把流式分片当作运行中而不是已完成，图片读取显示 `1 image`，空文件显示 `0 lines`，组内成员正文按需裁剪，切换分组或重载配置时按会话记录重建历史组，并在 `/reload` 重建聊天之前先加载配置。v0.7.3 修复整屏重绘把历史行吞进 live 组、`native` 行在组内消失、`read` 范围与 `grep`/`find`/`ls` 计数、嵌套 `ctx.executeTool()` 干扰，并把配置写盘改为原子写入。v0.7.2 修复组卡背景和图片结果后的组耗时，校正 `write` 行数统计，并加固终端标签/预览，阻止 bidi 和零宽字符伪装。v0.7.1 修复 Pi 1.10 `read` 结果无 header 时统计少 1 行、预览从第二行开始的问题，并加入真实 TUI 截图。v0.7.0 增加 `grep` / `find` 搜索范围、`+` / `lines truncated` 截断标记和组头 running 状态。显示模式：`compact` / `preview` / `diff` / `native`。
+> 当前：v0.7.7 在宿主渲染器画出空展开结果时回退为文本 / diff（例如非原生形状的 `edit` 结果），组内成员正文优先使用 `details.diff`。v0.7.6 让 `grouping.kinds` 支持 MCP 通配（`mcp` / `mcp__<server>__*`），组头按命中的 kind 聚合，并新增每周对 npm `@latest` 的 Pi 巡检。v0.7.5 把流式分片当作运行中，图片读取显示 `1 image`，空文件显示 `0 lines`，组内成员正文按需裁剪。更早版本见[版本记录](CHANGELOG.md)。显示模式：`compact` / `preview` / `diff` / `native`。
 
 [English README](README.md) · [文档索引](docs/README.md) · [版本记录](CHANGELOG.md)
 
@@ -25,7 +25,7 @@
 | `bash` / `powershell` | 1（失败 2） | 标题 + 成功/耗时；失败带退出码和首行错误 |
 | 错误 | 2 | 标题 + 首行错误；任何模式都不隐藏 |
 | MCP / 无 renderer 工具 | 2 | 标题 + 首行结果；不铺开 JSON 参数 |
-| 展开 | 原生 | 有 renderer 走 renderer；无 renderer 用轻量文本 / diff 兜底 |
+| 展开 | 原生 | 有 renderer 走 renderer；无 renderer 或渲染为空时用轻量文本 / diff 兜底 |
 
 ```text
 ▸ edit pi-lab/demo/notes.md · +1 -1
@@ -43,7 +43,7 @@ pi install npm:@moonqianqiu/pi-compact-tools
 
 ## 分组
 
-只有**连续**的 `read` / `grep` / `find` / `ls` 会成组，且至少 2 个调用：
+只有**连续**的 `read` / `grep` / `find` / `ls` 会成组，且至少 2 个调用；单个 `read` 仍是普通一行。`bash` / `edit` / `write`、用户消息和非空 assistant 文本会切断当前组。失败组折叠为 2 行，错误不会被吞掉；图片结果单独一行。
 
 ```text
 ▸ 5 calls · read 3 · grep 2 · src/a.ts +4 · 1.4s
@@ -51,18 +51,11 @@ pi install npm:@moonqianqiu/pi-compact-tools
 ▸ 4 calls · read 4 · 1 failed · 2 passed · 1 running · src/a.ts +3
 ```
 
-单个 `read` 仍是普通一行。`bash` / `edit` / `write`、用户消息、`custom` 条目、cache-warming 通知和非空 assistant 文本会切断当前组；`turn_end`、`toolResult` 和 thinking 不切。失败组折叠为 2 行，错误不会被吞掉。图片结果单独一行；前后成员仍满足“连续 ≥2 个”时继续成组。
-
-哪些工具能成为组头由 `grouping.kinds` 决定（默认 `read` / `grep` / `find` / `ls`）。手动编辑时写工具真实名；MCP 工具可用 `mcp` 覆盖全部，或用 `mcp__<server>__*` 只覆盖一个 server。改完执行 `/compact-tools reload` 才生效。
+哪些工具能成为组头由 `grouping.kinds` 决定（默认 `read` / `grep` / `find` / `ls`）；MCP 工具可用 `mcp` 覆盖全部，或用 `mcp__<server>__*` 只覆盖一个 server。改完执行 `/compact-tools reload` 才生效。完整规则与边界见 [显示行为](docs/behavior.zh-CN.md)。
 
 ## 显示模式
 
-- `compact`：标题一行，带工具自带的统计，无预览；
-- `preview`：标题 + 1 行预览；
-- `diff`：标题 + 最多 2 行改动，先 `-` 后 `+`；只对 `edit` 生效；
-- `native`：该工具完全交回原生 renderer。宿主在创建行时就固定了 renderer，所以切到（或切离）`native` 只影响之后的新调用；要重建已经上屏的旧行请 `/reload`。配置页和 `/compact-tools reload` 在发生这种切换时会直接提示。
-
-`bash` / `powershell` 默认 `compact`；想要旧版的“最后一行输出”预览，设为 `preview`。配置写错不会崩，非法 JSON 或字段会回退默认值并给出 warning。
+`compact`（只有标题）、`preview`（标题 + 1 行）、`diff`（标题 + 最多 2 行改动，仅 `edit`）、`native`（交回原生 renderer，只影响新调用，旧行需 `/reload`）。`bash` / `powershell` 默认 `compact`；想要旧版的“最后一行输出”预览，设为 `preview`。配置结构、预设与配置页见 [配置与命令](docs/configuration.zh-CN.md)。
 
 ## 截图
 
@@ -104,7 +97,6 @@ pi install npm:@moonqianqiu/pi-compact-tools
 - [发布流程](docs/release.zh-CN.md)：版本号、tag、npm、GitHub Release
 - [Backlog](docs/backlog.zh-CN.md)：观察中的性能项与明确不做
 - [决策记录](docs/decisions.zh-CN.md)：取舍、替代方案、重审触发
-- [九个插件的对比与实现剖析](docs/comparison.zh-CN.md)
 - [第三方声明](docs/THIRD_PARTY_NOTICES.md)
 
 完整索引见 [docs/README.md](docs/README.md)。

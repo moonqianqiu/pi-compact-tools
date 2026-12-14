@@ -23,7 +23,7 @@ src/           扩展源码
   state.ts     每个 ToolExecutionComponent 共享的 RowState
   grouping.ts  事件驱动分组注册表与边界
   history.ts   恢复会话时的历史分组计划（只读 session entries）
-  render/      CompactLines、Frame、summary、GroupCard、wrapper
+  render/      CompactLines、Frame、summary、GroupCard、guard（空块回退）、result-text（结果上色）
 scripts/       无头渲染探针、mock lab、release notes
 tests/         渲染与分组断言（node:test）
 docs/          文档与截图
@@ -42,13 +42,11 @@ node ..\scripts\probe-render.mjs ..\dist\index.js
 - `probe-builtins.mjs`：内置工具、40 列、edit 展开、无 renderer 工具；
 - `probe-group.mjs`：单行、2/5 成员组、失败组、bash 边界、图片 detach、40 列、关闭后的历史组。
 
-`tests/history.test.mjs` 与 `tests/history-render.test.mjs` 覆盖历史计划、边界、图片 detach、`session_start` seed 和真实 `ToolExecutionComponent` 首帧。
+`tests/history.test.mjs` 与 `tests/history-render.test.mjs` 覆盖历史计划、边界、图片 detach、`session_start` seed 和真实 `ToolExecutionComponent` 首帧。`tests/guard.test.mjs`、`tests/result-text.test.mjs` 与 `tests/compact.test.mjs` 覆盖空块回退、重绘时的 `lastComponent` 身份、diff 上色与清洗。
 
 ## mock lab
 
-`.pi-lab/` 是隔离实验室：独立 `PI_CODING_AGENT_DIR`，不会读写系统 `~/.pi`。它用零依赖的 OpenAI-compatible mock provider 回放 `read` / `grep` / `find` / `ls` 调用，用来在无模型会话、零 token 的条件下验收真实 TUI。Pi 宿主复用仓库根目录的 `node_modules`，`.pi-lab` 只保留隔离配置和 fixtures。
-
-完整步骤和场景见 [本地 mock provider](mock-lab.zh-CN.md)。
+`.pi-lab/` 是隔离实验室：独立 `PI_CODING_AGENT_DIR`，不会读写系统 `~/.pi`；Pi 宿主复用根目录 `node_modules`，`.pi-lab` 只保留隔离配置和 fixtures。启动、场景与截图步骤见 [本地 mock provider](mock-lab.zh-CN.md)。
 
 ## 相关文档
 

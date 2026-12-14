@@ -20,6 +20,7 @@
 | 2026-12-13 | 带 `parentToolCallId` 的嵌套调用（`ctx.executeTool()`）在 start/update/end 全部忽略 | 让嵌套调用成为组成员；只在 end 时补结果 | Pi 给嵌套调用单独的事件通道，或交互 UI 开始为它们建行 |
 | 2026-12-13 | 统计缓存只在行完成后生效，键用 `result.content` 数组；流式中每帧重读 | 以 `{content, details}` 包装为键缓存（宿主每次重绘都新建包装，永不命中）；完全不缓存 | Pi 开始复用同一个 result 包装对象，或流式输出改为整数组替换而非原地改写 |
 | 2026-12-13 | `read` 尾部 notice 只认最后一条非空行 | 向上扫最多 4 行（文件内容引用 notice 文本时会误判范围） | Pi 在 notice 之后还会追加别的输出 |
+| 2026-12-13 | 第三方结果与内置 renderer 形状不匹配时，不往 `details` 写 diff 借用原生渲染器；先渲染 base 组件，检测到 0 行再用文本 / diff 兜底 | 给结果补 `details.diff`（会话重复存储、折叠态也会全量渲染、tag 行不符合 `renderDiff` 的行号格式）；让第三方工具自绘折叠/展开（与 compact 职责重叠）；不处理，留空白 | Pi 原生渲染器开始接受非原生结果形状，或宿主机在 0 行结果时自动回退 |
 | 2026-12-13 | `saveConfig()` 先写 `.tmp` 再 `rename` | 直接覆盖写（进程中断会留下半截 JSON，下次启动回退默认值） | Windows 上 rename 覆盖失败，或需要保留配置文件符号链接 |
 | 2026-12-12 | `grep` / `find` 在非默认 path 时显示 `in <相对路径>`；默认 cwd、空 path、`.` 省略，`glob` 第一版不进标题 | 始终显示 cwd；把 glob 也拼进标题 | 真实会话中仍无法判断搜索范围，或 glob 成为主要过滤条件 |
 | 2026-12-12 | 结果被 limit / byte truncation 截断时，在可见计数后加 `+`，表示下界；`grep` 的 `linesTruncated` 追加 `· lines truncated` | 显示精确总数（当前数据做不到）；只写 `limit` 不标数字 | 上游 details 提供精确 total，或 `+` 被误解成数量本身。2026-12-13 已部分触发：`read` 用 `details.truncation.totalLines` 与尾部 notice 给出精确范围；`find`/`ls`/`grep` 仍只有 limit 标记，继续用 `+` |
@@ -45,18 +46,3 @@
 | 2026-12-13 | `grouping.kinds` 支持 `mcp` 与 `mcp__<server>__*` 前缀通配（单独的 `*` 不算通配），条目先 trim；组头计数按命中的 kind 聚合，按配置顺序排列 | 只认精确全名（用户必须逐个列出 MCP 工具）；沿用 `config.tools` 的冒号前缀（对 `mcp__x__y` 无效）；按原始工具名逐段计数（组头被长名挤爆） | Pi 改变 MCP 注册名格式，或上游提供统一的工具分类 |
 | 2026-12-13 | kind 不做配置页开关；行文案不做 i18n。只补文档、做 MCP 通配，并在 backlog 记录重估条件 | 配置页加 kind 列表；文案跟随 `language` 并迁移全部断言 | 非技术用户需要频繁切 kind，或配置页已有可复用二级列表；中文用户明确反馈组头文案不自然 |
 
-## 文档地图
-
-- [文档索引](README.md) — 当前有效文档与归档入口
-- [设计稿](design.zh-CN.md) — 视觉规格、每工具契约、状态机、架构（当前实现规格）
-- [行为摘要](behavior.zh-CN.md) — 折叠形态、分组、历史恢复、边界
-- [配置与命令](configuration.zh-CN.md) — config.json、模式、预设、配置页
-- [开发与测试](development.zh-CN.md) — 本地开发、探针、mock lab
-- [发布流程](release.zh-CN.md) — tag、npm、GitHub Release
-- [Backlog](backlog.zh-CN.md) — 观察中、明确不做与 0.7.x 已交付
-- [版本记录](../CHANGELOG.md) — Keep a Changelog 格式的发布历史
-- [九个插件的对比与实现剖析](comparison.zh-CN.md) — 源码级对照
-- [Socket 评分口径记录](notes/socket-score.zh-CN.md) — 75 分是怎么来的、哪些告警不属于本包
-- [早期项目规划（归档）](archive/project-plan.zh-CN.md) — v0.1–v0.7 阶段历史，不再维护
-- 兼容性矩阵：CI 覆盖最新 Pi × Ubuntu/Windows；旧的 1.9.1 事实记录保留在对比文档中
-- 测试计划：探针、`node:test` 快照、隔离实验室；真机 TUI 验收清单已通过
