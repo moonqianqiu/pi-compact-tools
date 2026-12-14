@@ -10,7 +10,7 @@ It collapses tool calls to **one title line + optional one-line preview**. Conse
 
 > Current: v0.7.8 fixes history groups lost after resume / switch, invented `bash` durations on restored rows, control characters leaking into previews, and diff content mistaken for hunk headers; changing density from the settings page or commands now repaints existing rows (`native` still needs `/reload`). v0.7.7 falls back to text / diff when a wrapped renderer draws an empty expanded row; v0.7.6 adds MCP wildcards for `grouping.kinds`. Earlier versions are in the [changelog](https://github.com/moonqianqiu/pi-compact-tools/blob/main/CHANGELOG.md). Display modes: `compact` / `preview` / `diff` / `native`.
 
-[中文 README](README.zh-CN.md) · [Documentation](docs/README.md) · [Changelog](https://github.com/moonqianqiu/pi-compact-tools/blob/main/CHANGELOG.md)
+[中文 README](README.zh-CN.md) · [Documentation](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/README.md) · [Changelog](https://github.com/moonqianqiu/pi-compact-tools/blob/main/CHANGELOG.md)
 
 ## What it does
 
@@ -51,11 +51,11 @@ Only **consecutive** `read` / `grep` / `find` / `ls` calls group, and only when 
 ▸ 4 calls · read 4 · 1 failed · 2 passed · 1 running · src/a.ts +3
 ```
 
-Which tools can head a group is set by `grouping.kinds` (default `read` / `grep` / `find` / `ls`); `mcp` and `mcp__<server>__*` are wildcards. Run `/compact-tools reload` after editing it. Full rules and edge cases: [display behavior](docs/behavior.zh-CN.md).
+Which tools can head a group is set by `grouping.kinds` (default `read` / `grep` / `find` / `ls`); `mcp` and `mcp__<server>__*` are wildcards. Run `/compact-tools reload` after editing it. Full rules and edge cases: [display behavior](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/behavior.zh-CN.md).
 
 ## Display modes
 
-`compact` (title only), `preview` (title + one line), `diff` (title + up to two diff lines, `edit` only), `native` (hand the tool back to its native renderer; affects new calls only until `/reload`). `bash` / `powershell` default to `compact`; set them to `preview` for the last-output-line behavior. Configuration, presets, and the settings page are in [configuration](docs/configuration.zh-CN.md).
+`compact` (title only), `preview` (title + one line), `diff` (title + up to two diff lines, `edit` only), `native` (hand the tool back to its native renderer; affects new calls only until `/reload`). `bash` / `powershell` default to `compact`; set them to `preview` for the last-output-line behavior. Configuration, presets, and the settings page are in [configuration](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/configuration.zh-CN.md).
 
 ## Screenshots
 
@@ -63,44 +63,44 @@ Two SVGs illustrate the renderer output; the PNGs are real TUI captures from Pi 
 
 | Group card | Edit diff |
 |---|---|
-| ![group card before/after, light](docs/assets/group-before-after.light.svg) | ![edit diff before/after, light](docs/assets/edit-diff-before-after.light.svg) |
+| ![group card before/after, light](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/group-before-after.light.svg) | ![edit diff before/after, light](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/edit-diff-before-after.light.svg) |
 
 | Expanded `read` group | Search scope |
 |---|---|
-| ![expanded read group, light](docs/assets/tui/read-sequential.light.png) | ![search scope, light](docs/assets/tui/search-scope.light.png) |
+| ![expanded read group, light](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/tui/read-sequential.light.png) | ![search scope, light](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/tui/search-scope.light.png) |
 | **limit / truncated markers** | **`grep` long-line truncation** |
-| ![limit and truncation markers, light](docs/assets/tui/limits.light.png) | ![grep long-line truncation, light](docs/assets/tui/grep-lines.light.png) |
+| ![limit and truncation markers, light](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/tui/limits.light.png) | ![grep long-line truncation, light](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/tui/grep-lines.light.png) |
 
 <details>
 <summary>Dark theme</summary>
 
 | Group card | Edit diff |
 |---|---|
-| ![group card before/after, dark](docs/assets/group-before-after.dark.svg) | ![edit diff before/after, dark](docs/assets/edit-diff-before-after.dark.svg) |
+| ![group card before/after, dark](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/group-before-after.dark.svg) | ![edit diff before/after, dark](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/edit-diff-before-after.dark.svg) |
 
 | Expanded `read` group | Search scope |
 |---|---|
-| ![expanded read group, dark](docs/assets/tui/read-sequential.dark.png) | ![search scope, dark](docs/assets/tui/search-scope.dark.png) |
+| ![expanded read group, dark](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/tui/read-sequential.dark.png) | ![search scope, dark](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/tui/search-scope.dark.png) |
 | **limit / truncated markers** | **`grep` long-line truncation** |
-| ![limit and truncation markers, dark](docs/assets/tui/limits.dark.png) | ![grep long-line truncation, dark](docs/assets/tui/grep-lines.dark.png) |
+| ![limit and truncation markers, dark](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/tui/limits.dark.png) | ![grep long-line truncation, dark](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/tui/grep-lines.dark.png) |
 
 </details>
 
-Reproduce them with the [mock lab](docs/mock-lab.zh-CN.md).
+Reproduce them with the [mock lab](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/mock-lab.zh-CN.md).
 
 ## Documentation
 
-Detailed docs are currently written in Chinese and use the `.zh-CN.md` suffix. Start with the [documentation index](docs/README.md).
+Detailed docs are currently written in Chinese and use the `.zh-CN.md` suffix. Start with the [documentation index](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/README.md).
 
-- [Display behavior](docs/behavior.zh-CN.md)
-- [Configuration and commands](docs/configuration.zh-CN.md)
-- [Design spec](docs/design.zh-CN.md)
-- [Development and tests](docs/development.zh-CN.md)
-- [Release process](docs/release.zh-CN.md)
-- [Backlog](docs/backlog.zh-CN.md)
-- [Decision log](docs/decisions.zh-CN.md)
-- [Mock lab](docs/mock-lab.zh-CN.md)
-- [Third-party notices](docs/THIRD_PARTY_NOTICES.md)
+- [Display behavior](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/behavior.zh-CN.md)
+- [Configuration and commands](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/configuration.zh-CN.md)
+- [Design spec](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/design.zh-CN.md)
+- [Development and tests](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/development.zh-CN.md)
+- [Release process](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/release.zh-CN.md)
+- [Backlog](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/backlog.zh-CN.md)
+- [Decision log](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/decisions.zh-CN.md)
+- [Mock lab](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/mock-lab.zh-CN.md)
+- [Third-party notices](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/THIRD_PARTY_NOTICES.md)
 
 ## Development
 
@@ -111,8 +111,8 @@ npm test
 npm run check
 ```
 
-`.pi-lab/` is isolated from `~/.pi`. See [Development and tests](docs/development.zh-CN.md) for probes, tests, and the mock lab.
+`.pi-lab/` is isolated from `~/.pi`. See [Development and tests](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/development.zh-CN.md) for probes, tests, and the mock lab.
 
 ## License
 
-MPL-2.0. Third-party packages were studied for architecture comparison only; no source code was copied. See [Third-party notices](docs/THIRD_PARTY_NOTICES.md).
+MPL-2.0. Third-party packages were studied for architecture comparison only; no source code was copied. See [Third-party notices](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/THIRD_PARTY_NOTICES.md).

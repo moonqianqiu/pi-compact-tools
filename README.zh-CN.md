@@ -10,7 +10,7 @@
 
 > 当前：v0.7.8 修复 resume / switch 后历史分组丢失、恢复行伪造 bash 耗时、preview 控制字符泄漏、diff hunk 内容误判等问题；配置页与命令修改密度后会重绘旧行（`native` 往返仍需 `/reload`）。v0.7.7 在宿主渲染器画出空展开结果时回退为文本 / diff；v0.7.6 让 `grouping.kinds` 支持 MCP 通配。更早版本见[版本记录](https://github.com/moonqianqiu/pi-compact-tools/blob/main/CHANGELOG.md)。显示模式：`compact` / `preview` / `diff` / `native`。
 
-[English README](README.md) · [文档索引](docs/README.md) · [版本记录](https://github.com/moonqianqiu/pi-compact-tools/blob/main/CHANGELOG.md)
+[English README](README.md) · [文档索引](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/README.md) · [版本记录](https://github.com/moonqianqiu/pi-compact-tools/blob/main/CHANGELOG.md)
 
 ## 一眼看懂
 
@@ -51,11 +51,11 @@ pi install npm:@moonqianqiu/pi-compact-tools
 ▸ 4 calls · read 4 · 1 failed · 2 passed · 1 running · src/a.ts +3
 ```
 
-哪些工具能成为组头由 `grouping.kinds` 决定（默认 `read` / `grep` / `find` / `ls`）；MCP 工具可用 `mcp` 覆盖全部，或用 `mcp__<server>__*` 只覆盖一个 server。改完执行 `/compact-tools reload` 才生效。完整规则与边界见 [显示行为](docs/behavior.zh-CN.md)。
+哪些工具能成为组头由 `grouping.kinds` 决定（默认 `read` / `grep` / `find` / `ls`）；MCP 工具可用 `mcp` 覆盖全部，或用 `mcp__<server>__*` 只覆盖一个 server。改完执行 `/compact-tools reload` 才生效。完整规则与边界见 [显示行为](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/behavior.zh-CN.md)。
 
 ## 显示模式
 
-`compact`（只有标题）、`preview`（标题 + 1 行）、`diff`（标题 + 最多 2 行改动，仅 `edit`）、`native`（交回原生 renderer，只影响新调用，旧行需 `/reload`）。`bash` / `powershell` 默认 `compact`；想要旧版的“最后一行输出”预览，设为 `preview`。配置结构、预设与配置页见 [配置与命令](docs/configuration.zh-CN.md)。
+`compact`（只有标题）、`preview`（标题 + 1 行）、`diff`（标题 + 最多 2 行改动，仅 `edit`）、`native`（交回原生 renderer，只影响新调用，旧行需 `/reload`）。`bash` / `powershell` 默认 `compact`；想要旧版的“最后一行输出”预览，设为 `preview`。配置结构、预设与配置页见 [配置与命令](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/configuration.zh-CN.md)。
 
 ## 截图
 
@@ -63,43 +63,43 @@ pi install npm:@moonqianqiu/pi-compact-tools
 
 | 连续读取与搜索的折叠/展开对比 | edit diff 前后对比 |
 |---|---|
-| ![连续读取与搜索的折叠/展开对比，浅色](docs/assets/group-before-after.light.svg) | ![edit diff 前后对比，浅色](docs/assets/edit-diff-before-after.light.svg) |
+| ![连续读取与搜索的折叠/展开对比，浅色](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/group-before-after.light.svg) | ![edit diff 前后对比，浅色](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/edit-diff-before-after.light.svg) |
 
 | 连续 `read` 组展开 | 搜索范围 |
 |---|---|
-| ![连续读取组展开，浅色](docs/assets/tui/read-sequential.light.png) | ![搜索范围，浅色](docs/assets/tui/search-scope.light.png) |
+| ![连续读取组展开，浅色](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/tui/read-sequential.light.png) | ![搜索范围，浅色](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/tui/search-scope.light.png) |
 | **limit / truncated 标记** | **`grep` 长行截断** |
-| ![limit 与截断标记，浅色](docs/assets/tui/limits.light.png) | ![grep 长行截断，浅色](docs/assets/tui/grep-lines.light.png) |
+| ![limit 与截断标记，浅色](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/tui/limits.light.png) | ![grep 长行截断，浅色](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/tui/grep-lines.light.png) |
 
 <details>
 <summary>深色主题</summary>
 
 | 连续读取与搜索的折叠/展开对比 | edit diff 前后对比 |
 |---|---|
-| ![连续读取与搜索的折叠/展开对比，深色](docs/assets/group-before-after.dark.svg) | ![edit diff 前后对比，深色](docs/assets/edit-diff-before-after.dark.svg) |
+| ![连续读取与搜索的折叠/展开对比，深色](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/group-before-after.dark.svg) | ![edit diff 前后对比，深色](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/edit-diff-before-after.dark.svg) |
 
 | 连续 `read` 组展开 | 搜索范围 |
 |---|---|
-| ![连续读取组展开，深色](docs/assets/tui/read-sequential.dark.png) | ![搜索范围，深色](docs/assets/tui/search-scope.dark.png) |
+| ![连续读取组展开，深色](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/tui/read-sequential.dark.png) | ![搜索范围，深色](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/tui/search-scope.dark.png) |
 | **limit / truncated 标记** | **`grep` 长行截断** |
-| ![limit 与截断标记，深色](docs/assets/tui/limits.dark.png) | ![grep 长行截断，深色](docs/assets/tui/grep-lines.dark.png) |
+| ![limit 与截断标记，深色](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/tui/limits.dark.png) | ![grep 长行截断，深色](https://raw.githubusercontent.com/moonqianqiu/pi-compact-tools/main/docs/assets/tui/grep-lines.dark.png) |
 
 </details>
 
-复现方式见 [mock lab](docs/mock-lab.zh-CN.md)。
+复现方式见 [mock lab](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/mock-lab.zh-CN.md)。
 
 ## 文档
 
-- [显示行为](docs/behavior.zh-CN.md)：折叠形态、分组、历史恢复、边界
-- [配置与命令](docs/configuration.zh-CN.md)：config.json、模式、预设、配置页
-- [设计稿](docs/design.zh-CN.md)：视觉规格、每工具行为、状态机、架构
-- [开发与测试](docs/development.zh-CN.md)：本地开发、探针、mock lab
-- [发布流程](docs/release.zh-CN.md)：版本号、tag、npm、GitHub Release
-- [Backlog](docs/backlog.zh-CN.md)：观察中的性能项与明确不做
-- [决策记录](docs/decisions.zh-CN.md)：取舍、替代方案、重审触发
-- [第三方声明](docs/THIRD_PARTY_NOTICES.md)
+- [显示行为](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/behavior.zh-CN.md)：折叠形态、分组、历史恢复、边界
+- [配置与命令](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/configuration.zh-CN.md)：config.json、模式、预设、配置页
+- [设计稿](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/design.zh-CN.md)：视觉规格、每工具行为、状态机、架构
+- [开发与测试](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/development.zh-CN.md)：本地开发、探针、mock lab
+- [发布流程](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/release.zh-CN.md)：版本号、tag、npm、GitHub Release
+- [Backlog](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/backlog.zh-CN.md)：观察中的性能项与明确不做
+- [决策记录](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/decisions.zh-CN.md)：取舍、替代方案、重审触发
+- [第三方声明](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/THIRD_PARTY_NOTICES.md)
 
-完整索引见 [docs/README.md](docs/README.md)。
+完整索引见 [docs/README.md](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/README.md)。
 
 ## 开发
 
@@ -110,8 +110,8 @@ npm test
 npm run check
 ```
 
-`.pi-lab/` 与系统 `~/.pi` 隔离；探针、测试和 mock lab 的详细步骤见 [开发与测试](docs/development.zh-CN.md)。
+`.pi-lab/` 与系统 `~/.pi` 隔离；探针、测试和 mock lab 的详细步骤见 [开发与测试](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/development.zh-CN.md)。
 
 ## License
 
-MPL-2.0。第三方包只做架构对比，未复制源码；见 [第三方声明](docs/THIRD_PARTY_NOTICES.md)。
+MPL-2.0。第三方包只做架构对比，未复制源码；见 [第三方声明](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/THIRD_PARTY_NOTICES.md)。

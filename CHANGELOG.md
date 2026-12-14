@@ -2,6 +2,12 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.7.9] - 2026-12-14
+
+### Changed
+
+- npm 包收敛为干净运行包：发布内容只包含 `dist/`、`src/`、README 与 LICENSE，`docs/` 与 `CHANGELOG.md` 不再入包；README 的文档与截图链接改为 GitHub 绝对地址，避免 npm 页面出现失效的相对链接。包体积从 457.4 kB 降到 111.9 kB。
+
 ## [0.7.8] - 2026-12-14
 
 ### Fixed

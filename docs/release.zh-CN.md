@@ -3,6 +3,7 @@
 ## 包与权限
 
 - npm 包：[@moonqianqiu/pi-compact-tools](https://www.npmjs.com/package/@moonqianqiu/pi-compact-tools)
+- npm 包只包含 `dist/`、`src/`、README 与 LICENSE；`docs/` 与 `CHANGELOG.md` 留在 GitHub，README 中的文档与截图链接使用仓库绝对地址，避免 npm 页面死链。
 - GitHub：`moonqianqiu/pi-compact-tools`
 - 许可证：MPL-2.0
 

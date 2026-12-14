@@ -33,7 +33,7 @@
 - `npm run check`：typecheck 通过，**180 tests / 180 pass / 0 fail**。
 - `tests/history-render.test.mjs` 连续运行 3 次，均为 `# fail 0`，确认新增的“先渲染后 session_start”用例稳定。
 - `npm run bench`：500 成员折叠 0.265ms、展开 0.85ms；1000 成员 retained heap 3.1MB，未出现明显性能回退。
-- `npm pack --dry-run`：包内容正常，`dist`、`src`、`docs` 均按 `files` 白名单打包；构建产物中没有调试日志。
+- `npm pack --dry-run`：发布包只包含 `dist`、`src`、README 与 LICENSE；`docs` 与 `CHANGELOG.md` 按发布策略排除，README 的文档与截图链接已指向 GitHub；构建产物中没有调试日志。
 - 逐项复核新增逻辑：历史 rebind、配置重绘、diff hunk 判断、控制字符清洗、截断与耗时格式化均有对应回归测试或现有测试覆盖。
 
 ## 发布前结论
