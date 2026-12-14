@@ -2,6 +2,18 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### Changed
+
+- 发布瘦身：`files` 去掉 `src`，npm 包只含 `dist/`、两个 README 与 LICENSE；关闭 `sourceMap` 与 `declarationMap`，不再产出 `.map`（这些 map 的 `sourcesContent` 为空，`src` 不发后指向的路径在包里并不存在）。包体积从 111.9 kB 降到 53.1 kB，解包体积从 453.3 kB 降到 185.4 kB。
+- `dist/` 不再入库：`git rm --cached` 后加入 `.gitignore`，改为由 `prepare`、`pretest` 和 CI 从 `src/` 构建，源码是唯一事实来源。
+- 手动 `npm publish` 前的 `prepublishOnly` 从 `npm run build` 改为 `npm run check`（typecheck + 全量测试），坏测试挡在上传之前。
+
+### Added
+
+- `prepare` 钩子：`npm install`、`npm pack` / `npm publish` 之前以及作为 git 依赖被安装时自动 build，`pi install https://github.com/...` 这类源码安装仍然可用。
+
 ## [0.7.9] - 2026-12-14
 
 ### Changed

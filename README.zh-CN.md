@@ -104,13 +104,12 @@ pi install npm:@moonqianqiu/pi-compact-tools
 ## 开发
 
 ```powershell
-npm install
-npm run build
+npm install      # 会通过 prepare 自动 build
 npm test
 npm run check
 ```
 
-`.pi-lab/` 与系统 `~/.pi` 隔离；探针、测试和 mock lab 的详细步骤见 [开发与测试](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/development.zh-CN.md)。
+`dist/` 不入库，由 `prepare`、`pretest` 和 CI 从 `src/` 构建。`.pi-lab/` 与系统 `~/.pi` 隔离；探针、测试和 mock lab 的详细步骤见 [开发与测试](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/development.zh-CN.md)。
 
 ## License
 

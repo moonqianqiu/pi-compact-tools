@@ -9,11 +9,10 @@
 
 ```powershell
 npm install
-npm run build
 npm test
 ```
 
-`npm run check` = `typecheck` + `build` + `node --test`。
+`npm install` 会通过 `prepare` 自动 build；`npm test` 的 `pretest` 也会 build，所以通常不用手动跑 `npm run build`。`npm run check` = `typecheck` + `build` + `node --test`。
 
 ## 目录
 
@@ -27,7 +26,10 @@ src/           扩展源码
 scripts/       无头渲染探针、mock lab、release notes
 tests/         渲染与分组断言（node:test）
 docs/          文档与截图
+dist/          构建产物，不入库；由 build / prepare / pretest 生成
 ```
+
+`dist/` 不在版本库里：源码是唯一事实来源，`prepare`、`pretest` 和 CI 各自构建。发布物只包含 `dist`、两个 README、LICENSE，不含 `src` 和 source map。
 
 ## 无头探针
 

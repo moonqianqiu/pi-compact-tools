@@ -3,7 +3,8 @@
 ## 包与权限
 
 - npm 包：[@moonqianqiu/pi-compact-tools](https://www.npmjs.com/package/@moonqianqiu/pi-compact-tools)
-- npm 包只包含 `dist/`、`src/`、README 与 LICENSE；`docs/` 与 `CHANGELOG.md` 留在 GitHub，README 中的文档与截图链接使用仓库绝对地址，避免 npm 页面死链。
+- npm 包只包含 `dist/`、README 与 LICENSE；`src/`、source map、`docs/` 与 `CHANGELOG.md` 都不进包，README 中的文档与截图链接使用仓库绝对地址，避免 npm 页面死链。
+- `dist/` 不入 git：源码是唯一事实来源，`prepare` / `pretest` / CI 各自构建。从 git 地址安装（`pi install https://github.com/...`）依赖 `prepare` 自动 build，只认源码的安装方式在本仓库不成立。
 - GitHub：`moonqianqiu/pi-compact-tools`
 - 许可证：MPL-2.0
 
@@ -17,6 +18,8 @@
 npm version patch   # 或 minor / major
 git push origin main --follow-tags
 ```
+
+手动 `npm publish` 会先跑 `prepublishOnly` 里的 `npm run check`（typecheck + 全部测试），不会再只编译就上传。
 
 推 `v*` tag 会触发 `.github/workflows/publish.yml`：
 

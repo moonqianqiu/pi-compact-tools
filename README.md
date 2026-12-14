@@ -105,13 +105,12 @@ Detailed docs are currently written in Chinese and use the `.zh-CN.md` suffix. S
 ## Development
 
 ```powershell
-npm install
-npm run build
+npm install      # also builds dist via prepare
 npm test
 npm run check
 ```
 
-`.pi-lab/` is isolated from `~/.pi`. See [Development and tests](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/development.zh-CN.md) for probes, tests, and the mock lab.
+`dist/` is not committed: `prepare`, `pretest`, and CI build it from `src/`. `.pi-lab/` is isolated from `~/.pi`. See [Development and tests](https://github.com/moonqianqiu/pi-compact-tools/blob/main/docs/development.zh-CN.md) for probes, tests, and the mock lab.
 
 ## License
 

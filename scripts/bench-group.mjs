@@ -1,6 +1,6 @@
 // Group card benchmark. Not a test: it prints the render cost of one group head at
 // a few sizes so a change to the card can be compared with the numbers in
-// docs/backlog.zh-CN.md (#3). Run `npm run bench` after `npm run build`.
+// docs/backlog.zh-CN.md (#3). `npm run bench` builds `dist/` first.
 //
 // The theme is a pass-through stub: no ANSI codes are emitted, so measured times
 // are a lower bound of a real terminal repaint. What matters here is the shape of
