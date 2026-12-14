@@ -2,6 +2,12 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.7.11] - 2026-12-14
+
+### Changed
+
+- 不再产出类型声明：`declaration` 关掉，`dist/` 只剩 20 个 `.js`；`exports` 里的 `types` 条件一并删除，避免指向已不存在的 `dist/index.d.ts`。这个包的对外契约是 Pi 的工具协议，不是 TS 类型，之前发出去的 20 个 `.d.ts` 没有任何入口能用到。dist 从 150.4 kB 降到 122.7 kB，包体积从 53.1 kB 降到 45.5 kB。
+
 ## [0.7.10] - 2026-12-14
 
 ### Changed
