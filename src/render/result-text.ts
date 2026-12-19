@@ -40,31 +40,30 @@ export function diffBodyRows(
 	const maxRows = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : Number.POSITIVE_INFINITY;
 	const lines: string[] = [];
 	let total = 0;
-	let pendingBlank = 0;
+	let trailingBlank = 0;
 	let started = false;
 	let index = 0;
 	while (index <= diff.length) {
 		let end = diff.indexOf("\n", index);
 		if (end === -1) end = diff.length;
 		const line = diff.slice(index, end);
-		if (!started) {
-			if (line.trim().length > 0) {
-				started = true;
-				total = 1;
-				if (lines.length < maxRows) lines.push(paintLine(theme, expandTabs(line)));
+		const blank = line.trim().length === 0;
+		if (started) {
+			if (blank) {
+				trailingBlank++;
+			} else {
+				total += trailingBlank + 1;
+				trailingBlank = 0;
 			}
-		} else if (line.trim().length === 0) {
-			pendingBlank++;
-			if (lines.length < maxRows) lines.push(paintLine(theme, expandTabs(line)));
-		} else {
-			total += pendingBlank + 1;
-			pendingBlank = 0;
-			if (lines.length < maxRows) lines.push(paintLine(theme, expandTabs(line)));
+		} else if (!blank) {
+			started = true;
+			total = 1;
 		}
+		if (started && lines.length < maxRows) lines.push(paintLine(theme, expandTabs(line)));
 		if (end === diff.length) break;
 		index = end + 1;
 	}
-	// Tentatively painted trailing blank rows are outside the trimmed range.
+	// Blank rows after the last non-blank row are outside the trimmed range.
 	if (lines.length > total) lines.length = total;
 	return { lines, total };
 }
