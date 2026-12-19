@@ -2,6 +2,22 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### Fixed
+
+- 重新分组（`/compact-tools group on`、修改 `grouping.kinds`、`preserveMembers`）会重绘此前以历史独立行显示的成员，不再停留在旧布局。
+- 展开组内成员的行缓存改用 `theme.colors` 身份并纳入 `historical` 标记：切换深浅主题后不再沿用过期的颜色，恢复历史状态后也不再残留 live 耗时。
+- `bash` / `powershell` 错误统计优先读取 Pi 末尾的退出码 footer，不再被命令输出中的 “exit code N” 误导。
+- unified diff 解析保留 context 行开头的空格，内容以 `+` / `-` / `@@` 开头的未改动行不再被当成变更行或 hunk 头。
+- `read` 图片转换失败（无 image block、仅有 `Read image file` / `[Image omitted: …]`）时统计为 `image omitted` 并保留省略原因作为预览，不再误报 `2 lines`。
+- 展开回退不再把 fallback 组件写入 `state.resultBase`，避免宿主渲染器下一次重绘拿到错误的 `lastComponent`。
+- 组内正文裁剪会把末尾换行产生的空行排除在隐藏行数之外（文本与 `details.diff` 两条路径），`… N more lines` 不再多算 1。
+- `sanitizeText` / `sanitizeLabel` 归一化单独 `\r`；`textOf` 把分隔符计入上限并跳过空文本块；`lineCount` 识别单独的 `\r` 换行。
+- `displayPath` 在路径等于 cwd 时显示 `.`，绝对路径指向 cwd 父目录时仍显示归一化绝对路径。
+- 工具策略、预设保留与配置页工具名校验改用自有属性检查：名为 `toString` / `constructor` 等原型成员的未配置工具按默认策略解析，自定义工具不再被预设误删，配置页拒绝保留名与空白工具名。
+- 配置页 `refreshItems` 同步刷新选项值与描述，离开自定义 `previewMaxChars` 后旧值不再留在循环里；`nativeModeChanged` 按实际生效策略判断 unset/删除条目的 native 变化。
+
 ## [0.7.11] - 2026-12-14
 
 ### Changed

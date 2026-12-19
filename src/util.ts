@@ -70,7 +70,7 @@ export function textLines(result: { content?: readonly { type: string; text?: st
 
 export function lineCount(text: string): number {
 	if (!text) return 0;
-	const lines = text.split(/\r?\n/);
+	const lines = text.split(/\r\n?|\n/);
 	if (lines.length > 1 && lines.at(-1) === "") lines.pop();
 	return lines.length;
 }
@@ -109,7 +109,7 @@ export function displayPath(raw: unknown, cwd: string): string {
 		const absolute = resolve(cwd, raw);
 		const rel = relative(cwd, absolute).replace(/\\/g, "/");
 		if (rel === "") return ".";
-		if (!rel.startsWith("../")) return sanitizeLabel(rel);
+		if (rel !== ".." && !rel.startsWith("../")) return sanitizeLabel(rel);
 		// Outside the cwd: a relative argument keeps its normalized relative form
 		// (`../outside/a.ts`), an absolute one prints the resolved absolute path,
 		// which is what the native renderer shows.

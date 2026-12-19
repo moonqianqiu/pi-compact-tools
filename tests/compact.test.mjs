@@ -1131,6 +1131,38 @@ test("an expanded fallback does not leak itself back as the host renderer's last
 	assert.match(lines, /host body/);
 });
 
+test("a grouped edit diff ending with a newline does not count a phantom hidden row", async () => {
+	resetGrouping();
+	const config = createDefaultConfig();
+	config.grouping.kinds = ["edit"];
+	setConfig(config);
+	try {
+		const base = {
+			renderCall() {
+				return { render: () => ["edit demo.md"], invalidate() {} };
+			},
+			renderResult() {
+				return { render: () => [], invalidate() {} };
+			},
+		};
+		const definition = resolver("edit", () => base);
+		const diff = `${["@@ -1,40 +1,40 @@", ...Array.from({ length: 40 }, (_, index) => `-old${index}`)].join("\n")}\n`;
+		const result = (name) => ({
+			content: [{ type: "text", text: `edited ${name}` }],
+			details: { path: name, diff },
+		});
+		const a = createComponent("edit", { path: "demo1.md" }, result("demo1.md"), { definition });
+		createComponent("edit", { path: "demo2.md" }, result("demo2.md"), { definition });
+		await tick();
+
+		a.setExpanded(true);
+		const expanded = plain(a.render(78)).join("\n");
+		assert.match(expanded, /… 37 more lines · click to expand/, "41 diff rows: 4 visible plus 37 hidden");
+	} finally {
+		setConfig(createDefaultConfig());
+	}
+});
+
 test("a clipped member body ignores a trailing newline when counting hidden lines", async () => {
 	resetGrouping();
 	const lineCount = 60;

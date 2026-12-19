@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { stripTerminalSequences } from "@earendil-works/pi-tui";
 import {
@@ -68,6 +68,7 @@ test("textOf and textLines honor limits and normalize output", () => {
 	assert.equal(lineCount("a\nb\n"), 2);
 	assert.equal(lineCount("a\n\n"), 2);
 	assert.equal(lineCount("a\r\nb\r\n"), 2);
+	assert.equal(lineCount("a\rb"), 2);
 	assert.equal(lineCount("\n"), 1);
 });
 
@@ -112,6 +113,9 @@ test("displayPath canonicalizes relative paths like the native renderer", () => 
 	assert.equal(displayPath(".", process.cwd()), ".");
 	// A path outside cwd keeps its relative form instead of becoming absolute.
 	assert.equal(displayPath("../outside/a.ts", process.cwd()), "../outside/a.ts");
+	assert.equal(displayPath("..", process.cwd()), "..");
+	const parent = dirname(process.cwd());
+	assert.equal(displayPath(parent, process.cwd()), parent.replace(/\\/g, "/"));
 });
 
 test("firstStringArg prefers known keys and falls back to any string", () => {

@@ -168,13 +168,13 @@ function renderBaseLines(
 	// Pi's edit renderer keeps the diff in `details` and only returns a summary line,
 	// so a grouped edit has no body unless the diff payload is drawn here. Clip it like
 	// the text path: collapsed bodies only ever show a handful of rows.
-	const diffLines = diffBodyLines(prepared.result, theme);
-	if (diffLines) {
+	const rawDiffLines = diffBodyLines(prepared.result, theme);
+	if (rawDiffLines) {
+		const allDiffLines = trimBlank(rawDiffLines);
 		const limit = maxLines + BODY_CLIP_MARGIN;
-		const kept = Number.isFinite(limit) ? diffLines.slice(0, limit) : diffLines;
-		const lines = trimBlank(kept);
-		if (lines.length > 0) {
-			return { lines, extra: diffLines.length - kept.length };
+		const kept = Number.isFinite(limit) ? allDiffLines.slice(0, limit) : allDiffLines;
+		if (kept.length > 0) {
+			return { lines: kept, extra: allDiffLines.length - kept.length };
 		}
 	}
 	return { lines: trimBlank(textOf(prepared.result).split(/\r?\n/)), extra: prepared.extra };
