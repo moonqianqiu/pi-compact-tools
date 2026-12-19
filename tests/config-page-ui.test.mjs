@@ -70,6 +70,45 @@ test("config page renders and Enter applies a preset", async () => {
 	}
 });
 
+test("config page refreshes preview options after leaving a custom limit", async () => {
+	const dir = mkdtempSync(join(tmpdir(), "pi-compact-page-ui-"));
+	const previous = process.env.PI_CODING_AGENT_DIR;
+	const previousConfig = createDefaultConfig();
+	process.env.PI_CODING_AGENT_DIR = dir;
+	const config = createDefaultConfig();
+	config.previewMaxChars = 128;
+	setConfig(config);
+	try {
+		initTheme("dark");
+		const theme = {
+			fg: (_color, text) => text,
+			bold: (text) => text,
+		};
+		let component;
+		const tui = { requestRender() {} };
+		const ctx = {
+			ui: {
+				async custom(factory) {
+					component = factory(tui, theme, {}, () => {});
+				},
+				notify() {},
+			},
+		};
+
+		await openConfigPage(ctx);
+		// preset -> grouping -> default -> previewMaxChars
+		for (let i = 0; i < 3; i++) component.handleInput("\x1b[B");
+		for (let i = 0; i < 5; i++) component.handleInput("\r");
+		const written = JSON.parse(readFileSync(getConfigPath(dir), "utf8"));
+		assert.equal(written.previewMaxChars, 16384, "the custom 128 value must not stay in the cycle");
+	} finally {
+		setConfig(previousConfig);
+		if (previous === undefined) delete process.env.PI_CODING_AGENT_DIR;
+		else process.env.PI_CODING_AGENT_DIR = previous;
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
 test("config page shows the effective mode instead of unset", async () => {
 	const dir = mkdtempSync(join(tmpdir(), "pi-compact-page-ui-"));
 	const previous = process.env.PI_CODING_AGENT_DIR;

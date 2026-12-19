@@ -16,7 +16,7 @@ export function stripUnsafeFormatting(value: string): string {
 export function sanitizeLabel(value: unknown): string {
 	if (typeof value !== "string") return "";
 	return stripUnsafeFormatting(stripTerminalSequences(value))
-		.replace(/\r?\n/g, " ")
+		.replace(/\r\n?|\n/g, " ")
 		.replace(/\t/g, " ")
 		.replace(CONTROL_CHARS, " ")
 		.replace(/\s+/g, " ")
@@ -25,7 +25,9 @@ export function sanitizeLabel(value: unknown): string {
 
 /** Strip terminal escapes, bidi controls and raw control characters from any text block. */
 export function sanitizeText(value: string): string {
-	return stripUnsafeFormatting(stripTerminalSequences(value)).replace(CONTROL_CHARS, "");
+	return stripUnsafeFormatting(stripTerminalSequences(value))
+		.replace(/\r\n?/g, "\n")
+		.replace(CONTROL_CHARS, "");
 }
 
 function sliceWithoutSplitSurrogate(text: string, limit: number): string {
@@ -41,14 +43,19 @@ function sliceWithoutSplitSurrogate(text: string, limit: number): string {
 
 export function textOf(result: { content?: readonly { type: string; text?: string }[] }, limit = PREVIEW_MAX_CHARS): string {
 	const parts: string[] = [];
+	const max = Math.max(0, limit);
 	let used = 0;
 	for (const part of result.content ?? []) {
-		if (part.type !== "text" || typeof part.text !== "string") continue;
-		const remaining = limit - used;
+		if (part.type !== "text" || typeof part.text !== "string" || part.text.length === 0) continue;
+		const separator = parts.length > 0 ? 1 : 0;
+		const remaining = max - used - separator;
 		if (remaining <= 0) break;
 		const chunk = sliceWithoutSplitSurrogate(part.text, remaining);
+		if (chunk.length === 0) break;
+		if (separator > 0) used += separator;
 		parts.push(chunk);
 		used += chunk.length;
+		if (chunk.length < part.text.length) break;
 	}
 	const text = parts.join("\n").replace(/\r\n?/g, "\n");
 	return sanitizeText(text);
@@ -101,7 +108,8 @@ export function displayPath(raw: unknown, cwd: string): string {
 		// like the native renderer's `src/a.ts`, not like the raw argument.
 		const absolute = resolve(cwd, raw);
 		const rel = relative(cwd, absolute).replace(/\\/g, "/");
-		if (rel && !rel.startsWith("../")) return sanitizeLabel(rel);
+		if (rel === "") return ".";
+		if (!rel.startsWith("../")) return sanitizeLabel(rel);
 		// Outside the cwd: a relative argument keeps its normalized relative form
 		// (`../outside/a.ts`), an absolute one prints the resolved absolute path,
 		// which is what the native renderer shows.

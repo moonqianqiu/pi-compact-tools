@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, test } from "node:test";
 import {
+	applyPresetConfig,
 	createDefaultConfig,
 	describeConfig,
 	getConfigPath,
@@ -26,6 +27,24 @@ test("default policy keeps per-tool densities and grouping on", () => {
 	assert.equal(isGroupKind("read"), true);
 	assert.equal(isGroupKind("todo"), false);
 	assert.equal(isGroupKind("bash"), false);
+});
+
+test("unconfigured tools whose names shadow Object.prototype use the default policy", () => {
+	const config = createDefaultConfig();
+	config.default = { mode: "native" };
+	setConfig(config);
+	for (const name of ["toString", "constructor", "hasOwnProperty", "__proto__"]) {
+		assert.equal(resolvePolicy(name).density, "native", `${name} must not resolve through the prototype`);
+	}
+});
+
+test("a preset preserves custom tools named like Object.prototype members", () => {
+	const base = createDefaultConfig();
+	base.tools.toString = { mode: "preview" };
+	base.tools.hasOwnProperty = { mode: "native" };
+	const next = applyPresetConfig(base, "quiet");
+	assert.equal(next.tools.toString?.mode, "preview");
+	assert.equal(next.tools.hasOwnProperty?.mode, "native");
 });
 
 test("MCP kinds match by shorthand and by server wildcard", () => {

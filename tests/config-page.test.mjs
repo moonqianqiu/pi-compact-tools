@@ -62,6 +62,17 @@ test("config page rejects invalid values", () => {
 	assert.throws(() => applyConfigChange(createDefaultConfig(), "nope", "on"));
 });
 
+test("config page rejects reserved and blank tool names", () => {
+	for (const name of ["__proto__", "constructor", "prototype", " "]) {
+		assert.throws(
+			() => applyConfigChange(createDefaultConfig(), `tool:${name}`, "compact"),
+			`tool:${JSON.stringify(name)} must be rejected`,
+		);
+	}
+	const config = createDefaultConfig();
+	assert.equal(Object.getPrototypeOf(config.tools), Object.prototype);
+});
+
 test("only a native switch needs the rebuild warning", () => {
 	const base = createDefaultConfig();
 	const toNative = applyConfigChange(base, "tool:read", "native").config;
@@ -71,6 +82,26 @@ test("only a native switch needs the rebuild warning", () => {
 	assert.equal(nativeModeChanged(base, applyConfigChange(base, "previewMaxChars", "128").config), false);
 	assert.equal(nativeModeChanged(base, applyConfigChange(base, "default", "native").config), true);
 	assert.equal(nativeModeHint("zh-CN"), "native 只影响之后的新调用；已显示的旧行需 /reload 重建");
+});
+
+test("native warning also detects effective policy changes through unset or removed entries", () => {
+	const base = createDefaultConfig();
+	base.default = { mode: "native" };
+	base.tools.custom = { mode: "preview" };
+	const unset = structuredClone(base);
+	unset.tools.custom = {};
+	assert.equal(nativeModeChanged(base, unset), true, "preview → fallback native");
+
+	const removed = structuredClone(base);
+	delete removed.tools.custom;
+	assert.equal(nativeModeChanged(base, removed), true, "preview → default native when removed");
+
+	const nativeTool = structuredClone(base);
+	nativeTool.tools.custom = { mode: "native" };
+	const backToPreview = structuredClone(nativeTool);
+	backToPreview.tools.custom = { mode: "preview" };
+	assert.equal(nativeModeChanged(nativeTool, backToPreview), true);
+	assert.equal(nativeModeChanged(base, base), false);
 });
 
 test("saveConfig writes a loadable config under the agent dir", () => {

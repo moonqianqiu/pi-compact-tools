@@ -111,6 +111,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
+/** Names that collide with Object.prototype slots cannot be stored as ordinary tool keys. */
+export function isReservedToolName(name: string): boolean {
+	return name === "__proto__" || name === "constructor" || name === "prototype";
+}
+
 function parseConfig(raw: unknown): { config: CompactConfig; warnings: string[] } {
 	const config = createDefaultConfig();
 	const warnings: string[] = [];
@@ -147,7 +152,7 @@ function parseConfig(raw: unknown): { config: CompactConfig; warnings: string[] 
 			}
 			// JSON.parse can carry an own "__proto__" key; assigning it onto a
 			// normal object would replace the prototype instead of adding a tool.
-			if (name === "__proto__" || name === "constructor" || name === "prototype") {
+			if (isReservedToolName(name)) {
 				warnings.push(`tools.${name} 不是有效工具名`);
 				continue;
 			}
@@ -263,7 +268,7 @@ export function applyPresetConfig(config: CompactConfig, name: PresetName): Comp
 	next.previewMaxChars = config.previewMaxChars;
 	// Presets only define the known built-in tools; do not discard custom entries.
 	for (const [toolName, toolConfig] of Object.entries(config.tools)) {
-		if (!(toolName in next.tools)) next.tools[toolName] = { ...toolConfig };
+		if (!Object.hasOwn(next.tools, toolName)) next.tools[toolName] = { ...toolConfig };
 	}
 	return next;
 }

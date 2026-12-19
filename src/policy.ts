@@ -3,6 +3,7 @@ import {
 	DEFAULT_GROUP_KINDS,
 	getConfig,
 	normalizeDisplayMode,
+	type CompactConfig,
 	type DisplayMode,
 	type ToolConfig,
 } from "./config.js";
@@ -38,22 +39,29 @@ function fromToolConfig(config: ToolConfig | undefined, toolName: string): ToolP
 	return { density: density === "diff" && toolName !== "edit" ? "preview" : density };
 }
 
-export function resolvePolicy(toolName: string): ToolPolicy {
-	const config = getConfig();
-	const exact = fromToolConfig(config.tools[toolName], toolName);
+function ownToolConfig(config: CompactConfig, name: string): ToolConfig | undefined {
+	return Object.hasOwn(config.tools, name) ? config.tools[name] : undefined;
+}
+
+export function resolvePolicyFor(config: CompactConfig, toolName: string): ToolPolicy {
+	const exact = fromToolConfig(ownToolConfig(config, toolName), toolName);
 	if (exact) return exact;
 
 	const colon = toolName.indexOf(":");
 	if (colon > 0) {
-		const subTool = fromToolConfig(config.tools[toolName.slice(0, colon)], toolName);
+		const subTool = fromToolConfig(ownToolConfig(config, toolName.slice(0, colon)), toolName);
 		if (subTool) return subTool;
 	}
 
-	const builtin = BUILTIN_POLICY[toolName];
+	const builtin = Object.hasOwn(BUILTIN_POLICY, toolName) ? BUILTIN_POLICY[toolName] : undefined;
 	if (builtin) return builtin;
 
 	const density = normalizeDisplayMode(config.default.mode ?? "preview") ?? "preview";
 	return { density: density === "diff" ? "preview" : density };
+}
+
+export function resolvePolicy(toolName: string): ToolPolicy {
+	return resolvePolicyFor(getConfig(), toolName);
 }
 
 /**

@@ -10,6 +10,7 @@ import {
 	lineCount,
 	sanitizeLabel,
 	stripUnsafeFormatting,
+	sanitizeText,
 	textLines,
 	textOf,
 	truncateMiddle,
@@ -22,8 +23,14 @@ const ESC = String.fromCharCode(27);
 test("sanitizeLabel strips terminal sequences and control characters", () => {
 	assert.equal(sanitizeLabel(`${ESC}[31mred${ESC}[0m\n\tnext`), "red next");
 	assert.equal(sanitizeLabel("a\u0000b\u0007c\u007fd"), "a b c d");
+	assert.equal(sanitizeLabel("a\rb"), "a b");
 	assert.equal(sanitizeLabel(undefined), "");
 	assert.equal(sanitizeLabel(42), "");
+});
+
+test("sanitizeText normalizes standalone carriage returns", () => {
+	assert.equal(sanitizeText("a\rb"), "a\nb");
+	assert.equal(sanitizeText("a\r\nb\rc"), "a\nb\nc");
 });
 
 test("sanitizeLabel strips bidi and zero-width formatting", () => {
@@ -43,6 +50,13 @@ test("textOf and textLines honor limits and normalize output", () => {
 	};
 	assert.equal(textOf(result, 3), "abc");
 	assert.equal(textOf(result, 10), "abc\ndef");
+	assert.equal(textOf(result, 6), "abc\nde", "the separator counts against the limit");
+	assert.equal(textOf(result, 4), "abc");
+	assert.equal(
+		textOf({ content: [{ type: "text", text: "" }, { type: "text", text: "abc" }] }),
+		"abc",
+		"an empty text block must not create a leading newline",
+	);
 	assert.equal(textOf({ content: [{ type: "text", text: "a\u001b[31mred\u001b[0m\u202Eb" }] }), "aredb");
 	assert.equal(textOf({ content: [{ type: "text", text: "a\u0007b\rc" }] }), "ab\nc");
 	assert.equal(textOf({ content: [{ type: "text", text: "a😀b" }] }, 2), "a");
@@ -94,6 +108,8 @@ test("displayPath normalizes separators and handles absolute paths", () => {
 test("displayPath canonicalizes relative paths like the native renderer", () => {
 	assert.equal(displayPath("./src/a.ts", process.cwd()), "src/a.ts");
 	assert.equal(displayPath("src/./nested/../a.ts", process.cwd()), "src/a.ts");
+	assert.equal(displayPath(process.cwd(), process.cwd()), ".");
+	assert.equal(displayPath(".", process.cwd()), ".");
 	// A path outside cwd keeps its relative form instead of becoming absolute.
 	assert.equal(displayPath("../outside/a.ts", process.cwd()), "../outside/a.ts");
 });

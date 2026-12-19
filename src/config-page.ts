@@ -19,6 +19,7 @@ import {
 	DISPLAY_MODES,
 	getConfig,
 	isPresetName,
+	isReservedToolName,
 	isUiLanguage,
 	normalizeDisplayMode,
 	PRESET_NAMES,
@@ -29,7 +30,7 @@ import {
 	type UiLanguage,
 } from "./config.js";
 import { regroupFromTranscript, repaintRenderedRows, type TranscriptSource } from "./grouping.js";
-import { resolvePolicy } from "./policy.js";
+import { resolvePolicy, resolvePolicyFor } from "./policy.js";
 
 export interface ConfigPageContext {
 	ui: Pick<ExtensionUIContext, "custom" | "notify">;
@@ -139,11 +140,6 @@ const NATIVE_HINT: Record<UiLanguage, string> = {
 	en: "native applies to new calls only; run /reload to rebuild rows already on screen",
 };
 
-function isNativeEntry(config: CompactConfig, name: string): boolean {
-	const mode = config.tools[name]?.mode;
-	return Boolean(mode && normalizeDisplayMode(mode) === "native");
-}
-
 function isNativeDefault(config: CompactConfig): boolean {
 	const mode = config.default.mode ? normalizeDisplayMode(config.default.mode) : undefined;
 	return mode === "native";
@@ -156,11 +152,14 @@ function isNativeDefault(config: CompactConfig): boolean {
  * switch look applied when only new calls change.
  */
 export function nativeModeChanged(before: CompactConfig, after: CompactConfig): boolean {
+	if (isNativeDefault(before) !== isNativeDefault(after)) return true;
 	const names = new Set([...Object.keys(before.tools), ...Object.keys(after.tools)]);
 	for (const name of names) {
-		if (isNativeEntry(before, name) !== isNativeEntry(after, name)) return true;
+		const beforeNative = resolvePolicyFor(before, name).density === "native";
+		const afterNative = resolvePolicyFor(after, name).density === "native";
+		if (beforeNative !== afterNative) return true;
 	}
-	return isNativeDefault(before) !== isNativeDefault(after);
+	return false;
 }
 
 export function nativeModeHint(language: UiLanguage): string {
@@ -265,7 +264,8 @@ export function applyConfigChange(base: CompactConfig, id: string, value: string
 
 	if (id.startsWith(TOOL_PREFIX)) {
 		const name = id.slice(TOOL_PREFIX.length);
-		if (!name) throw new Error("工具名不能为空");
+		if (!name.trim()) throw new Error("工具名不能为空");
+		if (isReservedToolName(name)) throw new Error(`无效工具名：${name}`);
 		const mode = normalizeDisplayMode(value);
 		if (!mode) throw new Error(`未知密度：${value}`);
 		config.tools[name] = { mode };
@@ -383,8 +383,14 @@ class ConfigPage extends Container {
 	}
 
 	private refreshItems(): void {
+		const fresh = new Map(buildItems(this.config).map((item) => [item.id, item]));
 		for (const item of this.items) {
-			this.list.updateValue(item.id, currentValue(this.config, item.id));
+			const next = fresh.get(item.id);
+			if (!next) continue;
+			item.currentValue = next.currentValue;
+			item.values = next.values;
+			item.label = next.label;
+			item.description = next.description;
 		}
 	}
 }
