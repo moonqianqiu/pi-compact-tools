@@ -407,6 +407,70 @@ test("diff content that looks like a file header is counted inside a hunk", () =
 	assert.deepEqual(value.previewLines, ["--- old text", "+++ new text"]);
 });
 
+test("a failed shell reports its real footer code instead of one printed by the command", () => {
+	const value = summary(
+		"bash",
+		{ command: "print-exit-code" },
+		state({
+			result: result("the script printed exit code 7\nexit code 7\n\nCommand exited with code 1"),
+			isError: true,
+		}),
+	);
+	assert.equal(value.stats, "exit 1");
+});
+
+test("a timed out shell reads the exit code from its footer", () => {
+	const value = summary(
+		"bash",
+		{ command: "sleep" },
+		state({
+			result: result(
+				"partial output\n\nCommand timed out after 3 seconds. The shell exited with code 143 after 2 seconds, but background processes it started kept writing output until the timeout.",
+			),
+			isError: true,
+		}),
+	);
+	assert.equal(value.stats, "exit 143");
+});
+
+test("unified diff context lines that look changed are not previewed as edits", () => {
+	const diff = [
+		"--- a/x.ts",
+		"+++ b/x.ts",
+		"@@ -1,4 +1,4 @@",
+		" keep",
+		" +not added",
+		"-old line",
+		"+new line",
+		" -not removed",
+	].join("\n");
+	const value = buildSummary({
+		toolName: "edit",
+		args: {},
+		state: state({ result: result("edited", { diff }) }),
+		context,
+		policy: { density: "diff" },
+		width: 78,
+	});
+	assert.equal(value.stats, "+1 -1");
+	assert.deepEqual(value.previewLines, ["-old line", "+new line"]);
+});
+
+test("a failed image read is not counted as two file lines", () => {
+	const value = summary(
+		"read",
+		{ path: "shots/photo.heic" },
+		state({
+			result: result(
+				"Read image file [image/heic]\n[Image omitted: could not be converted to a supported inline image format.]",
+			),
+		}),
+		{ density: "preview" },
+	);
+	assert.equal(value.stats, "image omitted");
+	assert.equal(value.preview, "[Image omitted: could not be converted to a supported inline image format.]");
+});
+
 test("a restored row keeps its target even though its args never complete", () => {
 	const restored = {
 		...context,

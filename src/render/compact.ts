@@ -225,17 +225,24 @@ function createCompactRenderers(toolName: string, base: ToolRenderers | undefine
 
 			if (context.expanded) {
 				const padX = selfShell ? 1 : 0;
-				const rendered =
-					resultBase(base, result, options, theme, context, state, selfShell ? context.outputPad : 0) ??
-					fallbackResult(result, theme, padX);
+				const baseRendered = resultBase(
+					base,
+					result,
+					options,
+					theme,
+					context,
+					state,
+					selfShell ? context.outputPad : 0,
+				);
+				const rendered = baseRendered ?? fallbackResult(result, theme, padX);
 				// A host renderer that cannot read the tool's result shape returns an empty
 				// component instead of undefined. Keep its tree, but show the text.
 				// `state.resultBase` must stay the host's own component: Pi's renderers reuse
-				// `lastComponent` and call setters on it, so handing them the wrapper on the
-				// next repaint would break their update path.
+				// `lastComponent` and call setters on it, so handing them the wrapper or the
+				// fallback on the next repaint would break their update path.
 				const text = textOf(result);
 				const previewOwnsBody = typeof (result.details as { diff?: unknown } | undefined)?.diff === "string" && !hasDiffBody(text);
-				state.resultBase = rendered;
+				state.resultBase = baseRendered;
 				const inner =
 					base?.renderResult && text.trim() && !previewOwnsBody
 						? new EmptyFallback(rendered, () => fallbackResult(result, theme, padX))

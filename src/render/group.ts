@@ -97,14 +97,27 @@ function clippedResult(
 	let budget = Math.max(0, maxLines);
 	let extra = 0;
 	const content: typeof result.content = [];
+	let lastTextIndex = -1;
+	for (let i = 0; i < result.content.length; i++) {
+		if (result.content[i]?.type === "text") lastTextIndex = i;
+	}
 	// A result may carry several text blocks; clip across all of them so the total
 	// body really stops after `maxLines` and the overflow count stays exact.
-	for (const part of result.content) {
+	for (const [index, part] of result.content.entries()) {
 		if (part.type !== "text") {
 			content.push(part);
 			continue;
 		}
 		const lines = part.text.split(/\r?\n/);
+		// renderBaseLines trims trailing blank rows, including the empty tail a final
+		// newline produces; counting it would invent one extra hidden line.
+		if (index === lastTextIndex) {
+			while (lines.length > 0 && (lines[lines.length - 1] ?? "").trim() === "") lines.pop();
+			if (lines.length === 0) {
+				if (budget > 0) content.push(part);
+				continue;
+			}
+		}
 		if (budget <= 0) {
 			extra += lines.length;
 			continue;

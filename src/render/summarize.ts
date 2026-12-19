@@ -101,6 +101,7 @@ function isNoticeLine(line: string): boolean {
 // ranges and counts must ignore them exactly like a truncation notice.
 const READ_IMAGE_NOTES: readonly RegExp[] = [
 	/^Read image file \[/,
+	/^\[Image omitted:/,
 	/^\[Image converted from /,
 	/^\[Image: original /,
 ];
@@ -187,6 +188,15 @@ function quoted(value: string): string {
 }
 
 function parseExitCode(text: string): number | undefined {
+	// Pi appends its own status after the command output. Prefer the last footer so
+	// output that merely mentions an exit code cannot override the real one.
+	const footer = /(?:Command exited with code|The shell exited with code)\s+(-?\d+)\b/gi;
+	let footerCode: number | undefined;
+	for (const match of text.matchAll(footer)) {
+		const value = Number(match[1]);
+		if (Number.isFinite(value)) footerCode = value;
+	}
+	if (footerCode !== undefined) return footerCode;
 	const match = text.match(/\b(?:exit(?:ed)?(?: with)? code|exit)\s*[:=]?\s*(-?\d+)\b/i);
 	if (!match) return undefined;
 	const value = Number(match[1]);
@@ -194,7 +204,7 @@ function parseExitCode(text: string): number | undefined {
 }
 
 function isHunkHeader(line: string): boolean {
-	return line.trimStart().startsWith("@@");
+	return line.startsWith("@@");
 }
 
 function countDiff(text: string): { added: number; removed: number } {
@@ -216,8 +226,10 @@ function countDiff(text: string): { added: number; removed: number } {
 
 function firstChangedLine(lines: readonly string[], marker: "+" | "-"): string | undefined {
 	let inHunk = false;
-	for (const line of lines) {
-		const text = line.trimStart();
+	for (const raw of lines) {
+		// A unified diff context line starts with a space; even when its content
+		// begins with +/-/@@ it is unchanged content, not a change line.
+		const text = raw.trimEnd();
 		if (isHunkHeader(text)) {
 			inHunk = true;
 			continue;
@@ -241,7 +253,7 @@ function diffPreviewLines(lines: readonly string[], max = 2): string[] {
 	const block: string[] = [];
 	let inHunk = false;
 	for (const raw of lines) {
-		const text = raw.trimStart();
+		const text = raw.trimEnd();
 		if (!text) continue;
 		if (isHunkHeader(text)) {
 			inHunk = true;
@@ -579,19 +591,26 @@ export function buildSummary(input: SummarizeInput): Summary {
 	switch (toolName) {
 		case "read": {
 			const images = result ? result.content.filter((part) => part.type === "image").length : 0;
+			const rawLines = statsSource.lines;
+			// A failed image conversion leaves only text (`Read image file [...]
+			// [Image omitted: ...]`) with no image block. Recognize the caption as an
+			// image read too, so it is never counted as two lines of file content.
+			const imageRead = images > 0 || rawLines.some((line) => /^Read image file \[/.test(line.trim()));
 			// Image captions and resize hints live in the text block next to the image.
 			// Treat them as metadata, otherwise a one-image read counts as one line.
-			const statsLines = images > 0 ? statsSource.lines.filter((line) => !isReadImageNote(line)) : statsSource.lines;
+			const statsLines = imageRead ? rawLines.filter((line) => !isReadImageNote(line)) : rawLines;
 			const contentLines = readContentLines(statsLines);
 			const header = contentLines.length === statsLines.length ? undefined : statsLines[0];
 			stats = readStats(args, resultDetails, header, statsLines);
 			const imageCount = `${images} ${plural(images, "image", "images")}`;
 			// A read of an image has no text lines; say so instead of leaving the row blank.
-			if (images > 0 && (!stats || stats === "0 lines")) stats = imageCount;
+			if (imageRead && (!stats || stats === "0 lines")) stats = images > 0 ? imageCount : "image omitted";
 			if (running) stats = "reading…";
 			if (wantsPreview) {
+				const omitted = rawLines.find((line) => /^\[Image omitted:/i.test(line.trim()));
 				preview =
 					contentLines[0] ??
+					omitted ??
 					statsLines[0] ??
 					(images > 0 ? `[${images} image${images === 1 ? "" : "s"}]` : undefined);
 			}

@@ -1104,6 +1104,65 @@ test("a clipped member body keeps the exact overflow count", async () => {
 	assert.equal(lines.filter((line) => /^line \d+$/.test(line)).length, 4);
 });
 
+test("an expanded fallback does not leak itself back as the host renderer's lastComponent", async () => {
+	resetGrouping();
+	const seen = [];
+	const base = {
+		renderCall: () => new Text("call", 0, 0),
+		renderResult(_result, _options, _theme, context) {
+			seen.push(context.lastComponent);
+			if (seen.length === 1) throw new Error("transient host render failure");
+			if (context.lastComponent) throw new Error("host expected its own previous component");
+			return new Text("host body", 0, 0);
+		},
+	};
+	const definition = resolver("mcp/custom-body", () => base);
+	const component = createComponent("mcp/custom-body", { x: 1 }, {
+		content: [{ type: "text", text: "fallback body" }],
+		details: {},
+	}, { definition });
+	component.setExpanded(true);
+	assert.ok(plain(component.render(78)).join("\n").includes("fallback body"));
+
+	component.invalidate();
+	const lines = plain(component.render(78)).join("\n");
+	assert.equal(seen.length, 2);
+	assert.equal(seen[1], undefined, "the fallback wrapper must never become lastComponent");
+	assert.match(lines, /host body/);
+});
+
+test("a clipped member body ignores a trailing newline when counting hidden lines", async () => {
+	resetGrouping();
+	const lineCount = 60;
+	const text = `${Array.from({ length: lineCount }, (_, index) => `line ${index + 1}`).join("\n")}\n`;
+	const fakeBase = {
+		renderCall: () => new Text("call", 0, 0),
+		renderResult: (result) =>
+			new Text(
+				result.content.map((part) => (part.type === "text" ? part.text : "")).join("\n"),
+				0,
+				0,
+			),
+	};
+	const definition = resolver("read", () => fakeBase);
+	const long = createComponent("read", { path: "trailing-newline.txt" }, {
+		content: [{ type: "text", text }],
+		details: {},
+	}, { definition });
+	createComponent("read", { path: "peer.txt" }, {
+		content: [{ type: "text", text: "peer" }],
+		details: {},
+	}, { definition });
+	await tick();
+
+	long.setExpanded(true);
+	const lines = plain(long.render(78));
+	const overflow = lines.find((line) => line.includes("more lines · click to expand"));
+	assert.ok(overflow, "a long body must collapse into an overflow row");
+	assert.match(overflow, new RegExp(`… ${lineCount - 4} more lines`));
+	assert.equal(lines.filter((line) => /^line \d+$/.test(line)).length, 4);
+});
+
 test("a clipped body spans multiple text parts and still counts every dropped line", async () => {
 	resetGrouping();
 	const fakeBase = {
