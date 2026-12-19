@@ -15,6 +15,7 @@ import {
 	clearRenderedRows,
 	closeGroup,
 	memberOf,
+	regroupFromTranscript,
 	registerGroupingEvents,
 	repaintRenderedRows,
 	resetGrouping,
@@ -344,6 +345,33 @@ test("preserveMembers drops rows that left the rebuilt transcript", async () => 
 
 	assert.equal(memberOf("ghost"), undefined, "a member outside the new plan must not accumulate");
 	assert.ok(memberOf("h1")?.group, "the seeded plan still binds its own members");
+});
+
+test("regrouping repaints historical rows that were standalone before grouping", async () => {
+	const disabled = createDefaultConfig();
+	disabled.grouping.enabled = false;
+	setConfig(disabled);
+	try {
+		resetGrouping();
+		const entries = [assistantCall("t1", "t2"), assistantText("done")];
+		seedHistoricalGroups(entries);
+		const historical = ["t1", "t2"].map((id) => {
+			const component = new ToolExecutionComponent("read", id, { path: `${id}.ts` }, {}, readDefinition, ui, cwd);
+			component.updateResult(readResult(`${id}.ts`), false);
+			component.render(78);
+			return component;
+		});
+		assert.equal(memberOf("t1"), undefined, "a historical row does not register while grouping is off");
+
+		setConfig(createDefaultConfig());
+		regroupFromTranscript({ buildContextEntries: () => entries });
+		await tick();
+
+		assert.match(plain(historical[0].render(78))[1] ?? "", /^▸ 2 calls · read 2/);
+		assert.equal(historical[1].render(78).length, 0);
+	} finally {
+		setConfig(createDefaultConfig());
+	}
 });
 
 test("a restored call without a result shows its real target, not the streaming placeholder", async () => {

@@ -13,7 +13,8 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import extension from "../dist/index.js";
 import { createDefaultConfig, presetConfig, setConfig } from "../dist/config.js";
-import { memberOf, resetGrouping } from "../dist/grouping.js";
+import { memberOf, resetGrouping, seedHistoricalGroups } from "../dist/grouping.js";
+import { GroupCard } from "../dist/render/group.js";
 
 initTheme("dark", false);
 
@@ -1140,6 +1141,99 @@ test("a clipped body spans multiple text parts and still counts every dropped li
 		lines.filter((line) => /^[ab]\d+$/.test(line)),
 		["a1", "a2", "a3", "a4"],
 	);
+});
+
+test("an expanded group repaints its cached member rows after a theme switch", async () => {
+	resetGrouping();
+	initTheme("dark", false);
+	try {
+		const definition = resolver("read", () => createReadToolDefinition(cwd));
+		const first = createComponent("read", { path: "src/a.ts" }, {
+			content: [{ type: "text", text: "src/a.ts · lines 1-1 of 1\n1|a" }],
+			details: {},
+		}, { definition });
+		createComponent("read", { path: "src/b.ts" }, {
+			content: [{ type: "text", text: "src/b.ts · lines 1-1 of 1\n1|b" }],
+			details: {},
+		}, { definition });
+		await tick();
+		first.setExpanded(true);
+		const memberLine = (lines) => lines.find((line) => plain([line])[0]?.startsWith("✓ read src/a.ts"));
+		const dark = memberLine(first.render(78));
+		assert.ok(dark, "the expanded group shows the member title");
+		assert.notEqual(memberLine(first.render(78)), undefined);
+
+		initTheme("light", false);
+		const light = memberLine(first.render(78));
+		assert.ok(light);
+		assert.notEqual(light, dark, "cached member rows must not keep the previous theme's colors");
+	} finally {
+		initTheme("dark", false);
+		resetGrouping();
+	}
+});
+
+test("an expanded group member drops live timing once restored history marks it historical", async () => {
+	resetGrouping();
+	const config = createDefaultConfig();
+	config.grouping.kinds = ["bash"];
+	setConfig(config);
+	try {
+		const definition = resolver("bash", () => createBashToolDefinition(cwd));
+		const result = { content: [{ type: "text", text: "ok" }], details: {} };
+		const argsA = { command: "echo alpha" };
+		const argsB = { command: "echo beta" };
+		const make = (id, args) => {
+			const component = new ToolExecutionComponent("bash", id, args, {}, definition, ui, cwd);
+			component.setArgsComplete();
+			component.markExecutionStarted();
+			component.updateResult(result, false);
+			return component;
+		};
+		const first = make("hist-bash-a", argsA);
+		make("hist-bash-b", argsB);
+		await tick();
+		first.setExpanded(true);
+		const card = first.callRendererComponent;
+		assert.ok(card instanceof GroupCard, "the group head paints a shared card");
+		const before = plain(card.render(78)).find((line) => line.includes("bash echo alpha")) ?? "";
+		assert.match(before, /· \d+(?:ms|\.\ds|\ds)$/, "a live row shows its elapsed time");
+		// This test exercises the member-row cache directly: suppress Pi's repaint so
+		// the same result wrapper survives the historical-status change.
+		const member = memberOf("hist-bash-a");
+		assert.ok(member);
+		member.invalidate = undefined;
+
+		seedHistoricalGroups([{
+			type: "message",
+			id: "hist-entry",
+			parentId: null,
+			timestamp: "2026-12-12T00:00:00.000Z",
+			message: {
+				role: "assistant",
+				content: [
+					{ type: "toolCall", id: "hist-bash-a", name: "bash", arguments: argsA },
+					{ type: "toolCall", id: "hist-bash-b", name: "bash", arguments: argsB },
+				],
+			},
+		}, {
+			type: "message",
+			id: "hist-done",
+			parentId: null,
+			timestamp: "2026-12-12T00:00:01.000Z",
+			message: { role: "assistant", content: [{ type: "text", text: "done" }] },
+		}], { preserveMembers: true });
+		await tick();
+
+		const restored = memberOf("hist-bash-a")?.group;
+		assert.ok(restored);
+		const restoredCard = new GroupCard(restored, card.theme, true, card.pad);
+		const after = plain(restoredCard.render(78)).find((line) => line.includes("bash echo alpha")) ?? "";
+		assert.doesNotMatch(after, /· \d+(?:ms|\.\ds|\ds)$/, "a restored row must not invent a duration");
+	} finally {
+		setConfig(createDefaultConfig());
+		resetGrouping();
+	}
 });
 
 test("a member's cached rows follow its streaming result", async () => {

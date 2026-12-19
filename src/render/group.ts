@@ -309,10 +309,12 @@ function memberView(
 ): MemberViewCache {
 	const config = getConfig();
 	const cwd = memberCwd(member);
+	const themeColors = theme.colors;
+	const historical = isHistoricalCall(member.id);
 	const cache = member.viewCache;
 	if (
 		cache &&
-		cache.theme === theme &&
+		cache.themeColors === themeColors &&
 		cache.width === width &&
 		cache.pad === pad &&
 		cache.background === background &&
@@ -324,6 +326,7 @@ function memberView(
 		cache.hasResult === member.state.hasResult &&
 		cache.isPartial === member.state.isPartial &&
 		cache.isError === member.state.isError &&
+		cache.historical === historical &&
 		cache.bodyExpanded === bodyExpanded &&
 		cache.config === config
 	) {
@@ -379,7 +382,7 @@ function memberView(
 	}
 
 	const view: MemberViewCache = {
-		theme,
+		themeColors,
 		width,
 		pad,
 		background,
@@ -391,6 +394,7 @@ function memberView(
 		hasResult: member.state.hasResult,
 		isPartial: member.state.isPartial,
 		isError: member.state.isError,
+		historical,
 		bodyExpanded,
 		config,
 		lines,

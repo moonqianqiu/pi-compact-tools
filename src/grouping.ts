@@ -45,7 +45,7 @@ export interface GroupMember {
  * value, so a streaming result (new `content` array per frame) always misses.
  */
 export interface MemberViewCache {
-	theme: Theme;
+	themeColors: Theme["colors"];
 	width: number;
 	pad: number;
 	background: ThemeBg;
@@ -57,6 +57,7 @@ export interface MemberViewCache {
 	hasResult: boolean;
 	isPartial: boolean | undefined;
 	isError: boolean;
+	historical: boolean;
 	bodyExpanded: boolean;
 	config: unknown;
 	lines: string[];
@@ -181,6 +182,14 @@ export function seedHistoricalGroups(
 		if (!plan.toolCallIds.has(id)) renderedRows.delete(id);
 	}
 
+	// Rows restored from history are not in `members` (rendering one merely reuses
+	// its seeded group), so a regroup that now folds them must repaint them by id.
+	for (const seed of plan.groups) {
+		for (const seedMember of seed.members) {
+			if (!existing?.has(seedMember.id)) scheduleRowInvalidate(seedMember.id);
+		}
+	}
+
 	if (existing) {
 		// A preserved registry can still hold rows from an earlier rebuild whose
 		// message was compacted away. Drop them so repeated /reload stays bounded.
@@ -191,6 +200,15 @@ export function seedHistoricalGroups(
 			if (members.has(id)) member.invalidate?.();
 		}
 	}
+}
+
+/** Repaint a painted row by id, including a historical row that is not in `members`. */
+function scheduleRowInvalidate(id: string): void {
+	const invalidate = renderedRows.get(id);
+	if (!invalidate) return;
+	queueMicrotask(() => {
+		if (renderedRows.get(id) === invalidate) invalidate();
+	});
 }
 
 function scheduleInvalidate(member: GroupMember | undefined): void {
