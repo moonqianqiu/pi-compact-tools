@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- 组内成员折叠时的 `details.diff` 改为边扫描边计数、只对可见前缀上色，不再先构造完整行数组再裁剪；隐藏行数统计保持精确。
+
 ### Fixed
 
 - 重新分组（`/compact-tools group on`、修改 `grouping.kinds`、`preserveMembers`）会重绘此前以历史独立行显示的成员，不再停留在旧布局。

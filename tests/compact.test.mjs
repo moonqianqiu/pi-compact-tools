@@ -655,6 +655,50 @@ test("a grouped edit body clips its diff and counts the hidden rows", async () =
 	}
 });
 
+test("a collapsed grouped edit paints only the visible prefix of a huge diff", async () => {
+	resetGrouping();
+	const config = createDefaultConfig();
+	config.grouping.kinds = ["edit"];
+	setConfig(config);
+	try {
+		const base = {
+			renderCall() {
+				return { render: () => ["edit demo.md"], invalidate() {} };
+			},
+			renderResult() {
+				return { render: () => [], invalidate() {} };
+			},
+		};
+		const definition = resolver("edit", () => base);
+		const diff = ["@@ -1,2000 +1,2000 @@", ...Array.from({ length: 2000 }, (_, index) => `-old${index}`)].join("\n");
+		const result = (name) => ({
+			content: [{ type: "text", text: `edited ${name}` }],
+			details: { path: name, diff },
+		});
+		const a = createComponent("edit", { path: "demo1.md" }, result("demo1.md"), { definition });
+		createComponent("edit", { path: "demo2.md" }, result("demo2.md"), { definition });
+		await tick();
+
+		const group = memberOf(a.toolCallId)?.group;
+		assert.ok(group, "the two edits form a group");
+		let fgCalls = 0;
+		const theme = {
+			colors: {},
+			fg(_token, text) {
+				fgCalls++;
+				return text;
+			},
+			bg: (_token, text) => text,
+			bold: (text) => text,
+		};
+		const lines = plain(new GroupCard(group, theme, true, 0, () => {}).render(78));
+		assert.match(lines.join("\n"), /… 1997 more lines · click to expand/);
+		assert.ok(fgCalls < 100, `collapsed diff should paint only the visible prefix, got ${fgCalls} fg calls`);
+	} finally {
+		setConfig(createDefaultConfig());
+	}
+});
+
 test("group card paints its title rows to the full width", async () => {
 	resetGrouping();
 	const definition = resolver("read", () => createReadToolDefinition(cwd));

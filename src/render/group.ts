@@ -14,7 +14,7 @@ import {
 import { getConfig } from "../config.js";
 import { isSettled } from "../state.js";
 import { formatDuration, textOf } from "../util.js";
-import { diffBodyLines } from "./result-text.js";
+import { diffBodyRows } from "./result-text.js";
 
 const MAX_VISIBLE_BODY_LINES = 4;
 
@@ -168,14 +168,9 @@ function renderBaseLines(
 	// Pi's edit renderer keeps the diff in `details` and only returns a summary line,
 	// so a grouped edit has no body unless the diff payload is drawn here. Clip it like
 	// the text path: collapsed bodies only ever show a handful of rows.
-	const rawDiffLines = diffBodyLines(prepared.result, theme);
-	if (rawDiffLines) {
-		const allDiffLines = trimBlank(rawDiffLines);
-		const limit = maxLines + BODY_CLIP_MARGIN;
-		const kept = Number.isFinite(limit) ? allDiffLines.slice(0, limit) : allDiffLines;
-		if (kept.length > 0) {
-			return { lines: kept, extra: allDiffLines.length - kept.length };
-		}
+	const rows = diffBodyRows(prepared.result, theme, maxLines + BODY_CLIP_MARGIN);
+	if (rows && rows.lines.length > 0) {
+		return { lines: rows.lines, extra: rows.total - rows.lines.length };
 	}
 	return { lines: trimBlank(textOf(prepared.result).split(/\r?\n/)), extra: prepared.extra };
 }
